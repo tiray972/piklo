@@ -1,3 +1,65 @@
+# Piklo — constructeur de sites multi-sites
+
+Un seul déploiement Next sert tous les sites selon le nom d'hôte. Un site = un preset métier (pages + sections +
+modules), un thème, un brouillon et une version publiée. Les démos UGM deviennent des sites payants sans changer
+d'identifiant ni d'adresse. Historique : prototype boutique « E-comMaker » (plus bas, encore présent).
+
+Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE.md), [déploiement](docs/DEPLOIEMENT.md).
+
+## Fonctionnement
+
+- `middleware.ts` : hôte de l'application (`PLATFORM_APP_HOSTS`, + adresses `*.vercel.app`) → back-office et API ;
+  tout autre hôte → rendu public `/sites/<hôte>/…` (404 si l'hôte n'est rattaché à aucun site). Sur un site, seule
+  l'API `/api/platform/interest` est ouverte.
+- `platform/core` : types, registre des sections et modules, opérations (`sites.ts`, `editing.ts`), magasin
+  (`store.ts` mémoire / fichier, `firestore.ts`).
+- `platform/auth` : opérateurs Nexus (`nexus.ts`, `request.ts`, `session.ts`), serveur OAuth pour les assistants IA.
+- `platform/mcp` : serveur MCP (13 outils annotés `readOnlyHint`).
+- `platform/render` : rendu public (composants serveur, thème en variables CSS).
+
+## Routes
+
+| Route | Rôle |
+|---|---|
+| `/admin`, `/admin/connexion` | Back-office : connexion Nexus, workspace, création en un clic, liste des sites, assistants IA |
+| `/admin/sites/<id>`, `/admin/sites/<id>/apercu/…` | Éditeur du brouillon, aperçu, publication, activation, archivage |
+| `/admin/oauth/authorize` | Consentement OAuth d'un assistant IA |
+| `GET/POST /api/platform/sites` | Lister / créer (`preset`, `name`, `kind` demo|site, `colors`, `expiresInDays`, `accessCode`, `prospectRef`) |
+| `GET/DELETE /api/platform/sites/<id>` | Détail / archiver |
+| `GET/PUT …/draft`, `POST …/publish`, `PATCH …/modules`, `POST …/activate`, `GET …/interests` | Brouillon, publication, modules, démo → site, demandes |
+| `POST/DELETE /api/platform/session`, `POST /api/platform/session/workspace` | Connexion / déconnexion / choix du workspace |
+| `GET/DELETE /api/platform/assistants` | Assistants autorisés / révocation |
+| `/api/mcp` | Serveur MCP (jeton OAuth, ou JWT Nexus + `x-workspace-id`) |
+| `/api/oauth/{register,token,authorize}`, `/.well-known/oauth-*` | Serveur d'autorisation OAuth 2.1 |
+| `POST /api/platform/interest` | « Je veux ce site » (hôte d'une démo) |
+
+Droits (rôle Nexus du workspace) : `viewer` lecture ; `member` + création et brouillons ; `admin`/`owner` + publication,
+modules, activation, archivage, révocation. Les écritures par cookie exigent la même origine.
+
+## Données (Firestore piklo-3edb2, SDK Admin uniquement)
+
+`piklo_sites/{siteId}` (workspaceId, slug, status, preset, modules, draft, published), `piklo_domains/{hôte}`
+(siteId, status, canonical), `piklo_demos/{siteId}` (expiration, code d'accès haché, référence prospect — jamais
+publique), `piklo_interests`, `piklo_events`, `piklo_oauth_{clients,codes,grants,tokens}` (jetons hachés).
+
+## Développement
+
+```bash
+npm test                       # 32 tests
+npm run typecheck:platform
+node scripts/dev/faux-nexus.mjs   # faux Nexus local (comptes fictifs), puis NEXUS_API_URL=http://127.0.0.1:4555
+node scripts/verifier-firestore.mjs   # lecture seule du vrai Firestore
+```
+
+Émulateur Firestore : `java -jar ~/.cache/firebase/emulators/cloud-firestore-emulator-*.jar --port=8090`, puis
+`FIRESTORE_EMULATOR_HOST=127.0.0.1:8090 PIKLO_FIREBASE_PROJECT_ID=demo-piklo PLATFORM_STORE=firestore`.
+
+Pièges : ne jamais tester la confidentialité en `next dev` (Next joint au HTML les valeurs lues côté serveur) ;
+`builder-next-97206` est interdit (garde-fous) ; Tailwind doit scanner `platform/admin` ; le magasin fichier est refusé
+sur Vercel.
+
+---
+
 # 🛒 Architecture E-commerce BtoBtoC (Type Shopify)
 
 ## 🔧 Tech Stack

@@ -22,6 +22,8 @@ describe('hôtes', () => {
     expect(normalizeHost('evil host/../')).toBe('');
     expect(isAppHost('localhost:3000', appHosts('localhost:3000'))).toBe(true);
     expect(isAppHost('vitrine.localhost:3000', appHosts('localhost:3000'))).toBe(false);
+    expect(isAppHost('piklo-abc123.vercel.app', appHosts('app.piklo.test', ['piklo-abc123.vercel.app', 'pirate.exemple.com']))).toBe(true);
+    expect(isAppHost('pirate.exemple.com', appHosts('app.piklo.test', ['piklo-abc123.vercel.app', 'pirate.exemple.com']))).toBe(false);
   });
 });
 

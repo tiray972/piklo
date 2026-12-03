@@ -31,7 +31,7 @@ function Section({ s, site, articles }: { s: SectionInstance; site: PublicSite; 
     case 'hero':
       return <section data-section="hero" style={{ background: 'var(--c-primary)', color: '#fff' }}>
         <div style={{ ...wrap, padding: '96px 20px' }}>
-          <h1 style={{ fontFamily: hf, fontSize: 48, lineHeight: 1.1, margin: '0 0 16px' }}>{st.title}</h1>
+          <h1 style={{ fontFamily: hf, fontSize: 'clamp(32px, 7vw, 48px)', lineHeight: 1.1, margin: '0 0 16px', overflowWrap: 'anywhere' }}>{st.title}</h1>
           {st.subtitle && <p style={{ fontSize: 20, maxWidth: 640, opacity: .9 }}>{st.subtitle}</p>}
           {st.ctaLabel && st.ctaHref && <a href={st.ctaHref} style={{ ...button, marginTop: 20 }}>{st.ctaLabel}</a>}
         </div>

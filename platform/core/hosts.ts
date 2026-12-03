@@ -11,8 +11,9 @@ export function normalizeHost(raw: string | null | undefined): string {
 }
 
 /** Hôtes de l'application elle-même (back-office, API) : jamais résolus vers un site client. */
-export function appHosts(env: string | undefined = process.env.PLATFORM_APP_HOSTS): Set<string> {
-  const list = (env || 'localhost:3000').split(',').map(normalizeHost).filter(Boolean);
+export function appHosts(env: string | undefined = process.env.PLATFORM_APP_HOSTS, vercel: Array<string | undefined> = [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL]): Set<string> {
+  // Adresses *.vercel.app du déploiement (aperçus compris) : toujours l'application, jamais un site client.
+  const list = [...(env || 'localhost:3000').split(','), ...vercel.filter((h): h is string => Boolean(h) && /\.vercel\.app$/.test(String(h)))].map(normalizeHost).filter(Boolean);
   return new Set(list);
 }
 
