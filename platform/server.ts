@@ -12,7 +12,7 @@ import { buildFixtures } from './fixtures';
 const FORBIDDEN_FIREBASE = 'builder-next-97206';
 export function assertSafeEnvironment() {
   const ids = [process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID, process.env.FIREBASE_PROJECT_ID];
-  if (ids.includes(FORBIDDEN_FIREBASE)) throw new Error(`Configuration refusée : ${FORBIDDEN_FIREBASE} ne doit pas être utilisé par site-platform.`);
+  if (ids.includes(FORBIDDEN_FIREBASE)) throw new Error(`Configuration refusée : ${FORBIDDEN_FIREBASE} ne doit pas être utilisé par Piclo.`);
 }
 
 let store: PlatformStore | null = null;
