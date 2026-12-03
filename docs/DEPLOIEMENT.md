@@ -1,14 +1,13 @@
-# Déploiement Vercel et domaine des sites (préparé, non exécuté)
+# Déploiement Vercel et domaine des sites
 
-Rien n'a été fait côté Vercel, DNS ni GitHub : ces actions attendent deux réponses de l'utilisateur.
+Le projet Vercel `e-com-maker` est relié au dépôt `tiray972/piklo`. Le back-office est servi sur
+`https://e-com-maker.vercel.app/admin/connexion` lorsque Vercel déploie le lot 2 depuis `main`.
+Les variables `PLATFORM_STORE=firestore` et `NEXUS_API_URL` sont configurées pour la production.
 
-## Questions ouvertes
+## Domaine des sites publics
 
-1. **Domaine des sites.** Chaque site reçoit `<slug>.<domaine>` (ex. `salon-iris.<domaine>`). Quel domaine
-   (acheté ou à acheter) ? Le back-office peut vivre sur `app.<domaine>` ou sur un autre domaine.
-2. **Projet Vercel.** Réutiliser le projet historique `e-com-maker` (relié au dépôt `tiray972/piklo`, déploiements en
-   échec jusqu'au lot 1) en le renommant `piklo`, ou en créer un neuf ? Le dépôt GitHub est **public** : à rendre
-   privé si ce n'est pas voulu (non modifié).
+Chaque site reçoit `<slug>.<domaine>` (ex. `salon-iris.<domaine>`). Le domaine joker pour les sites générés reste à
+configurer. Le back-office peut utiliser son adresse Vercel existante pendant cette étape.
 
 ## Pourquoi un domaine entier
 
@@ -38,7 +37,7 @@ Ne jamais mettre `builder-next-97206` : `next.config.js` et le noyau refusent de
 Côté Nexus : aucun changement. Piklo appelle `/api/auth/login`, `/api/auth/me` et `/api/workspaces` de serveur à
 serveur (pas de CORS, pas de secret JWT partagé).
 
-## Étapes (une fois les réponses obtenues)
+## Étapes de mise en ligne
 
 1. Projet Vercel : relier `tiray972/piklo`, branche de production `main` (après revue et fusion de `lot2-en-ligne`).
 2. Variables ci-dessus (Production et Preview ; en Preview, `PLATFORM_SITES_BASE_HOST` peut rester le domaine de prod

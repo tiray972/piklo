@@ -1,6 +1,7 @@
 # Lot 2 — En ligne : Firestore, Nexus, back-office, MCP (3 décembre 2026)
 
-Branche `lot2-en-ligne` (depuis `lot1-noyau-sites`), non poussée.
+Le lot 2 a été poussé sur `lot2-en-ligne` (depuis `lot1-noyau-sites`). Voir le [guide de déploiement](DEPLOIEMENT.md)
+pour la mise en production depuis `main`.
 
 ## Fait
 
@@ -17,7 +18,7 @@ Branche `lot2-en-ligne` (depuis `lot1-noyau-sites`), non poussée.
 
 ## Vérifications (3/12/2026)
 
-- `npm test` : 32 tests (noyau, rendu, contrat du magasin, auth Nexus, OAuth, MCP).
+- `npm test` : 35 tests (noyau, biens, rendu, contrat du magasin, auth Nexus, OAuth, MCP).
 - Contrat du magasin sur l'**émulateur Firestore** (jar local, Java 21) : 8 tests, dont 3 créations simultanées du même
   nom → 3 adresses distinctes (`FIRESTORE_EMULATOR_HOST=127.0.0.1:8090 npx vitest run platform/core/store.contract.test.ts`).
 - `npm run typecheck:platform` : OK. `next build` : OK.
