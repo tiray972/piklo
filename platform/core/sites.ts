@@ -1,39 +1,86 @@
 /**
- * Opérations du noyau : brouillon, publication, démo, intérêt, résolution d'un hôte vers un site.
- * Toutes les écritures prennent le workspace de l'appelant (vérifié côté serveur) et contrôlent l'appartenance du site.
+ * Opérations du noyau : création (démo ou site), brouillon, publication, modules, intérêt, résolution d'un hôte.
+ * Toutes les écritures prennent le workspace de l'appelant (vérifié côté serveur) et contrôlent l'appartenance du site,
+ * dans une transaction du magasin (lecture du site → contrôle → écriture).
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { normalizeHost, slugify } from './hosts';
 import { MODULES, SECTION_MODULE, validateModuleSettings, validateSection, type SectionType } from './registry';
-import { PlatformError, siteOf, type PlatformState, type PlatformStore } from './store';
-import type { Demo, ModuleConfig, PageDef, PlatformEvent, Site, SiteContent } from './types';
+import { PlatformError, type PlatformStore, type StoreReader, type StoreTx } from './store';
+import type { Demo, DemoInterest, Domain, ModuleConfig, PageDef, PlatformEvent, Site, SiteContent } from './types';
 import type { Preset } from '../presets';
 
 const nowIso = (now: Date) => now.toISOString();
+const newId = (prefix: string) => `${prefix}${randomUUID().replace(/-/g, '').slice(0, 16)}`;
 
-function emit(state: PlatformState, event: Omit<PlatformEvent, 'at'>, now: Date) {
-  state.events.push({ ...event, at: nowIso(now) });
-  if (state.events.length > 500) state.events.splice(0, state.events.length - 500);
+function emit(tx: StoreTx, event: Omit<PlatformEvent, 'at'>, now: Date) {
+  tx.set('events', newId('evt_'), { ...event, at: nowIso(now) });
+}
+
+/** Adresse publique d'un hôte : http seulement en local (localhost ou port explicite). */
+export function siteUrl(hostname: string) {
+  return `${/(^|\.)localhost(:\d+)?$/.test(hostname) || /:\d+$/.test(hostname) ? 'http' : 'https'}://${hostname}`;
 }
 
 /** Valide un contenu complet (sections connues, réglages conformes, chemins uniques). */
 export function validateContent(content: SiteContent): SiteContent {
+  if (!content || typeof content !== 'object' || !Array.isArray(content.pages)) throw new PlatformError('INVALID', 'Contenu attendu : { name, theme, pages: [...] }');
+  const name = String(content.name || '').trim().slice(0, 80);
+  if (!name) throw new PlatformError('INVALID', 'Nom du site obligatoire');
+  if (content.pages.length === 0 || content.pages.length > 20) throw new PlatformError('INVALID', 'Un site a de 1 à 20 pages');
   const paths = new Set<string>();
   const pages: PageDef[] = content.pages.map((page) => {
-    const pathClean = page.path.replace(/^\/+|\/+$/g, '');
+    const pathClean = String(page.path ?? '').replace(/^\/+|\/+$/g, '');
     if (!/^[a-z0-9-]*(\/[a-z0-9-]+)*$/.test(pathClean)) throw new PlatformError('INVALID', `Chemin de page invalide : ${page.path}`);
     if (paths.has(pathClean)) throw new PlatformError('INVALID', `Page en double : /${pathClean}`);
     paths.add(pathClean);
+    if (!Array.isArray(page.sections) || page.sections.length > 30) throw new PlatformError('INVALID', `/${pathClean} : 0 à 30 sections`);
+    const ids = new Set<string>();
     return {
-      ...page, path: pathClean,
+      path: pathClean,
+      title: String(page.title || '').trim().slice(0, 120) || name,
+      ...(page.description ? { description: String(page.description).trim().slice(0, 300) } : {}),
       sections: page.sections.map((s) => {
         const v = validateSection(s.type, s.settings);
         if (!v.ok) throw new PlatformError('INVALID', v.error);
-        return { id: s.id || randomUUID().slice(0, 8), type: s.type, settings: v.settings };
+        let id = /^[a-z0-9_-]{1,40}$/i.test(String(s.id || '')) ? String(s.id) : randomUUID().slice(0, 8);
+        while (ids.has(id)) id = randomUUID().slice(0, 8);
+        ids.add(id);
+        return { id, type: s.type, settings: v.settings };
       }),
     };
   });
-  return { ...content, pages };
+  if (!paths.has('')) throw new PlatformError('INVALID', 'La page d\'accueil (chemin vide) est obligatoire');
+  return { name, theme: validateTheme(content.theme), pages, ...(content.footer ? { footer: validateFooter(content.footer) } : {}) };
+}
+
+const COLOR = /^#[0-9a-f]{6}$/i;
+const FONT = /^[A-Za-z0-9 ,'"-]{1,120}$/;
+
+export function validateTheme(theme: Partial<SiteContent['theme']> | undefined): SiteContent['theme'] {
+  const t = (theme || {}) as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const k of ['primary', 'background', 'text', 'accent']) {
+    if (!COLOR.test(String(t[k] || ''))) throw new PlatformError('INVALID', `Thème : couleur ${k} au format #rrggbb`);
+    out[k] = String(t[k]).toLowerCase();
+  }
+  for (const k of ['headingFont', 'bodyFont']) {
+    if (!FONT.test(String(t[k] || ''))) throw new PlatformError('INVALID', `Thème : police ${k} invalide`);
+    out[k] = String(t[k]);
+  }
+  const radius = Number(t.radius);
+  if (!Number.isFinite(radius) || radius < 0 || radius > 40) throw new PlatformError('INVALID', 'Thème : arrondi de 0 à 40 px');
+  out.radius = Math.round(radius);
+  return out as unknown as SiteContent['theme'];
+}
+
+function validateFooter(footer: NonNullable<SiteContent['footer']>): NonNullable<SiteContent['footer']> {
+  const text = footer.text ? String(footer.text).trim().slice(0, 300) : undefined;
+  const email = footer.email ? String(footer.email).trim().slice(0, 200) : undefined;
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new PlatformError('INVALID', 'Pied de page : e-mail invalide');
+  const phone = footer.phone ? String(footer.phone).trim().slice(0, 40) : undefined;
+  if (phone && !/^[+0-9 ().-]{4,40}$/.test(phone)) throw new PlatformError('INVALID', 'Pied de page : téléphone invalide');
+  return { ...(text ? { text } : {}), ...(email ? { email } : {}), ...(phone ? { phone } : {}) };
 }
 
 function validateModules(modules: ModuleConfig[]): ModuleConfig[] {
@@ -46,102 +93,229 @@ function validateModules(modules: ModuleConfig[]): ModuleConfig[] {
   });
 }
 
+/** Site d'un workspace : l'appartenance est vérifiée ici, jamais déduite de la requête du navigateur. */
+export async function siteOf(reader: StoreReader, workspaceId: string, siteId: string): Promise<Site> {
+  const site = /^[A-Za-z0-9_-]{3,64}$/.test(siteId) ? await reader.get<Site>('sites', siteId) : null;
+  if (!site) throw new PlatformError('NOT_FOUND', 'Site introuvable');
+  if (site.workspaceId !== workspaceId) throw new PlatformError('FORBIDDEN', 'Ce site appartient à un autre workspace');
+  return site;
+}
+
+// ─── Lecture (opérateur) ────────────────────────────────────────────────────
+
+export interface SiteSummary {
+  siteId: string;
+  name: string;
+  slug: string;
+  status: Site['status'];
+  preset: string;
+  url: string | null;
+  publishedVersion: number | null;
+  unpublishedChanges: boolean;
+  updatedAt: string;
+  demo: { expiresAt: string; expired: boolean; accessCode: boolean } | null;
+}
+
+const sameContent = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+async function summarize(reader: StoreReader, site: Site, now: Date): Promise<SiteSummary> {
+  const [domains, demo] = await Promise.all([
+    reader.find<Domain>('domains', 'siteId', site.siteId, 20),
+    site.status === 'demo' ? reader.get<Demo>('demos', site.siteId) : Promise.resolve(null),
+  ]);
+  const canonical = domains.find((d) => d.canonical && d.status === 'verified') ?? domains.find((d) => d.status === 'verified');
+  return {
+    siteId: site.siteId, name: site.draft.name, slug: site.slug, status: site.status, preset: site.preset.id,
+    url: canonical ? siteUrl(canonical.hostname) : null,
+    publishedVersion: site.published?.version ?? null,
+    unpublishedChanges: !site.published || !sameContent(site.draft, site.published.content),
+    updatedAt: site.updatedAt,
+    demo: demo ? { expiresAt: demo.expiresAt, expired: Boolean(demo.archivedAt) || Date.parse(demo.expiresAt) <= now.getTime(), accessCode: Boolean(demo.accessCodeHash) } : null,
+  };
+}
+
+export async function listSites(reader: StoreReader, workspaceId: string, now = new Date()): Promise<SiteSummary[]> {
+  const sites = await reader.find<Site>('sites', 'workspaceId', workspaceId, 200);
+  const out = await Promise.all(sites.filter((s) => s.status !== 'archived').map((s) => summarize(reader, s, now)));
+  return out.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+/** Détail d'un site pour l'opérateur de SON workspace (brouillon compris ; jamais le hachage du code d'accès). */
+export async function getSiteDetail(reader: StoreReader, workspaceId: string, siteId: string, now = new Date()) {
+  const site = await siteOf(reader, workspaceId, siteId);
+  const [summary, domains, demo] = await Promise.all([
+    summarize(reader, site, now),
+    reader.find<Domain>('domains', 'siteId', siteId, 20),
+    reader.get<Demo>('demos', siteId),
+  ]);
+  return {
+    ...summary,
+    draft: site.draft,
+    modules: site.modules.map((m) => ({ id: m.id, enabled: m.enabled })),
+    domains: domains.map((d) => ({ hostname: d.hostname, status: d.status, canonical: d.canonical })),
+    prospectRef: demo?.prospectRef ?? null,
+  };
+}
+
+export async function listInterests(reader: StoreReader, workspaceId: string, siteId: string) {
+  await siteOf(reader, workspaceId, siteId);
+  const rows = await reader.find<DemoInterest>('interests', 'siteId', siteId, 200);
+  return rows.sort((a, b) => b.at.localeCompare(a.at));
+}
+
+// ─── Écriture ───────────────────────────────────────────────────────────────
+
+/** Modifie le brouillon dans une transaction : `mutate` reçoit une copie, le résultat est validé avant écriture. */
+export async function editDraft(store: PlatformStore, workspaceId: string, siteId: string, mutate: (draft: SiteContent) => SiteContent, now = new Date()) {
+  return store.transaction(async (tx) => {
+    const site = await siteOf(tx, workspaceId, siteId);
+    if (site.status === 'archived') throw new PlatformError('CONFLICT', 'Site archivé');
+    const next = validateContent(mutate(JSON.parse(JSON.stringify(site.draft)) as SiteContent));
+    site.draft = next;
+    site.updatedAt = nowIso(now);
+    tx.set('sites', siteId, site as unknown as Record<string, unknown>);
+    return next;
+  });
+}
+
 export async function saveDraft(store: PlatformStore, workspaceId: string, siteId: string, content: SiteContent, now = new Date()) {
   const valid = validateContent(content);
-  return store.update((state) => {
-    const site = siteOf(state, workspaceId, siteId);
-    site.draft = valid;
-    site.updatedAt = nowIso(now);
-    return site;
-  });
+  return editDraft(store, workspaceId, siteId, () => valid, now);
 }
 
 /** Publie le brouillon : seul ce site change (instantané versionné). */
 export async function publish(store: PlatformStore, workspaceId: string, siteId: string, now = new Date()) {
-  return store.update((state) => {
-    const site = siteOf(state, workspaceId, siteId);
+  return store.transaction(async (tx) => {
+    const site = await siteOf(tx, workspaceId, siteId);
     if (site.status === 'archived') throw new PlatformError('CONFLICT', 'Site archivé');
     const version = (site.published?.version ?? 0) + 1;
     site.published = { version, publishedAt: nowIso(now), content: validateContent(site.draft) };
     site.updatedAt = nowIso(now);
-    emit(state, { type: 'content.published', workspaceId, siteId, data: { version } }, now);
+    tx.set('sites', siteId, site as unknown as Record<string, unknown>);
+    emit(tx, { type: 'content.published', workspaceId, siteId, data: { version } }, now);
     return { siteId, version };
   });
 }
 
 export async function setModuleEnabled(store: PlatformStore, workspaceId: string, siteId: string, moduleId: string, enabled: boolean, now = new Date()) {
-  return store.update((state) => {
-    const site = siteOf(state, workspaceId, siteId);
+  return store.transaction(async (tx) => {
+    const site = await siteOf(tx, workspaceId, siteId);
     const mod = site.modules.find((m) => m.id === moduleId);
     if (!mod) throw new PlatformError('NOT_FOUND', `Module ${moduleId} non configuré sur ce site`);
     mod.enabled = enabled; // les données du module sont conservées
     site.updatedAt = nowIso(now);
-    return site.modules;
+    tx.set('sites', siteId, site as unknown as Record<string, unknown>);
+    return site.modules.map((m) => ({ id: m.id, enabled: m.enabled }));
   });
 }
 
-// ─── Démos ──────────────────────────────────────────────────────────────────
+/** Démo → site actif (même siteId, même adresse) : la démo n'expire plus, les formulaires ne sont plus simulés. */
+export async function activateSite(store: PlatformStore, workspaceId: string, siteId: string, now = new Date()) {
+  return store.transaction(async (tx) => {
+    const site = await siteOf(tx, workspaceId, siteId);
+    if (site.status !== 'demo') throw new PlatformError('CONFLICT', 'Seule une démo peut être activée');
+    const demo = await tx.get<Demo>('demos', siteId);
+    site.status = 'active';
+    site.updatedAt = nowIso(now);
+    tx.set('sites', siteId, site as unknown as Record<string, unknown>);
+    if (demo) tx.set('demos', siteId, { ...demo, archivedAt: nowIso(now) } as unknown as Record<string, unknown>);
+    emit(tx, { type: 'site.activated', workspaceId, siteId, data: {} }, now);
+    return { siteId, status: site.status };
+  });
+}
 
-export interface CreateDemoInput {
-  /** Workspace de l'agence (UGM) qui fabrique la démo. */
+/** Archive : le site n'est plus servi (404) ; ses données et son adresse restent réservées. */
+export async function archiveSite(store: PlatformStore, workspaceId: string, siteId: string, now = new Date()) {
+  return store.transaction(async (tx) => {
+    const site = await siteOf(tx, workspaceId, siteId);
+    site.status = 'archived';
+    site.updatedAt = nowIso(now);
+    tx.set('sites', siteId, site as unknown as Record<string, unknown>);
+    return { siteId, status: site.status };
+  });
+}
+
+// ─── Création ───────────────────────────────────────────────────────────────
+
+export interface CreateSiteInput {
+  /** Workspace (Nexus) qui possède le site. */
   workspaceId: string;
   createdBy: string;
   preset: Preset;
   name: string;
   theme?: Partial<SiteContent['theme']>;
-  /** Fiche prospect UGM : stockée côté serveur uniquement. */
+  /** « demo » : temporaire, non indexée, formulaires simulés ; « site » : site actif. */
+  kind: 'demo' | 'site';
+  /** Domaine de base : le site reçoit `<slug>.<baseHost>` (ex. « piklo.site », « localhost:3000 » en local). */
+  baseHost: string;
+  /** Fiche prospect UGM (démo) : stockée côté serveur uniquement. */
   prospectRef?: string | null;
   expiresInDays?: number;
-  /** Domaine de base des démos, ex. « demo.ugm-communication.com » ou « localhost:3000 » en local. */
-  demoBaseHost: string;
   accessCode?: string | null;
 }
 
 export const hashCode = (code: string) => createHash('sha256').update(`piklo:${code}`).digest('hex');
 
-export async function createDemo(store: PlatformStore, input: CreateDemoInput, now = new Date()) {
+export async function createSite(store: PlatformStore, input: CreateSiteInput, now = new Date()) {
+  const name = input.name.trim().slice(0, 80);
+  if (!name) throw new PlatformError('INVALID', 'Nom obligatoire');
+  const draft = validateContent(input.preset.build(name, input.theme));
+  const modules = validateModules(input.preset.modules(input.kind === 'demo'));
+  const base = normalizeHost(input.baseHost);
+  if (!base) throw new PlatformError('INVALID', 'Domaine de base invalide');
   const days = Math.min(90, Math.max(1, Math.round(input.expiresInDays ?? 14)));
-  const draft = validateContent(input.preset.build(input.name, input.theme));
-  const modules = validateModules(input.preset.modules(true));
-  return store.update((state) => {
-    const base = slugify(input.name);
-    let slug = base;
-    for (let i = 2; state.sites.some((s) => s.slug === slug); i++) slug = `${base}-${i}`;
-    const siteId = `site_${randomUUID().replace(/-/g, '').slice(0, 16)}`;
-    const hostname = normalizeHost(`${slug}.${input.demoBaseHost}`);
-    if (!hostname) throw new PlatformError('INVALID', 'Domaine de démo invalide');
-    if (state.domains.some((d) => d.hostname === hostname)) throw new PlatformError('CONFLICT', 'Domaine déjà utilisé');
+  const siteId = newId('site_');
+  return store.transaction(async (tx) => {
+    const root = slugify(name);
+    let slug = root, hostname = '';
+    for (let i = 2; ; i++) {
+      hostname = normalizeHost(`${slug}.${base}`);
+      if (!hostname) throw new PlatformError('INVALID', 'Adresse du site invalide');
+      const [taken, domain] = await Promise.all([tx.find('sites', 'slug', slug, 1), tx.get('domains', hostname)]);
+      if (taken.length === 0 && !domain) break;
+      if (i > 60) throw new PlatformError('CONFLICT', 'Aucune adresse libre pour ce nom');
+      slug = `${root.slice(0, 36)}-${i}`;
+    }
     const site: Site = {
       siteId, workspaceId: input.workspaceId, slug, preset: { id: input.preset.id, version: input.preset.version },
-      status: 'demo', locale: 'fr', modules, draft,
+      status: input.kind === 'demo' ? 'demo' : 'active', locale: 'fr', modules, draft,
       published: { version: 1, publishedAt: nowIso(now), content: draft },
       createdAt: nowIso(now), updatedAt: nowIso(now),
     };
-    const demo: Demo = {
-      siteId, createdBy: input.createdBy, createdAt: nowIso(now),
-      expiresAt: new Date(now.getTime() + days * 86_400_000).toISOString(),
-      prospectRef: input.prospectRef ?? null,
-      accessCodeHash: input.accessCode ? hashCode(input.accessCode) : null,
-      archivedAt: null,
-    };
-    state.sites.push(site);
-    state.domains.push({ hostname, siteId, status: 'verified', canonical: true });
-    state.demos.push(demo);
-    emit(state, { type: 'demo.created', workspaceId: input.workspaceId, siteId, data: { preset: input.preset.id, expiresAt: demo.expiresAt } }, now);
-    return { siteId, slug, url: `http://${hostname}`, expiresAt: demo.expiresAt };
+    tx.set('sites', siteId, site as unknown as Record<string, unknown>);
+    tx.set('domains', hostname, { hostname, siteId, status: 'verified', canonical: true } satisfies Domain);
+    let expiresAt: string | null = null;
+    if (input.kind === 'demo') {
+      expiresAt = new Date(now.getTime() + days * 86_400_000).toISOString();
+      const demo: Demo = {
+        siteId, createdBy: input.createdBy, createdAt: nowIso(now), expiresAt,
+        prospectRef: input.prospectRef ? String(input.prospectRef).slice(0, 120) : null,
+        accessCodeHash: input.accessCode ? hashCode(input.accessCode) : null,
+        archivedAt: null,
+      };
+      tx.set('demos', siteId, demo as unknown as Record<string, unknown>);
+      emit(tx, { type: 'demo.created', workspaceId: input.workspaceId, siteId, data: { preset: input.preset.id, expiresAt } }, now);
+    }
+    return { siteId, slug, url: siteUrl(hostname), status: site.status, expiresAt };
   });
 }
+
+/** Compatibilité lot 1 : démo commerciale. */
+export interface CreateDemoInput extends Omit<CreateSiteInput, 'kind' | 'baseHost'> { demoBaseHost: string }
+export const createDemo = (store: PlatformStore, input: CreateDemoInput, now = new Date()) =>
+  createSite(store, { ...input, kind: 'demo', baseHost: input.demoBaseHost }, now);
 
 /** « Je veux ce site » : seul formulaire actif d'une démo ; enregistre l'intérêt côté agence. */
 export async function recordInterest(store: PlatformStore, siteId: string, input: { name: string; email: string; message?: string }, now = new Date()) {
   const name = input.name.trim().slice(0, 100), email = input.email.trim().toLowerCase().slice(0, 200);
   if (!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new PlatformError('INVALID', 'Nom et e-mail valides requis');
-  return store.update((state) => {
-    const site = state.sites.find((s) => s.siteId === siteId);
+  return store.transaction(async (tx) => {
+    const site = await tx.get<Site>('sites', siteId);
     if (!site || site.status !== 'demo') throw new PlatformError('NOT_FOUND', 'Démo introuvable');
-    const id = randomUUID();
-    state.interests.push({ id, siteId, at: nowIso(now), name, email, message: input.message?.trim().slice(0, 1000) || undefined });
-    emit(state, { type: 'demo.interest', workspaceId: site.workspaceId, siteId, data: { interestId: id } }, now);
+    const id = newId('int_');
+    const message = input.message?.trim().slice(0, 1000);
+    tx.set('interests', id, { id, siteId, at: nowIso(now), name, email, ...(message ? { message } : {}) } satisfies DemoInterest);
+    emit(tx, { type: 'demo.interest', workspaceId: site.workspaceId, siteId, data: { interestId: id } }, now);
     return { id };
   });
 }
@@ -165,30 +339,33 @@ export interface PublicSite {
   version: number;
 }
 
-export function resolveHost(state: PlatformState, rawHost: string, opts: { now?: Date; accessCode?: string | null } = {}): Resolution {
+/** Lit seulement le domaine, le site et (démo) sa fiche de démo. */
+export async function resolveHost(reader: StoreReader, rawHost: string, opts: { now?: Date; accessCode?: string | null } = {}): Promise<Resolution> {
   const now = opts.now ?? new Date();
   const host = normalizeHost(rawHost);
-  const domain = state.domains.find((d) => d.hostname === host);
-  if (!domain) return { kind: 'not_found' }; // un hôte inconnu n'affiche jamais un site par défaut
-  const site = state.sites.find((s) => s.siteId === domain.siteId);
+  if (!host) return { kind: 'not_found' };
+  const domain = await reader.get<Domain>('domains', host);
+  if (!domain || domain.status !== 'verified') return { kind: 'not_found' }; // un hôte inconnu n'affiche jamais un site par défaut
+  const site = await reader.get<Site>('sites', domain.siteId);
   if (!site || !site.published || site.status === 'archived' || site.status === 'paused') return { kind: 'not_found' };
-  if (domain.status !== 'verified') return { kind: 'not_found' };
   if (!domain.canonical) {
-    const canonical = state.domains.find((d) => d.siteId === site.siteId && d.canonical && d.status === 'verified');
+    const canonical = (await reader.find<Domain>('domains', 'siteId', site.siteId, 20)).find((d) => d.canonical && d.status === 'verified');
     if (canonical) return { kind: 'redirect', to: canonical.hostname };
   }
   if (site.status === 'demo') {
-    const demo = state.demos.find((d) => d.siteId === site.siteId);
+    const demo = await reader.get<Demo>('demos', site.siteId);
     if (!demo || demo.archivedAt || Date.parse(demo.expiresAt) <= now.getTime()) return { kind: 'expired', siteName: site.published.content.name };
     if (demo.accessCodeHash && (!opts.accessCode || hashCode(opts.accessCode) !== demo.accessCodeHash)) return { kind: 'locked', siteId: site.siteId };
   }
+  return { kind: 'site', site: toPublicSite(site, site.published.content, site.published.version) };
+}
+
+/** Vue publique d'un contenu (sert aussi à l'aperçu du brouillon dans le back-office). */
+export function toPublicSite(site: Site, content: SiteContent, version: number): PublicSite {
   return {
-    kind: 'site',
-    site: {
-      siteId: site.siteId, status: site.status === 'demo' ? 'demo' : 'active', noindex: site.status === 'demo',
-      content: site.published.content, version: site.published.version,
-      modules: site.modules.filter((m) => m.enabled).map((m) => ({ id: m.id, settings: m.settings })),
-    },
+    siteId: site.siteId, status: site.status === 'demo' ? 'demo' : 'active', noindex: site.status === 'demo',
+    content, version,
+    modules: site.modules.filter((m) => m.enabled).map((m) => ({ id: m.id, settings: m.settings })),
   };
 }
 

@@ -35,6 +35,28 @@ export const SECTION_SCHEMAS = {
 export type SectionType = keyof typeof SECTION_SCHEMAS;
 export const isSectionType = (t: string): t is SectionType => t in SECTION_SCHEMAS;
 
+/** Réglages d'une section ajoutée vide (back-office, MCP) : valides tels quels, à personnaliser ensuite. */
+export const SECTION_DEFAULTS: Record<SectionType, Record<string, unknown>> = {
+  hero: { title: 'Titre principal', subtitle: 'Une phrase qui dit ce que vous faites et pour qui.', ctaLabel: 'Nous contacter', ctaHref: '/contact' },
+  'text-image': { title: 'Titre', text: 'Votre texte.', imageSide: 'right' },
+  features: { title: 'Nos atouts', items: [{ title: 'Atout', text: 'Description courte.' }] },
+  faq: { title: 'Questions fréquentes', items: [{ q: 'Question ?', a: 'Réponse.' }] },
+  cta: { title: 'Un projet ?', text: 'Parlons-en.', label: 'Écrire', href: '/contact' },
+  contact: { title: 'Nous écrire' },
+  'blog-list': { title: 'Actualités', limit: 3 },
+};
+
+/** Description des sections pour les humains et les IA (libellé + champs). */
+export const SECTION_DOCS: Record<SectionType, { label: string; fields: string }> = {
+  hero: { label: 'Bandeau d\'accueil', fields: 'title (≤120, obligatoire), subtitle (≤300), ctaLabel (≤40), ctaHref (lien /chemin, https://, mailto:, tel:), image (/chemin ou https://)' },
+  'text-image': { label: 'Texte et image', fields: 'title (≤120, obligatoire), text (≤2000, obligatoire), image, imageSide (left | right)' },
+  features: { label: 'Atouts / prestations', fields: 'title (≤120), items : 1 à 6 × { title (≤80), text (≤400) }' },
+  faq: { label: 'Questions fréquentes', fields: 'title (≤120), items : 1 à 12 × { q (≤200), a (≤1200) }' },
+  cta: { label: 'Appel à l\'action', fields: 'title (≤120, obligatoire), text (≤400), label (≤40, obligatoire), href (lien, obligatoire)' },
+  contact: { label: 'Contact', fields: 'title (≤120, obligatoire), text (≤400). Formulaire simulé sur une démo.' },
+  'blog-list': { label: 'Derniers articles (module blog)', fields: 'title (≤120), limit (1 à 12)' },
+};
+
 /** Section → module requis (une section d'un module désactivé n'est pas rendue). */
 export const SECTION_MODULE: Partial<Record<SectionType, string>> = { 'blog-list': 'blog' };
 

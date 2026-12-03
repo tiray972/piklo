@@ -10,9 +10,9 @@ import { PRESETS } from '../presets';
 
 const NOW = new Date('2026-12-03T10:00:00Z');
 
-async function render(host: string, path = '', state?: Awaited<ReturnType<typeof buildFixtures>>) {
-  const s = state ?? await buildFixtures(NOW);
-  const res = resolveHost(s, host, { now: NOW });
+async function render(host: string, path = '', store?: ReturnType<typeof memoryStore>) {
+  const s = store ?? memoryStore(await buildFixtures(NOW));
+  const res = await resolveHost(s, host, { now: NOW });
   if (res.kind !== 'site') throw new Error(res.kind);
   const page = pageFor(res.site, path)!;
   const blog = res.site.modules.find((m) => m.id === 'blog');
@@ -35,7 +35,7 @@ describe('rendu', () => {
   it('un autre métier (salon) se rend sans code dédié', async () => {
     const store = memoryStore();
     await createDemo(store, { workspaceId: 'ws_a', createdBy: 'op', preset: PRESETS.salon, name: 'Salon Lumière', demoBaseHost: 'demo.test' }, NOW);
-    const html = await render('salon-lumiere.demo.test', '', await store.read());
+    const html = await render('salon-lumiere.demo.test', '', store);
     expect(html).toContain('Prestations');
     expect(html).toContain('data-section="faq"');
   });
