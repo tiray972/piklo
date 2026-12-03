@@ -1,0 +1,87 @@
+/**
+ * Registres : types de sections (schéma de réglages validé côté serveur) et modules (contrat versionné).
+ * Un métier = un preset (pages + sections + modules), jamais du code dédié. Aucun code n'est chargé depuis l'admin :
+ * seuls les types déclarés ici existent.
+ */
+import { z } from 'zod';
+
+const text = (max: number) => z.string().trim().max(max);
+const href = z.string().trim().max(300).regex(/^(\/[^\s]*|https?:\/\/[^\s]+|mailto:[^\s]+|tel:[^\s]+)$/, 'Lien invalide');
+const image = z.string().trim().max(500).regex(/^(\/[^\s]*|https:\/\/[^\s]+)$/, 'Image : chemin local ou https');
+
+export const SECTION_SCHEMAS = {
+  hero: z.object({
+    title: text(120).min(1), subtitle: text(300).optional(),
+    ctaLabel: text(40).optional(), ctaHref: href.optional(), image: image.optional(),
+  }),
+  'text-image': z.object({
+    title: text(120).min(1), text: text(2000).min(1), image: image.optional(),
+    imageSide: z.enum(['left', 'right']).default('right'),
+  }),
+  features: z.object({
+    title: text(120).optional(),
+    items: z.array(z.object({ title: text(80).min(1), text: text(400).min(1) })).min(1).max(6),
+  }),
+  faq: z.object({
+    title: text(120).optional(),
+    items: z.array(z.object({ q: text(200).min(1), a: text(1200).min(1) })).min(1).max(12),
+  }),
+  cta: z.object({ title: text(120).min(1), text: text(400).optional(), label: text(40).min(1), href }),
+  contact: z.object({ title: text(120).min(1), text: text(400).optional() }),
+  /** Fournie par le module « blog ». */
+  'blog-list': z.object({ title: text(120).optional(), limit: z.number().int().min(1).max(12).default(3) }),
+} as const;
+
+export type SectionType = keyof typeof SECTION_SCHEMAS;
+export const isSectionType = (t: string): t is SectionType => t in SECTION_SCHEMAS;
+
+/** Section → module requis (une section d'un module désactivé n'est pas rendue). */
+export const SECTION_MODULE: Partial<Record<SectionType, string>> = { 'blog-list': 'blog' };
+
+export function validateSection(type: string, settings: unknown): { ok: true; settings: Record<string, unknown> } | { ok: false; error: string } {
+  if (!isSectionType(type)) return { ok: false, error: `Type de section inconnu : ${type}` };
+  const parsed = SECTION_SCHEMAS[type].safeParse(settings);
+  if (!parsed.success) return { ok: false, error: `${type} : ${parsed.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join(' ; ')}` };
+  return { ok: true, settings: parsed.data as Record<string, unknown> };
+}
+
+// ─── Modules ────────────────────────────────────────────────────────────────
+
+export interface ModuleDescriptor {
+  id: string;
+  version: number;
+  label: string;
+  settingsSchema: z.ZodTypeAny;
+  /** Sections fournies. */
+  sections: SectionType[];
+  /** Routes publiques fournies (motifs de chemin). Désactivé → 404, données conservées. */
+  routes: string[];
+  capabilities: string[];
+  events: string[];
+  dependencies: string[];
+}
+
+export const MODULES: Record<string, ModuleDescriptor> = {
+  blog: {
+    id: 'blog', version: 1, label: 'Blog',
+    settingsSchema: z.object({
+      /** « exemple » : articles d'exemple stockés avec le site (démos) ; « blog-engine » : API du Blog Engine. */
+      source: z.enum(['exemple', 'blog-engine']),
+      baseUrl: z.string().url().optional(),
+      /** Nom de la variable d'environnement qui contient la clé de lecture (la clé n'est jamais stockée ici). */
+      keyEnv: z.string().regex(/^[A-Z0-9_]+$/).optional(),
+      sample: z.array(z.object({ slug: z.string(), title: z.string(), excerpt: z.string(), body: z.string(), date: z.string() })).max(20).optional(),
+    }).superRefine((v, ctx) => {
+      if (v.source === 'blog-engine' && (!v.baseUrl || !v.keyEnv)) ctx.addIssue({ code: 'custom', message: 'blog-engine : baseUrl et keyEnv obligatoires' });
+    }),
+    sections: ['blog-list'], routes: ['blog', 'blog/:slug'],
+    capabilities: ['articles:read'], events: [], dependencies: [],
+  },
+};
+
+export function validateModuleSettings(id: string, settings: unknown) {
+  const mod = MODULES[id];
+  if (!mod) return { ok: false as const, error: `Module inconnu : ${id}` };
+  const parsed = mod.settingsSchema.safeParse(settings);
+  return parsed.success ? { ok: true as const, settings: parsed.data as Record<string, unknown> } : { ok: false as const, error: parsed.error.issues.map((i) => i.message).join(' ; ') };
+}

@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "target": "es2020", "incremental": false, "allowJs": false },
+  "include": ["next-env.d.ts", "platform/**/*.ts", "platform/**/*.tsx", "middleware.ts", "app/sites/**/*.tsx", "app/api/platform/**/*.ts", "vitest.config.ts"],
+  "exclude": ["node_modules"]
+}
