@@ -77,22 +77,24 @@ export const PRESETS: Record<string, Preset> = {
     modules: () => [],
   },
 
-  /** Pilote immobilier Gustave : le catalogue de biens arrive au lot 2 (Property Engine), le blog dès maintenant. */
+  /** Pilote immobilier Gustave : catalogue de biens (module « biens »), demandes → CRM Nexus, blog. */
   immobilier: {
-    id: 'immobilier', version: 1, label: 'Agence immobilière',
+    id: 'immobilier', version: 2, label: 'Agence immobilière',
     build: (name, theme) => ({
       name, theme: { ...baseTheme, primary: '#000000', background: '#ffffff', accent: '#ff66b2', headingFont: "'Avenir Next', 'Helvetica Neue', Arial, sans-serif", radius: 14, ...theme },
       footer: { text: name },
       pages: [
         { path: '', title: name, sections: [
           { id: 'hero', type: 'hero', settings: { title: name, subtitle: 'Acheter, vendre ou louer, avec un interlocuteur qui connaît le marché.', ctaLabel: 'Nous parler de votre projet', ctaHref: '/contact' } },
+          { id: 'biens', type: 'property-list', settings: { title: 'Biens à la une', limit: 3, search: false } },
           { id: 'methode', type: 'text-image', settings: { title: 'Notre méthode', text: 'Écouter le projet, sélectionner les biens, accompagner jusqu\'à la signature.', imageSide: 'right' } },
           { id: 'blog', type: 'blog-list', settings: { title: 'Guides et marché', limit: 3 } },
         ] },
+        { path: 'biens', title: 'Biens', sections: [{ id: 'biens-liste', type: 'property-list', settings: { title: 'Tous nos biens', limit: 24, search: true } }] },
         { path: 'contact', title: 'Contact', sections: [{ id: 'contact', type: 'contact', settings: { title: 'Votre projet', text: 'Décrivez votre recherche ou votre bien.' } }] },
         { path: 'blog', title: 'Guides', sections: [{ id: 'blog-liste', type: 'blog-list', settings: { title: 'Guides et marché', limit: 12 } }] },
       ],
     }),
-    modules: (demo) => [blogModule(demo)],
+    modules: (demo) => [blogModule(demo), { id: 'property', version: 1, enabled: true, settings: {} }],
   },
 };

@@ -101,7 +101,8 @@ export interface DemoInterest {
 }
 
 /** Événements du noyau (alignés sur les conventions d'événements Nexus « objet.action »). */
-export type PlatformEventType = 'demo.created' | 'content.published' | 'demo.interest' | 'site.activated';
+export type PlatformEventType = 'demo.created' | 'content.published' | 'demo.interest' | 'site.activated'
+  | 'property.published' | 'lead.received' | 'lead.sent' | 'crm.connected';
 export interface PlatformEvent {
   type: PlatformEventType;
   at: string;

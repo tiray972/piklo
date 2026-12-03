@@ -6,7 +6,7 @@
  */
 import { cert, getApp, getApps, initializeApp, type App } from 'firebase-admin/app';
 import { getFirestore, type Firestore, type Query } from 'firebase-admin/firestore';
-import { bufferedTx, plain, type Collection, type Doc, type FieldValue, type PlatformStore } from './store';
+import { bufferedTx, isCollection, plain, PlatformError, type Collection, type Doc, type FieldValue, type PlatformStore } from './store';
 
 export const FORBIDDEN_FIREBASE = 'builder-next-97206';
 export const COLLECTION_PREFIX = 'piklo_';
@@ -40,7 +40,11 @@ function appFor(config: FirestoreConfig): App {
 
 export function firestoreStore(config: FirestoreConfig, db: Firestore = getFirestore(appFor(config))): PlatformStore {
   if (config.projectId === FORBIDDEN_FIREBASE) throw new Error(`Piklo : le projet Firebase ${FORBIDDEN_FIREBASE} est interdit.`);
-  const col = (c: Collection) => db.collection(`${COLLECTION_PREFIX}${c}`);
+  // Collections d'un site : `piklo_sites/<siteId>/<nom>` (sous-collection du document du site).
+  const col = (c: Collection) => {
+    if (!isCollection(c)) throw new PlatformError('INVALID', `Collection inconnue : ${c}`);
+    return db.collection(`${COLLECTION_PREFIX}${c}`);
+  };
   const query = (c: Collection, field: string, value: FieldValue, limit: number): Query => col(c).where(field, '==', value).limit(limit);
 
   return {

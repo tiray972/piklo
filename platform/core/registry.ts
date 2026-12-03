@@ -30,6 +30,11 @@ export const SECTION_SCHEMAS = {
   contact: z.object({ title: text(120).min(1), text: text(400).optional() }),
   /** Fournie par le module « blog ». */
   'blog-list': z.object({ title: text(120).optional(), limit: z.number().int().min(1).max(12).default(3) }),
+  /** Fournie par le module « biens » : annonces publiées du site, avec recherche facultative. */
+  'property-list': z.object({
+    title: text(120).optional(), limit: z.number().int().min(1).max(24).default(6),
+    transaction: z.enum(['rent', 'sale']).optional(), search: z.boolean().default(false),
+  }),
 } as const;
 
 export type SectionType = keyof typeof SECTION_SCHEMAS;
@@ -44,6 +49,7 @@ export const SECTION_DEFAULTS: Record<SectionType, Record<string, unknown>> = {
   cta: { title: 'Un projet ?', text: 'Parlons-en.', label: 'Écrire', href: '/contact' },
   contact: { title: 'Nous écrire' },
   'blog-list': { title: 'Actualités', limit: 3 },
+  'property-list': { title: 'Nos biens', limit: 6, search: false },
 };
 
 /** Description des sections pour les humains et les IA (libellé + champs). */
@@ -55,10 +61,11 @@ export const SECTION_DOCS: Record<SectionType, { label: string; fields: string }
   cta: { label: 'Appel à l\'action', fields: 'title (≤120, obligatoire), text (≤400), label (≤40, obligatoire), href (lien, obligatoire)' },
   contact: { label: 'Contact', fields: 'title (≤120, obligatoire), text (≤400). Formulaire simulé sur une démo.' },
   'blog-list': { label: 'Derniers articles (module blog)', fields: 'title (≤120), limit (1 à 12)' },
+  'property-list': { label: 'Biens publiés (module biens)', fields: 'title (≤120), limit (1 à 24), transaction (rent | sale, facultatif), search (booléen : champ de recherche)' },
 };
 
 /** Section → module requis (une section d'un module désactivé n'est pas rendue). */
-export const SECTION_MODULE: Partial<Record<SectionType, string>> = { 'blog-list': 'blog' };
+export const SECTION_MODULE: Partial<Record<SectionType, string>> = { 'blog-list': 'blog', 'property-list': 'property' };
 
 export function validateSection(type: string, settings: unknown): { ok: true; settings: Record<string, unknown> } | { ok: false; error: string } {
   if (!isSectionType(type)) return { ok: false, error: `Type de section inconnu : ${type}` };
@@ -98,6 +105,16 @@ export const MODULES: Record<string, ModuleDescriptor> = {
     }),
     sections: ['blog-list'], routes: ['blog', 'blog/:slug'],
     capabilities: ['articles:read'], events: [], dependencies: [],
+  },
+  /**
+   * Biens immobiliers (contrat aligné sur Property Engine). Données sous le site : `sites/<siteId>/properties` ;
+   * demandes sur un bien → `sites/<siteId>/leads` → CRM Nexus du workspace du site.
+   */
+  property: {
+    id: 'property', version: 1, label: 'Biens (annonces)',
+    settingsSchema: z.object({}),
+    sections: ['property-list'], routes: ['biens', 'biens/:slug'],
+    capabilities: ['properties:read', 'properties:write', 'leads:write'], events: ['property.published', 'lead.received', 'lead.sent'], dependencies: [],
   },
 };
 

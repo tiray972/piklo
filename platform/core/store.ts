@@ -18,7 +18,31 @@ export const COLLECTIONS = [
   'sites', 'domains', 'demos', 'interests', 'events',
   'oauth_clients', 'oauth_codes', 'oauth_grants', 'oauth_tokens',
 ] as const;
-export type Collection = (typeof COLLECTIONS)[number];
+export type RootCollection = (typeof COLLECTIONS)[number];
+
+/**
+ * Collections d'UN site, rangées sous son document : `sites/<siteId>/<nom>` (Firestore : `piklo_sites/<siteId>/<nom>`).
+ * Le cloisonnement vient du chemin : une requête sur un site ne peut pas renvoyer les données d'un autre, même avec le
+ * SDK Admin et même si un filtre est oublié.
+ */
+export const SITE_COLLECTIONS = ['properties', 'leads', 'private'] as const;
+export type SiteCollection = (typeof SITE_COLLECTIONS)[number];
+export type ScopedCollection = `sites/${string}/${SiteCollection}`;
+export type Collection = RootCollection | ScopedCollection;
+
+/** Collection `name` du site `siteId` (identifiant contrôlé : aucun `/`). */
+export function siteCol(siteId: string, name: SiteCollection): ScopedCollection {
+  if (!/^[A-Za-z0-9_-]{3,64}$/.test(siteId)) throw new PlatformError('INVALID', 'Identifiant de site invalide');
+  if (!(SITE_COLLECTIONS as readonly string[]).includes(name)) throw new PlatformError('INVALID', 'Collection de site inconnue');
+  return `sites/${siteId}/${name}`;
+}
+
+/** Vrai pour un nom de collection connu (racine ou collection d'un site). */
+export function isCollection(col: string): col is Collection {
+  if ((COLLECTIONS as readonly string[]).includes(col)) return true;
+  const m = /^sites\/([A-Za-z0-9_-]{3,64})\/([a-z]+)$/.exec(col);
+  return Boolean(m && (SITE_COLLECTIONS as readonly string[]).includes(m[2]));
+}
 
 export type Doc = Record<string, unknown>;
 export type FieldValue = string | number | boolean | null;
@@ -56,6 +80,10 @@ function checkId(id: string) {
   if (!isValidDocId(id)) throw new PlatformError('INVALID', 'Identifiant de document invalide');
 }
 
+function checkCol(col: string) {
+  if (!isCollection(col)) throw new PlatformError('INVALID', `Collection inconnue : ${col}`);
+}
+
 const fieldOf = (data: Doc, field: string): unknown => field.split('.').reduce<unknown>((v, k) => (v && typeof v === 'object' ? (v as Doc)[k] : undefined), data);
 
 // ─── Écritures en attente (communes aux implémentations) ────────────────────
@@ -71,12 +99,13 @@ export function bufferedTx(base: StoreReader & { findWithIds(col: Collection, fi
   const pending: Pending = new Map();
   const tx: StoreTx = {
     async get<T>(col: Collection, id: string) {
-      checkId(id);
+      checkCol(col); checkId(id);
       const p = pending.get(key(col, id));
       if (p) return (p.data ? plain(p.data) : null) as T | null;
       return base.get<T>(col, id);
     },
     async find<T>(col: Collection, field: string, value: FieldValue, limit = 500) {
+      checkCol(col);
       const rows = await base.findWithIds(col, field, value, limit + pending.size);
       const byId = new Map(rows.map((r) => [r.id, r.data] as const));
       for (const p of pending.values()) {
@@ -87,8 +116,8 @@ export function bufferedTx(base: StoreReader & { findWithIds(col: Collection, fi
       }
       return [...byId.values()].slice(0, limit).map((d) => plain(d) as T);
     },
-    set(col, id, data) { checkId(id); pending.set(key(col, id), { col, id, data: plain(data) }); },
-    delete(col, id) { checkId(id); pending.set(key(col, id), { col, id, data: null }); },
+    set(col, id, data) { checkCol(col); checkId(id); pending.set(key(col, id), { col, id, data: plain(data) }); },
+    delete(col, id) { checkCol(col); checkId(id); pending.set(key(col, id), { col, id, data: null }); },
   };
   return { tx, pending };
 }
@@ -99,11 +128,11 @@ export type Snapshot = Partial<Record<Collection, Record<string, Doc>>>;
 
 function stateReader(state: Map<Collection, Map<string, Doc>>) {
   const colMap = (col: Collection) => state.get(col) ?? new Map<string, Doc>();
-  const findWithIds = async (col: Collection, field: string, value: FieldValue, limit = 500) =>
-    [...colMap(col).entries()].filter(([, d]) => fieldOf(d, field) === value).slice(0, limit).map(([id, data]) => ({ id, data: plain(data) }));
+  const findWithIds = async (col: Collection, field: string, value: FieldValue, limit = 500) => (checkCol(col),
+    [...colMap(col).entries()].filter(([, d]) => fieldOf(d, field) === value).slice(0, limit).map(([id, data]) => ({ id, data: plain(data) })));
   return {
     async get<T>(col: Collection, id: string) {
-      checkId(id);
+      checkCol(col); checkId(id);
       const d = colMap(col).get(id);
       return (d ? plain(d) : null) as T | null;
     },
@@ -117,6 +146,9 @@ function stateReader(state: Map<Collection, Map<string, Doc>>) {
 function toState(snapshot: Snapshot = {}) {
   const state = new Map<Collection, Map<string, Doc>>();
   for (const col of COLLECTIONS) state.set(col, new Map(Object.entries(plain(snapshot[col] ?? {}))));
+  for (const [col, docs] of Object.entries(snapshot)) {
+    if (!state.has(col as Collection) && isCollection(col)) state.set(col, new Map(Object.entries(plain(docs ?? {}))));
+  }
   return state;
 }
 
@@ -142,7 +174,8 @@ function stateStore(kind: 'memoire' | 'fichier', load: () => Promise<Map<Collect
         const { tx, pending } = bufferedTx(stateReader(state));
         const result = await fn(tx);
         for (const p of pending.values()) {
-          const docs = state.get(p.col)!;
+          let docs = state.get(p.col);
+          if (!docs) state.set(p.col, (docs = new Map()));
           if (p.data) docs.set(p.id, p.data); else docs.delete(p.id);
         }
         if (save) await save(toSnapshot(state));
