@@ -1,9 +1,11 @@
 # Lot 0 — Inventaire, sauvegarde et cartographie (3 décembre 2026)
 
-> **Mise à jour du 3/12/2026 (soir)** : le produit s'appelle **Piclo**. Dépôt renommé `tiray972/E-comMaker` →
-> **`tiray972/piclo`** (même dépôt, historique conservé ; l'ancienne URL redirige), `origin` aligné, dossier local
-> `microsaas/site-platform` → **`microsaas/piclo`**. Projet Firebase dédié Piclo créé par l'utilisateur (à brancher).
-> Reste à vérifier : le projet Vercel (site d'accueil du dépôt encore `e-com-maker.vercel.app`).
+> **Mise à jour du 3/12/2026 (soir)** : le produit s'appelle **Piklo**. Dépôt renommé `tiray972/E-comMaker` →
+> **`tiray972/piklo`** (même dépôt, historique conservé ; l'ancienne URL redirige), `origin` aligné, dossier local
+> `microsaas/site-platform` → **`microsaas/piklo`**. Projet Firebase dédié : **`piklo-3edb2`** (configuration et compte de
+> service dans `.env.local`, non commité ; Firestore à activer).
+> Reste à vérifier : le projet Vercel (site d'accueil du dépôt encore `e-com-maker.vercel.app`, derniers déploiements
+> Production et Preview en échec au 3/12).
 
 Constats faits sur le Mac de l'utilisateur, en lecture seule sauf le déplacement du clone. Aucune clé ni valeur secrète
 n'est recopiée ici : seulement des identifiants de projet et des noms de variables.

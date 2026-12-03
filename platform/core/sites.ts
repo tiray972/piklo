@@ -97,7 +97,7 @@ export interface CreateDemoInput {
   accessCode?: string | null;
 }
 
-export const hashCode = (code: string) => createHash('sha256').update(`piclo:${code}`).digest('hex');
+export const hashCode = (code: string) => createHash('sha256').update(`piklo:${code}`).digest('hex');
 
 export async function createDemo(store: PlatformStore, input: CreateDemoInput, now = new Date()) {
   const days = Math.min(90, Math.max(1, Math.round(input.expiresInDays ?? 14)));
