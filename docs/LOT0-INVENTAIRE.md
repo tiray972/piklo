@@ -71,3 +71,15 @@ Tous ces checkouts sont propres (aucune modification locale) au 3 décembre 2026
 Lot 1 (noyau : registre sites/domaines, résolution d'hôte, sections, publication, démos, adaptateur blog) sur données
 fictives et tests locaux. Bloqué ou à décider : renommage GitHub, projet Firebase dédié, nom de marque, secret partagé
 avec Nexus pour l'authentification des opérateurs.
+
+## Lot 1 — vérifications (3/12/2026)
+
+- `npm test` : 12 tests (noyau + rendu) ; `npm run typecheck:platform` : OK.
+- Serveur de développement (port 3030) : deux sites isolés, démo salon sans code dédié, 401 sans jeton, 403 sur le site
+  d'un autre workspace, module coupé → 404, intérêt « Je veux ce site » enregistré.
+- `next build` : OK après correction de `/onboarding/redirect` (`useSearchParams` hors `Suspense` faisait échouer le
+  pré-rendu ; cause probable des déploiements Vercel en échec). `next start` : la référence prospect, un brouillon non
+  publié et les identifiants de workspace sont absents du HTML public des trois sites. En développement seulement, Next
+  joint au HTML les valeurs lues côté serveur (débogage) : ne jamais tester la confidentialité en `next dev`.
+- Firestore `piklo-3edb2` accessible en lecture avec le compte de service (base vide, mode production) ; le noyau reste
+  sur données fictives tant que l'adaptateur Firestore n'est pas écrit.
