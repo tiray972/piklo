@@ -1,6 +1,25 @@
 {
   "extends": "./tsconfig.json",
-  "compilerOptions": { "target": "es2020", "incremental": false, "allowJs": false },
-  "include": ["next-env.d.ts", "platform/**/*.ts", "platform/**/*.tsx", "middleware.ts", "app/sites/**/*.tsx", "app/api/platform/**/*.ts", "vitest.config.ts"],
-  "exclude": ["node_modules"]
+  "compilerOptions": {
+    "target": "es2020",
+    "incremental": false,
+    "allowJs": false
+  },
+  "include": [
+    "next-env.d.ts",
+    "platform/**/*.ts",
+    "platform/**/*.tsx",
+    "middleware.ts",
+    "app/sites/**/*.tsx",
+    "app/api/platform/**/*.ts",
+    "app/api/mcp/**/*.ts",
+    "app/api/oauth/**/*.ts",
+    "app/.well-known/**/*.ts",
+    "app/admin/**/*.tsx",
+    "app/admin/**/*.ts",
+    "vitest.config.ts"
+  ],
+  "exclude": [
+    "node_modules"
+  ]
 }
