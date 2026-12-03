@@ -41,7 +41,8 @@ n'est recopiée ici : seulement des identifiants de projet et des noms de variab
 **Bloquant :** `builder-next-97206` est l'application Vinted en production, sans rapport avec le groupe ; la consigne de
 l'espace interdit d'y écrire ou d'y déployer. site-platform ne doit **jamais** tourner avec ce `.env.local`. Le lot 1
 fonctionne sans Firebase (données fictives locales) ; il faudra un **projet Firebase dédié** (local / staging / prod)
-avant toute persistance réelle. Aucun Firebase n'a été lu, modifié ni migré.
+avant toute persistance réelle. Aucun Firebase n'a été lu, modifié ni migré. **Confirmé par l'utilisateur le 03/12/2026 :
+builder-next-97206 reste interdit** (l'application Vinted en dépend) ; garde-fous dans `next.config.js` et `platform/server.ts`.
 
 ## Qui possède quoi (constaté dans le code)
 
