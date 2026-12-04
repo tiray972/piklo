@@ -41,8 +41,9 @@ shadow: "douce" }` → diff + lien d'aperçu → `publish_site` seulement après
 
 ## Limites et tranches suivantes
 
-- Accès : le mode agence (`PIKLO_ALLOWED_WORKSPACES`) n'est pas activé ; à poser seulement avec l'ID du workspace
-  Nexus confirmé.
+- Accès : mode agence actif depuis le 4/12/2026 — `PIKLO_ALLOWED_WORKSPACES` = workspace Nexus UGM (confirmé par
+  l'utilisateur, celui du site DJOHER), en Production sur Vercel. Les autres workspaces n'ouvrent ni le back-office ni le
+  MCP ; les sites publics `/s/…` ne changent pas.
 - Sections restantes (variantes plutôt que doublons) : avis en carrousel, tarifs comparés, prestations / menu par
   catégorie, image + texte alterné, sélection de biens / produits lue dans le module du site, liste d'articles,
   rendez-vous intégré seulement si un vrai module existe.
