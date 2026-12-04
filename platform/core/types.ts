@@ -87,6 +87,8 @@ export interface Site {
   /** Sections enregistrées du site (réutilisables sur ses pages, jamais partagées avec un autre site). */
   library?: LibraryEntry[];
   published: { version: number; publishedAt: string; content: SiteContent } | null;
+  /** Statut avant archivage (pour « Restaurer »). */
+  archivedFrom?: SiteStatus;
   createdAt: string;
   updatedAt: string;
 }
@@ -127,7 +129,8 @@ export interface DemoInterest {
 
 /** Événements du noyau (alignés sur les conventions d'événements Nexus « objet.action »). */
 export type PlatformEventType = 'demo.created' | 'content.published' | 'demo.interest' | 'site.activated'
-  | 'property.published' | 'article.published' | 'lead.received' | 'lead.sent' | 'crm.connected';
+  | 'property.published' | 'article.published' | 'lead.received' | 'lead.sent' | 'crm.connected'
+  | 'site.archived' | 'site.restored' | 'site.deleted';
 export interface PlatformEvent {
   type: PlatformEventType;
   at: string;

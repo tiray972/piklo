@@ -35,7 +35,7 @@ Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE
 |---|---|
 | `/` | Accueil de Piklo (blanc et rose, titres serif, comme les sites Gustave) |
 | `/ugm` | Page de partenariat Piklo × UGM Communication (couleurs UGM : violet, vert, cyan, bleu nuit) |
-| `/admin`, `/admin/connexion` | Back-office : connexion Nexus, workspace, liste des sites, assistants IA |
+| `/admin`, `/admin/connexion` | Back-office : connexion Nexus, workspace, liste des sites (archiver, supprimer), sites archivés (restaurer), assistants IA |
 | `/admin/nouveau` | Création en 3 étapes : métier → identité → mise en ligne (site actif ou démo) |
 | `/admin/prospection` | Prospection en lot : une ligne par prospect → une landing de démo personnalisée par ligne |
 | `/s/<slug>/…` | Site servi sur l'application, tout de suite (non indexé) |
@@ -45,7 +45,8 @@ Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE
 | `/admin/oauth/authorize` | Consentement OAuth d'un assistant IA |
 | `GET/POST /api/platform/sites` | Lister / créer (`preset`, `name`, `kind` demo|site, `colors`, `expiresInDays`, `accessCode`, `prospectRef`) |
 | `POST /api/platform/prospects` | Landings de prospection en lot (`prospects` : 1 à 20 × { company, preset ou métier, city, contactName, email, headline, subtitle, services, phone… }) → `liveUrl`, `emailLine` |
-| `GET/DELETE /api/platform/sites/<id>` | Détail / archiver |
+| `GET/DELETE /api/platform/sites/<id>` | Détail / archiver (réversible) |
+| `POST /api/platform/sites/<id>` `{action:'restore'}` ou `{action:'delete', confirmName}` | Restaurer un site archivé / le supprimer définitivement (nom du site à taper ; pages, biens, articles, demandes, adresses et connexion CRM effacés, journal conservé, adresse libérée) |
 | `GET/POST …/library`, `POST/DELETE …/library/<libId>` (`action` insert, update, apply) | Bibliothèque de sections du site |
 | `GET/POST …/articles` (`?activer=1`), `PUT/POST …/articles/<articleId>` (`status`) | Blog natif du site |
 | `GET/PUT …/draft` (`rev` : 409 si le brouillon a changé entre-temps), `POST …/publish`, `PATCH …/modules`, `POST …/activate`, `GET …/interests` | Brouillon, publication, modules, démo → site, demandes |
@@ -69,7 +70,7 @@ publique), `piklo_interests`, `piklo_events`, `piklo_oauth_{clients,codes,grants
 ## Développement
 
 ```bash
-npm test                       # 61 tests
+npm test                       # 63 tests
 npm run typecheck:platform
 node scripts/dev/faux-nexus.mjs   # faux Nexus local (comptes fictifs), puis NEXUS_API_URL=http://127.0.0.1:4555
 node scripts/verifier-firestore.mjs   # lecture seule du vrai Firestore

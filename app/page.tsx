@@ -3,6 +3,7 @@
 // Le partenariat UGM Communication a sa propre page : /ugm.
 import type { Metadata } from 'next';
 import { Fraunces } from 'next/font/google';
+import { EditeurDemo } from '@/platform/brand/EditeurDemo';
 
 const serif = Fraunces({ subsets: ['latin'], weight: ['600', '700'], display: 'swap' });
 
@@ -34,30 +35,6 @@ function Logo() {
   </a>;
 }
 
-function Apercu() {
-  // Maquette décorative d'un site (aucune donnée réelle).
-  return <div aria-hidden className="relative mx-auto w-full max-w-md">
-    <div className="absolute -inset-5 rounded-[32px] bg-piklo-rose-pale" />
-    <div className="relative overflow-hidden rounded-2xl border border-pink-100 bg-white shadow-xl shadow-pink-200/50">
-      <div className="flex items-center gap-1.5 border-b border-neutral-100 px-4 py-2.5">
-        <span className="h-2.5 w-2.5 rounded-full bg-neutral-200" /><span className="h-2.5 w-2.5 rounded-full bg-neutral-200" /><span className="h-2.5 w-2.5 rounded-full bg-piklo-rose" />
-        <span className="ml-3 h-4 flex-1 rounded bg-neutral-100" />
-      </div>
-      <div className="space-y-3 p-5">
-        <div className="h-3 w-1/4 rounded bg-piklo-rose/40" />
-        <div className="h-5 w-3/4 rounded bg-piklo-encre" />
-        <div className="h-3 w-2/3 rounded bg-neutral-200" />
-        <div className="flex gap-2 pt-1"><span className="h-7 w-24 rounded-full bg-piklo-rose" /><span className="h-7 w-20 rounded-full border border-piklo-rose/60" /></div>
-      </div>
-      <div className="grid grid-cols-3 gap-3 border-t border-neutral-100 bg-piklo-rose-pale/60 p-4">
-        {[0, 1, 2].map((k) => <div key={k} className="space-y-2 rounded-xl bg-white p-2.5 shadow-sm">
-          <div className={`aspect-square rounded-lg ${k === 1 ? 'bg-piklo-rose/30' : 'bg-pink-100'}`} /><div className="h-2 w-3/4 rounded bg-neutral-200" /><div className="h-2 w-1/2 rounded bg-neutral-100" />
-        </div>)}
-      </div>
-    </div>
-  </div>;
-}
-
 export default function Accueil() {
   return <div className="min-h-screen bg-white text-piklo-encre">
     <header className="sticky top-0 z-10 border-b border-neutral-100 bg-white/90 backdrop-blur">
@@ -71,30 +48,30 @@ export default function Accueil() {
       </div>
     </header>
 
-    <section className="relative overflow-hidden">
-      <div aria-hidden className="pointer-events-none absolute -right-40 -top-40 h-[28rem] w-[28rem] rounded-full bg-piklo-rose-pale" />
-      <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 py-16 sm:py-24 lg:grid-cols-[1.1fr_1fr]">
-        <div>
-          <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-pink-200 bg-white px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-piklo-rose-fonce">
-            <span className="h-1.5 w-1.5 rounded-full bg-piklo-rose" /> Sites et landing pages
-          </p>
-          <h1 className={`${serif.className} text-4xl font-bold leading-[1.08] sm:text-5xl lg:text-6xl`}>
-            Des sites qui <em className="not-italic text-piklo-rose">travaillent</em> pour vous.
-          </h1>
-          <p className="mt-5 max-w-xl text-lg leading-relaxed text-neutral-600">
-            Un site vitrine par métier, une landing page au nom de chaque prospect, une édition simple par sections et des
-            assistants IA qui préparent les modifications : vous validez, c&apos;est en ligne.
-          </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <a href="/admin" className="inline-flex items-center rounded-full bg-piklo-rose px-6 py-3 font-semibold text-white shadow-lg shadow-pink-200 transition hover:bg-piklo-rose-fonce">Accéder à mon espace</a>
-            <a href="#offre" className="inline-flex items-center rounded-full border border-piklo-rose px-6 py-3 font-semibold text-piklo-rose-fonce transition hover:bg-piklo-rose-pale">Découvrir l&apos;offre</a>
-          </div>
+    <section className="relative overflow-hidden bg-gradient-to-b from-piklo-rose-pale via-white to-white">
+      <div aria-hidden className="pointer-events-none absolute -right-40 -top-40 h-[28rem] w-[28rem] rounded-full bg-pink-100" />
+      <div className="relative mx-auto max-w-4xl px-4 pb-12 pt-16 text-center sm:pt-24">
+        <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-pink-200 bg-white px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-piklo-rose-fonce">
+          <span className="h-1.5 w-1.5 rounded-full bg-piklo-rose" /> Sites et landing pages
+        </p>
+        <h1 className={`${serif.className} text-4xl font-bold leading-[1.08] sm:text-5xl lg:text-6xl`}>
+          Des sites qui <em className="not-italic text-piklo-rose">travaillent</em> pour vous.
+        </h1>
+        <p className="mx-auto mt-5 max-w-2xl text-lg leading-relaxed text-neutral-600">
+          Un site vitrine par métier, une landing page au nom de chaque prospect, une édition simple par sections et des
+          assistants IA qui préparent les modifications : vous validez, c&apos;est en ligne.
+        </p>
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
+          <a href="/admin" className="inline-flex items-center rounded-full bg-piklo-rose px-6 py-3 font-semibold text-white shadow-lg shadow-pink-200 transition hover:bg-piklo-rose-fonce">Accéder à mon espace</a>
+          <a href="#offre" className="inline-flex items-center rounded-full border border-piklo-rose bg-white px-6 py-3 font-semibold text-piklo-rose-fonce transition hover:bg-piklo-rose-pale">Découvrir l&apos;offre</a>
         </div>
-        <Apercu />
       </div>
     </section>
 
-    <section id="offre" className="scroll-mt-16 border-t border-neutral-100 py-20">
+    {/* Maquette de l'éditeur, à cheval entre l'accroche et l'offre */}
+    <div className="relative z-[1] -mb-28 px-4 sm:-mb-48"><EditeurDemo /></div>
+
+    <section id="offre" className="scroll-mt-16 bg-piklo-rose-pale/40 pb-20 pt-40 sm:pt-64">
       <div className="mx-auto max-w-6xl px-4">
         <h2 className={`${serif.className} text-3xl font-bold sm:text-4xl`}>Tout pour être visible et convertir</h2>
         <p className="mt-3 max-w-2xl text-neutral-600">Un seul outil pour créer, présenter et faire évoluer des sites, et pour prospecter avec des démos déjà prêtes.</p>

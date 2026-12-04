@@ -7,7 +7,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { normalizeHost, slugify } from './hosts';
 import { MODULES, SECTION_MODULE, validateModuleSettings, validateSection, type SectionType } from './registry';
 import { validateStyle } from './style';
-import { PlatformError, type PlatformStore, type StoreReader, type StoreTx } from './store';
+import { PlatformError, SITE_COLLECTIONS, siteCol, type PlatformStore, type StoreReader, type StoreTx } from './store';
 import type { Demo, DemoInterest, Domain, ModuleConfig, PageDef, PlatformEvent, Site, SiteContent } from './types';
 import type { Preset } from '../presets';
 
@@ -141,9 +141,10 @@ async function summarize(reader: StoreReader, site: Site, now: Date): Promise<Si
   };
 }
 
-export async function listSites(reader: StoreReader, workspaceId: string, now = new Date()): Promise<SiteSummary[]> {
+/** Sites du workspace ; `archived: true` donne seulement les sites archivés (restaurables ou à supprimer). */
+export async function listSites(reader: StoreReader, workspaceId: string, now = new Date(), opts: { archived?: boolean } = {}): Promise<SiteSummary[]> {
   const sites = await reader.find<Site>('sites', 'workspaceId', workspaceId, 200);
-  const out = await Promise.all(sites.filter((s) => s.status !== 'archived').map((s) => summarize(reader, s, now)));
+  const out = await Promise.all(sites.filter((s) => (s.status === 'archived') === Boolean(opts.archived)).map((s) => summarize(reader, s, now)));
   return out.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
@@ -280,10 +281,62 @@ export async function activateSite(store: PlatformStore, workspaceId: string, si
 export async function archiveSite(store: PlatformStore, workspaceId: string, siteId: string, now = new Date()) {
   return store.transaction(async (tx) => {
     const site = await siteOf(tx, workspaceId, siteId);
+    if (site.status === 'archived') return { siteId, status: site.status };
+    site.archivedFrom = site.status;
     site.status = 'archived';
     site.updatedAt = nowIso(now);
     tx.set('sites', siteId, site as unknown as Record<string, unknown>);
+    emit(tx, { type: 'site.archived', workspaceId, siteId, data: {} }, now);
     return { siteId, status: site.status };
+  });
+}
+
+/** Restaure un site archivé dans son statut d'avant (une démo expirée reste expirée : la prolonger à part). */
+export async function restoreSite(store: PlatformStore, workspaceId: string, siteId: string, now = new Date()) {
+  return store.transaction(async (tx) => {
+    const site = await siteOf(tx, workspaceId, siteId);
+    if (site.status !== 'archived') throw new PlatformError('CONFLICT', 'Ce site n\'est pas archivé');
+    const demo = await tx.get<Demo>('demos', siteId);
+    site.status = site.archivedFrom && site.archivedFrom !== 'archived' ? site.archivedFrom : (demo && !demo.archivedAt ? 'demo' : 'active');
+    delete site.archivedFrom;
+    site.updatedAt = nowIso(now);
+    tx.set('sites', siteId, site as unknown as Record<string, unknown>);
+    emit(tx, { type: 'site.restored', workspaceId, siteId, data: { status: site.status } }, now);
+    return { siteId, status: site.status };
+  });
+}
+
+const comparable = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+/**
+ * Suppression DÉFINITIVE d'un site : contenu, démo, adresses, intérêts « Je veux ce site », biens, articles, demandes
+ * reçues et connexion CRM (les contacts déjà transmis restent dans le CRM). Irréversible : l'appelant fait taper le
+ * nom du site (`confirmName`). Données du site supprimées par lots, le document du site en dernier (une reprise
+ * après panne repart proprement). L'adresse /s/<slug> redevient libre ; le journal d'événements est conservé.
+ */
+export async function deleteSite(store: PlatformStore, workspaceId: string, siteId: string, confirmName: string, now = new Date()) {
+  const site = await siteOf(store, workspaceId, siteId);
+  if (comparable(confirmName || '') !== comparable(site.draft.name)) throw new PlatformError('INVALID', 'Pour confirmer, tapez exactement le nom du site');
+  const counts: Record<string, number> = {};
+  for (const name of SITE_COLLECTIONS) {
+    const col = siteCol(siteId, name);
+    if (name === 'private') { await store.transaction(async (tx) => { tx.delete(col, 'crm'); }); continue; }
+    for (;;) {
+      const ids = (await store.find<{ id: string }>(col, 'siteId', siteId, 200)).map((r) => r.id);
+      if (!ids.length) break;
+      await store.transaction(async (tx) => { for (const id of ids) tx.delete(col, id); });
+      counts[name] = (counts[name] ?? 0) + ids.length;
+    }
+  }
+  return store.transaction(async (tx) => {
+    await siteOf(tx, workspaceId, siteId);
+    const [domains, interests] = await Promise.all([tx.find<Domain>('domains', 'siteId', siteId, 50), tx.find<{ id: string }>('interests', 'siteId', siteId, 400)]);
+    for (const d of domains) tx.delete('domains', d.hostname);
+    for (const i of interests) tx.delete('interests', i.id);
+    tx.delete('demos', siteId);
+    tx.delete('sites', siteId);
+    emit(tx, { type: 'site.deleted', workspaceId, siteId, data: { name: site.draft.name.slice(0, 80), slug: site.slug } }, now);
+    return { siteId, deleted: true, counts: { ...counts, domains: domains.length, interests: interests.length } };
   });
 }
 
