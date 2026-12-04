@@ -4,7 +4,7 @@ Un seul déploiement Next sert tous les sites selon le nom d'hôte. Un site = un
 modules), un thème, un brouillon et une version publiée. Les démos UGM deviennent des sites payants sans changer
 d'identifiant ni d'adresse. Historique : prototype boutique « E-comMaker » (plus bas, encore présent).
 
-Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE.md), [lot 3](docs/LOT3-STUDIO.md), [lot 4 — prospection](docs/LOT4-PROSPECTION.md), [lot 5 — constructeur](docs/LOT5-BUILDER.md), [lot 6 — blog, rendez-vous, agence](docs/LOT6-BLOG-RDV-AGENCE.md), [déploiement](docs/DEPLOIEMENT.md).
+Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE.md), [lot 3](docs/LOT3-STUDIO.md), [lot 4 — prospection](docs/LOT4-PROSPECTION.md), [lot 5 — constructeur](docs/LOT5-BUILDER.md), [lot 6 — blog, rendez-vous, agence](docs/LOT6-BLOG-RDV-AGENCE.md), [offre et fonctions manquantes](docs/OFFRE-ET-FONCTIONS.md), [déploiement](docs/DEPLOIEMENT.md).
 
 ## Fonctionnement
 

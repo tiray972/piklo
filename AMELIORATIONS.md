@@ -14,6 +14,9 @@ Statuts : proposé → accepté → en cours → à vérifier → terminé, ou d
 | Accueil | Maquette animée de l'éditeur (glisser-déposer) à cheval sur l'offre, en rose | `platform/brand/EditeurDemo.tsx` |
 | 6 | Blog natif, prise de rendez-vous, page agence, visuel et présentation des landings | `docs/LOT6-BLOG-RDV-AGENCE.md`, `52fcf63` |
 
+Inventaire complet des fonctions manquantes, offre UGM et ordre des lots 7 à 9 : [docs/OFFRE-ET-FONCTIONS.md](docs/OFFRE-ET-FONCTIONS.md)
+(IDs A1…F4, à choisir avant développement).
+
 ## À faire ou à vérifier
 
 | ID | Tâche | Statut | Notes |
