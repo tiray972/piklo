@@ -28,8 +28,11 @@ export default async function Admin() {
     </header>
 
     <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-neutral-900 p-6 text-white">
-      <div><h2 className="text-xl font-bold">Nouveau site</h2><p className="text-sm text-neutral-300">8 métiers, 23 types de section, en ligne en moins d&apos;une minute.</p></div>
-      {op.capabilities.includes('edit') && <a className={`${btnPrimary} bg-white !text-neutral-900 hover:bg-neutral-200`} href="/admin/nouveau">+ Créer un site</a>}
+      <div><h2 className="text-xl font-bold">Nouveau site</h2><p className="text-sm text-neutral-300">8 métiers, 33 types de section, en ligne en moins d&apos;une minute.</p></div>
+      {op.capabilities.includes('edit') && <div className="flex flex-wrap gap-2">
+        <a className={`${btnPrimary} bg-white !text-neutral-900 hover:bg-neutral-200`} href="/admin/nouveau">+ Créer un site</a>
+        <a className={`${btnPrimary} border border-white/40 bg-transparent hover:bg-white/10`} href="/admin/prospection">⚡ Prospection en lot</a>
+      </div>}
     </section>
 
     <section className="space-y-3">

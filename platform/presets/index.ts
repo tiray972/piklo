@@ -38,13 +38,14 @@ const contactPage = (title: string, text: string, address?: string) => ({ path: 
 
 export const PRESETS: Record<string, Preset> = {
   vitrine: {
-    id: 'vitrine', version: 2, label: 'Vitrine (commerce, profession libérale)',
+    id: 'vitrine', version: 3, label: 'Vitrine (commerce, profession libérale)',
     build: (name, theme) => ({
       name, theme: { ...baseTheme, ...theme },
       footer: { text: `${name} — à votre service.` },
       pages: [
         { path: '', title: name, description: `${name} : présentation, services et contact.`, sections: [
           sec('hero', 'hero', { variant: 'split', eyebrow: 'Bienvenue', title: name, subtitle: 'Une phrase qui dit ce que vous faites, pour qui, et pourquoi vous.', ctaLabel: 'Nous contacter', ctaHref: '/contact', secondaryLabel: 'Nos services', secondaryHref: '/services', image: img('photo-1497366216548-37526070297c') }),
+          sec('defile', 'marquee', { text: 'Devis gratuit\nRéponse sous 24 h\nInterlocuteur unique\nSatisfaction garantie', style: 'plein' }),
           sec('chiffres', 'stats', { items: [{ value: '15 ans', label: 'd\'expérience' }, { value: '1 200', label: 'clients accompagnés' }, { value: '4,9/5', label: 'note moyenne' }] }),
           sec('atouts', 'features', { title: 'Pourquoi nous choisir', subtitle: 'Ce qui fait la différence, concrètement.', items: [
             { icon: '🤝', title: 'Proximité', text: 'Un interlocuteur unique, joignable.' },
@@ -55,6 +56,10 @@ export const PRESETS: Record<string, Preset> = {
             { title: 'Vous nous contactez', text: 'Par téléphone ou par le formulaire.' },
             { title: 'Nous faisons le point', text: 'Un échange pour comprendre votre besoin.' },
             { title: 'Nous nous occupons de tout', text: 'Vous suivez l\'avancement à chaque étape.' },
+          ] }),
+          sec('comparatif', 'comparison', { title: 'La différence, point par point', usLabel: 'Avec nous', themLabel: 'Ailleurs', items: [
+            { point: 'Premier rendez-vous offert', us: 'oui', them: 'non' }, { point: 'Interlocuteur unique', us: 'oui', them: 'rarement' },
+            { point: 'Réponse sous 24 h', us: 'oui', them: 'non' }, { point: 'Prix annoncé à l\'avance', us: 'oui', them: 'variable' },
           ] }),
           sec('avis', 'testimonials', { title: 'Ils nous ont fait confiance', items: [
             { quote: 'Réactifs, clairs et efficaces. Je recommande sans hésiter.', author: 'Julie M.', role: 'Cliente', rating: 5 },
@@ -84,7 +89,7 @@ export const PRESETS: Record<string, Preset> = {
 
   /** Même moteur, autre métier : aucune ligne de code dédiée, seulement des pages et des sections. */
   salon: {
-    id: 'salon', version: 2, label: 'Salon (coiffure, esthétique, bien-être)',
+    id: 'salon', version: 3, label: 'Salon (coiffure, esthétique, bien-être)',
     build: (name, theme) => ({
       name, theme: { ...baseTheme, primary: '#3d2a3a', accent: '#d4a373', headingFont: "'Didot', Georgia, serif", radius: 22, ...theme },
       footer: { text: `${name} — sur rendez-vous` },
@@ -109,6 +114,8 @@ export const PRESETS: Record<string, Preset> = {
             { q: 'Quels moyens de paiement ?', a: 'Carte et espèces.' },
           ] }),
           sec('acces', 'location', { title: 'Le salon', address: '12 rue des Lilas, 75011 Paris', hours: 'Mar–Ven : 10 h – 19 h\nSam : 9 h – 18 h\nDim–Lun : fermé', map: true }),
+          sec('reseaux', 'social', { title: 'Nos dernières réalisations sur Instagram', items: [{ network: 'instagram', url: 'https://instagram.com/' }, { network: 'tiktok', url: 'https://tiktok.com/' }] }),
+          sec('whatsapp', 'whatsapp', { phone: '+33 6 12 34 56 78', message: 'Bonjour, je voudrais prendre rendez-vous.', label: 'Réserver sur WhatsApp' }),
         ] },
         { path: 'tarifs', title: 'Tarifs', sections: [
           sec('tarifs', 'pricing', { title: 'Tarifs', subtitle: 'Prix indicatifs, cheveux courts à longs.', items: [
@@ -125,7 +132,7 @@ export const PRESETS: Record<string, Preset> = {
 
   /** Pilote immobilier Gustave : catalogue de biens (module « biens »), demandes → CRM Nexus, blog. */
   immobilier: {
-    id: 'immobilier', version: 3, label: 'Agence immobilière',
+    id: 'immobilier', version: 4, label: 'Agence immobilière',
     build: (name, theme) => ({
       name, theme: { ...baseTheme, primary: '#000000', background: '#ffffff', accent: '#ff66b2', headingFont: "'Avenir Next', 'Helvetica Neue', Arial, sans-serif", radius: 14, ...theme },
       footer: { text: name },
@@ -143,6 +150,7 @@ export const PRESETS: Record<string, Preset> = {
             { quote: 'Une sélection pertinente dès la première semaine.', author: 'Thomas et Léa', role: 'Acquéreurs', rating: 5 },
             { quote: 'Vendu au bon prix, sans stress.', author: 'Nadia', role: 'Vendeuse', rating: 5 },
           ] }),
+          sec('estimation', 'cta-image', { title: 'Combien vaut votre bien ?', text: 'Une estimation gratuite et argumentée, à partir des ventes récentes du quartier.', label: 'Demander une estimation', href: '/contact', image: img('photo-1560518883-ce09059eeffa', 1200), imageSide: 'left' }),
           sec('blog', 'blog-list', { title: 'Guides et marché', limit: 3 }),
           sec('cta', 'cta', { title: 'Un projet immobilier ?', text: 'Parlons-en, sans engagement.', label: 'Nous écrire', href: '/contact' }),
         ] },
@@ -155,7 +163,7 @@ export const PRESETS: Record<string, Preset> = {
   },
 
   restaurant: {
-    id: 'restaurant', version: 1, label: 'Restaurant, café, traiteur',
+    id: 'restaurant', version: 2, label: 'Restaurant, café, traiteur',
     build: (name, theme) => ({
       name, theme: { ...baseTheme, primary: '#2b2118', background: '#fbf7f1', text: '#2b2118', accent: '#b5542c', headingFont: "Georgia, 'Times New Roman', serif", radius: 6, ...theme },
       footer: { text: `${name} — cuisine maison` },
@@ -169,7 +177,9 @@ export const PRESETS: Record<string, Preset> = {
             { title: 'Dessert du chef', text: 'Fait maison, chaque jour.', price: '8 €', image: img('photo-1551024601-bec78aea704b', 800) },
           ] }),
           sec('citation', 'quote', { text: 'Le goût des choses simples, bien faites.', author: 'Le chef' }),
+          sec('histoire-dates', 'timeline', { title: 'De 2014 à aujourd\'hui', items: [{ date: '2014', title: 'Ouverture', text: 'Vingt couverts et une carte de cinq plats.' }, { date: '2019', title: 'La terrasse', text: 'Trente places de plus aux beaux jours.' }, { date: 'Aujourd\'hui', title: 'Toujours fait maison', text: 'Les mêmes producteurs, une carte qui suit les saisons.' }] }),
           sec('acces', 'location', { title: 'Infos pratiques', address: '8 place du Marché, 69002 Lyon', hours: 'Mar–Sam : 12 h – 14 h 30, 19 h – 22 h 30\nDim–Lun : fermé', map: true }),
+          sec('reseaux', 'social', { title: 'Le plat du jour, chaque midi', items: [{ network: 'instagram', url: 'https://instagram.com/' }, { network: 'facebook', url: 'https://facebook.com/' }] }),
         ] },
         { path: 'carte', title: 'La carte', sections: [
           sec('carte', 'rich-text', { title: 'La carte', text: '**Entrées**\n- Velouté de saison — 8 €\n- Burrata, tomates anciennes — 12 €\n\n**Plats**\n- Volaille fermière, jus corsé — 21 €\n- Poisson du jour — 24 €\n\n**Desserts**\n- Tarte du moment — 8 €\n- Mousse au chocolat — 7 €' }),
@@ -181,13 +191,13 @@ export const PRESETS: Record<string, Preset> = {
   },
 
   coach: {
-    id: 'coach', version: 1, label: 'Coach, consultant, formateur',
+    id: 'coach', version: 2, label: 'Coach, consultant, formateur',
     build: (name, theme) => ({
       name, theme: { ...baseTheme, primary: '#13315c', accent: '#2a9d8f', headingFont: "'Avenir Next', 'Helvetica Neue', Arial, sans-serif", radius: 16, ...theme },
       footer: { text: `${name} — accompagnement et formation` },
       pages: [
         { path: '', title: name, sections: [
-          sec('hero', 'hero', { variant: 'centre', eyebrow: 'Coaching & formation', title: 'Avancez plus vite, avec méthode', subtitle: `${name} accompagne les dirigeants et les équipes qui veulent passer un cap.`, ctaLabel: 'Réserver un appel découverte', ctaHref: '/contact', secondaryLabel: 'Voir les offres', secondaryHref: '/offres' }),
+          sec('hero', 'hero', { variant: 'degrade', eyebrow: 'Coaching & formation', title: 'Avancez plus vite, avec méthode', subtitle: `${name} accompagne les dirigeants et les équipes qui veulent passer un cap.`, ctaLabel: 'Réserver un appel découverte', ctaHref: '/contact', secondaryLabel: 'Voir les offres', secondaryHref: '/offres' }),
           sec('logos', 'logos', { title: 'Ils m\'ont fait confiance', items: [{ name: 'NOVA' }, { name: 'ATLAS' }, { name: 'KAIROS' }, { name: 'ORBIT' }] }),
           sec('approche', 'text-image', { title: 'Mon approche', text: 'Des séances concrètes, des objectifs mesurables et un suivi entre les rendez-vous.\n\n- Un diagnostic de départ\n- Un plan d\'action clair\n- Des points d\'étape réguliers', image: img('photo-1552664730-d307ca884978', 1200), imageSide: 'left' }),
           sec('video', 'video', { title: 'En 2 minutes', url: 'https://www.youtube.com/watch?v=ScMzIvxBSi4', text: 'Ce que vous pouvez attendre d\'un accompagnement.' }),
@@ -195,6 +205,7 @@ export const PRESETS: Record<string, Preset> = {
             { quote: 'En trois mois, mon équipe a gagné en clarté et en sérénité.', author: 'Marc D.', role: 'Dirigeant', rating: 5 },
             { quote: 'Des outils simples que j\'utilise encore chaque semaine.', author: 'Amina K.', role: 'Manager', rating: 5 },
           ] }),
+          sec('offre', 'countdown', { title: 'Programme de printemps : 5 places', text: 'Inscriptions ouvertes jusqu\'au 31 mars.', until: '2027-03-31', ctaLabel: 'Réserver ma place', ctaHref: '/contact', endedText: 'Inscriptions closes : rejoignez la liste d\'attente.' }),
           sec('newsletter', 'newsletter', { title: 'La lettre du mois', text: 'Un conseil concret par mois, pas plus.', buttonLabel: 'Je m\'inscris' }),
         ] },
         { path: 'offres', title: 'Offres', sections: [
@@ -212,7 +223,7 @@ export const PRESETS: Record<string, Preset> = {
   },
 
   artisan: {
-    id: 'artisan', version: 1, label: 'Artisan, bâtiment, dépannage',
+    id: 'artisan', version: 2, label: 'Artisan, bâtiment, dépannage',
     build: (name, theme) => ({
       name, theme: { ...baseTheme, primary: '#1d3557', accent: '#f4a261', headingFont: "'Helvetica Neue', Arial, sans-serif", radius: 8, ...theme },
       footer: { text: `${name} — devis gratuit` },
@@ -226,11 +237,14 @@ export const PRESETS: Record<string, Preset> = {
             { icon: '⚙️', title: 'Installation', text: 'Équipements neufs, posés dans les règles.' },
           ] }),
           sec('chiffres', 'stats', { items: [{ value: '20 ans', label: 'de métier' }, { value: '24 h', label: 'délai d\'intervention' }, { value: '10 ans', label: 'garantie décennale' }] }),
+          sec('avant-apres', 'before-after', { title: 'Avant / après', subtitle: 'Faites glisser pour comparer.', items: [{ before: img('photo-1484154218962-a197022b5858', 1200), after: img('photo-1556911220-bff31c812dba', 1200), caption: 'Rénovation de cuisine' }] }),
+          sec('comparatif', 'comparison', { title: 'Pourquoi nous appeler', usLabel: 'Avec nous', themLabel: 'Ailleurs', items: [{ point: 'Devis gratuit sous 48 h', us: 'oui', them: 'non' }, { point: 'Garantie décennale', us: 'oui', them: 'pas toujours' }, { point: 'Chantier laissé propre', us: 'oui', them: 'non' }] }),
           sec('realisations', 'gallery', { title: 'Réalisations', items: [
             { image: img('photo-1503387762-592deb58ef4e', 800) }, { image: img('photo-1484154218962-a197022b5858', 800) }, { image: img('photo-1600585154340-be6161a56a0c', 800) },
           ] }),
           sec('avis', 'testimonials', { title: 'Avis clients', items: [{ quote: 'Ponctuel, soigneux et de bon conseil.', author: 'M. Lefèvre', rating: 5 }] }),
           sec('cta', 'cta', { title: 'Un chantier en vue ?', text: 'Devis gratuit sous 48 h.', label: 'Demander un devis', href: '/contact' }),
+          sec('whatsapp', 'whatsapp', { phone: '+33 6 12 34 56 78', message: 'Bonjour, je voudrais un devis.', label: 'Devis sur WhatsApp' }),
         ] },
         contactPage('Devis', 'Décrivez les travaux, nous vous rappelons.', 'Zone d\'intervention : 30 km autour de Bordeaux'),
       ],
@@ -239,7 +253,7 @@ export const PRESETS: Record<string, Preset> = {
   },
 
   sante: {
-    id: 'sante', version: 1, label: 'Cabinet (santé, paramédical, bien-être)',
+    id: 'sante', version: 2, label: 'Cabinet (santé, paramédical, bien-être)',
     build: (name, theme) => ({
       name, theme: { ...baseTheme, primary: '#0f4c5c', accent: '#5fa8d3', headingFont: "'Avenir Next', 'Helvetica Neue', Arial, sans-serif", radius: 18, ...theme },
       footer: { text: `${name} — sur rendez-vous` },
@@ -253,6 +267,7 @@ export const PRESETS: Record<string, Preset> = {
           ] }),
           sec('equipe', 'team', { title: 'Le cabinet', items: [{ name: 'Dr Prénom Nom', role: 'Praticien' }, { name: 'Prénom Nom', role: 'Assistante' }] }),
           sec('faq', 'faq', { title: 'Informations pratiques', items: [{ q: 'Les séances sont-elles remboursées ?', a: 'Selon votre mutuelle : renseignez-vous auprès d\'elle.' }, { q: 'Comment annuler ?', a: 'Au moins 24 h à l\'avance, par téléphone ou e-mail.' }] }),
+          sec('joindre', 'contact-cards', { title: 'Nous joindre', phone: '05 61 00 00 00', email: 'contact@cabinet-exemple.fr', hours: 'Lun–Ven : 8 h 30 – 19 h' }),
           sec('acces', 'location', { title: 'Accès', address: '5 avenue de la Gare, 31000 Toulouse', hours: 'Lun–Ven : 8 h 30 – 19 h', map: true }),
         ] },
         contactPage('Rendez-vous', 'Indiquez vos disponibilités ; nous confirmons par téléphone.'),
@@ -262,18 +277,24 @@ export const PRESETS: Record<string, Preset> = {
   },
 
   agence: {
-    id: 'agence', version: 1, label: 'Agence, studio, freelance créatif',
+    id: 'agence', version: 2, label: 'Agence, studio, freelance créatif',
     build: (name, theme) => ({
       name, theme: { ...baseTheme, primary: '#111111', background: '#ffffff', text: '#111111', accent: '#6d28d9', headingFont: "'Avenir Next', 'Helvetica Neue', Arial, sans-serif", radius: 12, ...theme },
       footer: { text: `${name} — studio` },
       pages: [
         { path: '', title: name, sections: [
-          sec('hero', 'hero', { variant: 'plein', eyebrow: 'Studio', title: 'Des marques qui se remarquent', subtitle: `${name} conçoit sites, identités et contenus qui font vendre.`, ctaLabel: 'Démarrer un projet', ctaHref: '/contact', secondaryLabel: 'Nos réalisations', secondaryHref: '/realisations' }),
+          sec('hero', 'hero', { variant: 'degrade', eyebrow: 'Studio', title: 'Des marques qui se remarquent', subtitle: `${name} conçoit sites, identités et contenus qui font vendre.`, ctaLabel: 'Démarrer un projet', ctaHref: '/contact', secondaryLabel: 'Nos réalisations', secondaryHref: '/realisations' }),
           sec('logos', 'logos', { title: 'Clients', items: [{ name: 'LUMEN' }, { name: 'VERTEX' }, { name: 'MAISON 8' }, { name: 'NORD' }, { name: 'OASIS' }] }),
+          sec('defile', 'marquee', { text: 'Identité\nSites web\nE-commerce\nVidéo\nRéseaux sociaux\nCampagnes', style: 'contour' }),
           sec('expertises', 'services', { title: 'Expertises', items: [
             { icon: '🎨', title: 'Identité', text: 'Logo, charte, univers de marque.' },
             { icon: '💻', title: 'Sites', text: 'Sites vitrines et e-commerce rapides.' },
             { icon: '📣', title: 'Contenus', text: 'Vidéo, réseaux sociaux, campagnes.' },
+          ] }),
+          sec('mosaique', 'bento', { title: 'Projets récents', items: [
+            { title: 'Refonte Lumen', text: 'Identité et site, +40 % de demandes.', image: img('photo-1561070791-2526d30994b5', 1200), size: 'grande' },
+            { title: 'Vertex', text: 'E-commerce livré en 3 semaines.', icon: '⚡' },
+            { title: 'Nord', text: 'Campagne vidéo, 1,2 M de vues.', icon: '🎬' },
           ] }),
           sec('chiffres', 'stats', { items: [{ value: '120', label: 'projets livrés' }, { value: '9/10', label: 'clients reviennent' }, { value: '3 sem.', label: 'pour un site' }] }),
           sec('etapes', 'steps', { title: 'Comment on travaille', items: [{ title: 'Atelier', text: 'Objectifs, cibles, inspirations.' }, { title: 'Création', text: 'Maquettes et allers-retours rapides.' }, { title: 'Lancement', text: 'Mise en ligne et suivi des résultats.' }] }),

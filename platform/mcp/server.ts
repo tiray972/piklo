@@ -7,11 +7,12 @@ import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { can, type Capability, type Operator } from '../auth/nexus';
 import { PlatformError, type PlatformStore } from '../core/store';
-import { createSite, editDraft, getSiteDetail, listSites, publish } from '../core/sites';
+import { createSite, editDraft, getSiteDetail, listInterests, listSites, publish } from '../core/sites';
 import { addPage, addSection, moveSection, removePage, removeSection, setSiteInfo, setTheme, updateSection } from '../core/editing';
 import { SECTION_DOCS, SECTION_SCHEMAS } from '../core/registry';
 import { PRESETS } from '../presets';
 import { createInputFrom } from '../input';
+import { createProspectLandings } from '../prospect';
 
 type ToolResult = { content: Array<{ type: 'text'; text: string }>; isError?: boolean };
 const ok = (data: unknown): ToolResult => ({ content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] });
@@ -19,7 +20,7 @@ const failure = (message: string): ToolResult => ({ content: [{ type: 'text', te
 
 class PermissionError extends Error {}
 
-export interface McpDeps { store: PlatformStore; baseHost: string }
+export interface McpDeps { store: PlatformStore; baseHost: string; /** Origine de l'application (adresses /s/<slug>). */ appOrigin?: string }
 
 const READ = { readOnlyHint: true } as const;
 const WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: true } as const;
@@ -32,10 +33,15 @@ Méthode :
 3. get_site puis update_section / add_section / move_section / remove_section / update_theme / update_site_info /
    add_page : ces outils ne modifient que le BROUILLON.
 4. publish_site met le brouillon en ligne : seulement quand l'utilisateur l'a validé.
+Prospection : create_prospect_landings crée en un appel une landing page de démonstration PAR PROSPECT (nom, ville,
+accroche, services, téléphone), en ligne aussitôt, et renvoie pour chacun liveUrl et une phrase prête à coller dans
+l'e-mail. Accroche courte et concrète tirée de ce que l'on sait du prospect (métier, ville, points forts) ; jamais de
+chiffre, d'avis ou de référence inventés présentés comme réels. L'e-mail du prospect reste privé (jamais affiché).
+list_interests : qui a cliqué « Je veux ce site » sur une démo.
 Textes en français, concrets, sans promesse invérifiable ni mention « conseil en investissement ».`;
 
 export function buildMcpServer(operator: Operator, deps: McpDeps) {
-  const server = new McpServer({ name: 'piklo', version: '0.2.0' }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: 'piklo', version: '0.3.0' }, { instructions: INSTRUCTIONS });
   const ws = operator.workspaceId;
   const need = (c: Capability) => { if (!can(operator, c)) throw new PermissionError(`Accès insuffisant : « ${c} » n'est pas accordé (rôle ${operator.role}${operator.via === 'oauth' ? ', portées de l\'autorisation' : ''}).`); };
   const run = async (c: Capability, fn: () => Promise<unknown>): Promise<ToolResult> => {
@@ -90,6 +96,8 @@ export function buildMcpServer(operator: Operator, deps: McpDeps) {
       kind: z.enum(['demo', 'site']).default('demo'),
       colors: z.object({ primary: color.optional(), accent: color.optional(), background: color.optional(), text: color.optional() }).optional(),
       expiresInDays: z.number().int().min(1).max(90).optional().describe('Démo seulement'),
+      accessCode: z.string().max(64).optional().describe('Démo seulement : code demandé pour ouvrir la page'),
+      prospectRef: z.string().max(120).optional().describe('Démo seulement : e-mail ou référence CRM du prospect (privé, jamais affiché)'),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   }, (input) => run('edit', () => createSite(deps.store, createInputFrom(input as Record<string, unknown>, operator, deps.baseHost))));
@@ -178,6 +186,41 @@ export function buildMcpServer(operator: Operator, deps: McpDeps) {
     await editDraft(deps.store, ws, id, (d) => removePage(d, path));
     return draftResult(id);
   }));
+
+  // ─── Prospection ──────────────────────────────────────────────────────────
+
+  const prospect = z.object({
+    company: z.string().min(1).max(80).describe('Nom de l\'entreprise prospectée (devient le nom du site)'),
+    preset: z.string().max(40).optional().describe('Preset (voir get_context) ou métier en clair : « plombier », « coiffure », « restaurant »… ; vitrine par défaut'),
+    city: z.string().max(60).optional(),
+    contactName: z.string().max(60).optional().describe('Prénom/nom du contact : « Maquette préparée pour … »'),
+    email: z.string().max(120).optional().describe('E-mail du prospect : gardé côté serveur, jamais affiché'),
+    prospectRef: z.string().max(120).optional().describe('Référence CRM (sinon l\'e-mail)'),
+    headline: z.string().max(120).optional().describe('Titre du bandeau d\'accueil'),
+    subtitle: z.string().max(300).optional(),
+    services: z.array(z.string().max(80)).max(12).optional().describe('Services du prospect (remplacent ceux du modèle)'),
+    phone: z.string().max(40).optional().describe('Téléphone public du prospect'),
+    address: z.string().max(200).optional(),
+    colors: z.object({ primary: color.optional(), accent: color.optional(), background: color.optional(), text: color.optional() }).optional(),
+    accessCode: z.string().max(64).optional(),
+    expiresInDays: z.number().int().min(1).max(90).optional().describe('30 jours par défaut'),
+  });
+
+  server.registerTool('create_prospect_landings', {
+    title: 'Landing pages de prospection',
+    description: 'Crée 1 à 20 démos personnalisées (une par prospect), en ligne aussitôt (non indexées, formulaires simulés, bouton « Je veux ce site »). Renvoie liveUrl (/s/<slug>) et emailLine à coller dans l\'e-mail. publish=false : personnalisation laissée en brouillon.',
+    inputSchema: { prospects: z.array(prospect).min(1).max(20), publish: z.boolean().default(true) },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+  }, ({ prospects, publish: pub }) => run('edit', () => createProspectLandings(
+    { store: deps.store, operator, baseHost: deps.baseHost, appOrigin: deps.appOrigin || `https://${deps.baseHost}` }, prospects, { publish: pub },
+  )));
+
+  server.registerTool('list_interests', {
+    title: 'Intérêts sur une démo',
+    description: 'Personnes qui ont cliqué « Je veux ce site » sur une démo (nom, e-mail, message, date), les plus récentes d\'abord.',
+    inputSchema: { siteId },
+    annotations: READ,
+  }, ({ siteId: id }) => run('read', () => listInterests(deps.store, ws, id)));
 
   // ─── Publication ──────────────────────────────────────────────────────────
 

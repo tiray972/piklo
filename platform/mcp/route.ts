@@ -17,7 +17,7 @@ export async function handleMcp(request: Request, deps: AuthDeps & { baseHost: s
     }
     return new Response(JSON.stringify({ error: auth.error }), { status: auth.status, headers });
   }
-  const server = buildMcpServer(auth.operator, { store: deps.store, baseHost: deps.baseHost });
+  const server = buildMcpServer(auth.operator, { store: deps.store, baseHost: deps.baseHost, appOrigin: requestOrigin(request) });
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   await server.connect(transport);
   try {

@@ -11,6 +11,8 @@ import type { ArticleSummary } from '../modules/blog';
 import { formatPrice, type PublicProperty } from '../core/properties';
 import { DemoInterestForm } from './DemoInterestForm';
 import { LeadForm } from './LeadForm';
+import { Countdown } from './Countdown';
+import { BeforeAfter } from './BeforeAfter';
 
 type S = Record<string, any>;
 
@@ -80,6 +82,48 @@ const CSS = `
 .pk-search{display:flex;gap:10px;max-width:520px;margin:0 auto 32px}
 .pk-footer{background:color-mix(in srgb,var(--c-primary) 94%,#000);color:#fff;padding:56px 0 32px;margin-top:0}.pk-footer .cols{display:grid;gap:32px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
 .pk-footer a{opacity:.85;text-decoration:none}.pk-footer .legal{margin-top:40px;padding-top:20px;border-top:1px solid rgba(255,255,255,.15);font-size:14px;opacity:.7}
+.pk-hero.degrade{color:#fff;padding:130px 0;background:linear-gradient(120deg,var(--c-primary),color-mix(in srgb,var(--c-primary) 55%,var(--c-accent)),var(--c-accent),var(--c-primary));background-size:300% 300%;animation:pk-grad 14s ease infinite}
+.pk-hero.degrade::after{content:"";position:absolute;width:520px;height:520px;right:-140px;top:-160px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.22),transparent 65%);pointer-events:none}
+@keyframes pk-grad{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+.pk-card{transition:box-shadow .25s,border-color .25s}.pk-grid>.pk-card:hover,.pk-bento>div:hover{box-shadow:0 22px 44px -26px color-mix(in srgb,var(--c-primary) 55%,transparent);border-color:color-mix(in srgb,var(--c-accent) 45%,transparent)}
+.pk-cmp{width:100%;border-collapse:separate;border-spacing:0;max-width:860px;margin:0 auto;background:var(--c-bg);border-radius:var(--radius);overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.05),0 20px 40px -30px rgba(0,0,0,.25)}
+.pk-cmp th,.pk-cmp td{padding:16px 18px;text-align:center;border-bottom:1px solid color-mix(in srgb,var(--c-text) 8%,transparent)}.pk-cmp th:first-child,.pk-cmp td:first-child{text-align:left}
+.pk-cmp thead th{font-family:var(--f-head);font-size:17px}.pk-cmp .us{background:color-mix(in srgb,var(--c-accent) 10%,var(--c-bg));font-weight:700}.pk-cmp thead .us{background:var(--c-accent);color:#fff}
+.pk-yes{color:#16a34a;font-weight:800;font-size:20px}.pk-no{color:#dc2626;font-weight:800;font-size:20px;opacity:.75}
+.pk-tl{list-style:none;padding:0;margin:0 auto;max-width:760px;position:relative}.pk-tl::before{content:"";position:absolute;left:11px;top:6px;bottom:6px;width:2px;background:color-mix(in srgb,var(--c-accent) 40%,transparent)}
+.pk-tl li{position:relative;padding:0 0 34px 48px}.pk-tl li::before{content:"";position:absolute;left:4px;top:5px;width:16px;height:16px;border-radius:50%;background:var(--c-accent);box-shadow:0 0 0 5px color-mix(in srgb,var(--c-accent) 18%,var(--c-bg))}
+.pk-tl .date{font-size:13px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--c-accent)}.pk-tl h3{font-size:21px;color:var(--c-primary);margin:4px 0 6px}.pk-tl p{margin:0;opacity:.8}
+.pk-countdown{background:var(--c-primary);color:#fff;text-align:center}.pk-countdown h2{font-size:clamp(28px,4vw,42px)}.pk-countdown p.lead{opacity:.85;font-size:18px;margin:12px 0 28px}
+.pk-count{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin-bottom:30px}.pk-count div{min-width:92px;padding:18px 10px;border-radius:var(--radius);background:rgba(255,255,255,.1);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.18)}
+.pk-count strong{display:block;font-family:var(--f-head);font-size:clamp(34px,5vw,50px);line-height:1;font-variant-numeric:tabular-nums}.pk-count span{font-size:12px;text-transform:uppercase;letter-spacing:.12em;opacity:.75}
+.pk-count-end{font-size:20px;font-weight:600;margin:0 0 24px}
+.pk-ctaimg{display:grid;grid-template-columns:1fr 1fr;border-radius:calc(var(--radius) * 1.5);overflow:hidden;background:var(--c-primary);color:#fff;box-shadow:0 30px 60px -36px rgba(0,0,0,.5)}
+.pk-ctaimg .txt{padding:56px 48px;display:flex;flex-direction:column;justify-content:center;gap:16px}.pk-ctaimg h2{font-size:clamp(28px,3.6vw,40px)}.pk-ctaimg p{margin:0;opacity:.85;font-size:18px}.pk-ctaimg img{width:100%;height:100%;min-height:320px;object-fit:cover}
+.pk-ctaimg.left .pic{order:-1}@media(max-width:860px){.pk-ctaimg{grid-template-columns:1fr}.pk-ctaimg.left .pic{order:0}.pk-ctaimg .txt{padding:40px 28px}}
+.pk-cc{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}.pk-cc a,.pk-cc div.c{display:flex;flex-direction:column;gap:6px;padding:26px;border-radius:var(--radius);text-decoration:none;background:var(--c-bg);border:1px solid color-mix(in srgb,var(--c-text) 10%,transparent);transition:box-shadow .25s,border-color .25s}
+.pk-cc a:hover{border-color:var(--c-accent);box-shadow:0 18px 36px -24px var(--c-accent)}.pk-cc .ic{font-size:28px}.pk-cc .k{font-size:13px;text-transform:uppercase;letter-spacing:.1em;opacity:.6;font-weight:700}.pk-cc .v{font-weight:700;font-size:17px;color:var(--c-primary);overflow-wrap:anywhere;white-space:pre-line}
+.pk-social{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}.pk-social a{display:inline-flex;align-items:center;gap:8px;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:700;border:2px solid color-mix(in srgb,var(--c-primary) 25%,transparent);transition:background .2s,color .2s}.pk-social a:hover{background:var(--c-primary);color:#fff}
+.pk-marquee{overflow:hidden;padding:22px 0;background:var(--c-accent);color:#fff;white-space:nowrap}.pk-marquee.contour{background:transparent;color:var(--c-primary);border-block:1px solid color-mix(in srgb,var(--c-text) 12%,transparent)}
+.pk-marquee .track{display:inline-flex;gap:0;animation:pk-scroll 32s linear infinite}.pk-marquee span{font-family:var(--f-head);font-size:clamp(20px,3vw,30px);font-weight:700;padding:0 28px}.pk-marquee span::after{content:"✦";margin-left:56px;opacity:.6}
+.pk-marquee.contour span{-webkit-text-stroke:1px var(--c-primary);color:transparent}
+@keyframes pk-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.pk-ba-wrap{display:grid;gap:28px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}.pk-ba{margin:0}.pk-ba figcaption{text-align:center;margin-top:10px;opacity:.75}
+.pk-ba-box{position:relative;aspect-ratio:4/3;border-radius:var(--radius);overflow:hidden;user-select:none}.pk-ba-box img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pk-ba-box .bar{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.15);pointer-events:none}.pk-ba-box .bar::after{content:"⇆";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:42px;height:42px;border-radius:50%;background:#fff;color:#111;display:grid;place-items:center;font-weight:800;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+.pk-ba-box input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}.pk-ba-box .tag{position:absolute;top:12px;padding:4px 10px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font-size:13px;font-weight:700}.pk-ba-box .tag.l{left:12px}.pk-ba-box .tag.r{right:12px}
+.pk-bento{display:grid;gap:18px;grid-template-columns:repeat(3,1fr);grid-auto-rows:minmax(200px,auto)}.pk-bento>div{position:relative;overflow:hidden;border-radius:calc(var(--radius) * 1.2);padding:28px;background:color-mix(in srgb,var(--c-primary) 6%,var(--c-bg));border:1px solid color-mix(in srgb,var(--c-text) 8%,transparent);display:flex;flex-direction:column;justify-content:flex-end;transition:box-shadow .25s,border-color .25s}
+.pk-bento .grande{grid-column:span 2;grid-row:span 2}.pk-bento .img{color:#fff}.pk-bento .img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .6s}.pk-bento .img:hover img{transform:scale(1.05)}
+.pk-bento .img::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(0deg,rgba(0,0,0,.7),rgba(0,0,0,0) 60%)}.pk-bento .img>*:not(img){position:relative;z-index:2}
+.pk-bento h3{font-size:22px;margin-bottom:6px}.pk-bento>div:not(.img) h3{color:var(--c-primary)}.pk-bento p{margin:0;opacity:.85}
+@media(max-width:860px){.pk-bento{grid-template-columns:1fr 1fr}.pk-bento .grande{grid-column:span 2;grid-row:span 1}}@media(max-width:560px){.pk-bento{grid-template-columns:1fr}.pk-bento .grande{grid-column:auto}}
+.pk-wa{position:fixed;right:20px;bottom:20px;z-index:40;display:inline-flex;align-items:center;gap:10px;background:#25d366;color:#fff!important;text-decoration:none;font-weight:700;padding:14px 20px;border-radius:999px;box-shadow:0 12px 30px -10px rgba(37,211,102,.8)}
+.pk-wa::before{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 0 0 rgba(37,211,102,.6);animation:pk-pulse 2.4s infinite}@keyframes pk-pulse{70%{box-shadow:0 0 0 16px rgba(37,211,102,0)}100%{box-shadow:0 0 0 0 rgba(37,211,102,0)}}
+@keyframes pk-rise{from{opacity:0;translate:0 32px}to{opacity:1;translate:0 0}}@keyframes pk-in{from{opacity:0;translate:0 18px}to{opacity:1;translate:0 0}}
+@media(prefers-reduced-motion:no-preference){
+.pk-hero .eyebrow,.pk-hero h1,.pk-hero p.sub,.pk-hero .ctas,.pk-hero.split img{animation:pk-in .9s cubic-bezier(.2,.7,.2,1) both}.pk-hero h1{animation-delay:.08s}.pk-hero p.sub{animation-delay:.16s}.pk-hero .ctas{animation-delay:.24s}.pk-hero.split img{animation-delay:.2s}
+@supports (animation-timeline:view()){.pk-sec .pk-head,.pk-grid>*,.pk-ti>*,.pk-gallery figure,.pk-stats>div,.pk-tl li,.pk-bento>div,.pk-cc>*,.pk-cmp,.pk-ba,.pk-ctaimg,.pk-cta,.pk-bigquote{animation:pk-rise linear both;animation-timeline:view();animation-range:entry 0% entry 35%}}
+}
+@media(prefers-reduced-motion:reduce){.pk-marquee .track,.pk-hero.degrade,.pk-wa::before{animation:none}.pk-marquee{white-space:normal}}
 .pk-demo{background:#111;color:#fff;padding:10px 20px;font-size:14px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;justify-content:space-between}
 `;
 
@@ -138,7 +182,7 @@ function Section({ s, site, data, ctx, index }: { s: SectionInstance; site: Publ
   const alt = index % 2 === 1 ? ' alt' : '';
   switch (s.type) {
     case 'hero': {
-      const variant = ['plein', 'centre', 'image', 'split'].includes(st.variant) ? st.variant : 'plein';
+      const variant = ['plein', 'centre', 'image', 'split', 'degrade'].includes(st.variant) ? st.variant : 'plein';
       const useImage = variant === 'image' && st.image;
       const body = <div>
         {st.eyebrow && <span className="eyebrow">{st.eyebrow}</span>}
@@ -269,6 +313,65 @@ function Section({ s, site, data, ctx, index }: { s: SectionInstance; site: Publ
         {list.length === 0 ? <p style={{ textAlign: 'center' }}>{data.query ? 'Aucun bien ne correspond à cette recherche.' : 'Aucun bien publié pour le moment.'}</p>
           : <div className="pk-grid" style={{ ['--min' as string]: '280px' }}>{list.map((p) => <PropertyCard key={p.id} p={p} ctx={ctx} />)}</div>}
       </div></section>;
+    }
+    case 'comparison': {
+      const cell = (v: string, us: boolean) => /^(oui|yes|✓|✔)$/i.test(v.trim()) ? <span className="pk-yes" aria-label="oui">✓</span> : /^(non|no|✗|✕|×)$/i.test(v.trim()) ? <span className="pk-no" aria-label="non">✗</span> : <span style={us ? undefined : { opacity: .75 }}>{v}</span>;
+      return <section data-section="comparison" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} subtitle={st.subtitle} />
+        <div style={{ overflowX: 'auto' }}><table className="pk-cmp"><thead><tr><td /><th scope="col" className="us">{st.usLabel || 'Avec nous'}</th><th scope="col">{st.themLabel || 'Ailleurs'}</th></tr></thead>
+          <tbody>{(st.items as S[]).map((it, i) => <tr key={i}><th scope="row" style={{ fontWeight: 600 }}>{it.point}</th><td className="us">{cell(String(it.us), true)}</td><td>{cell(String(it.them), false)}</td></tr>)}</tbody></table></div>
+      </div></section>;
+    }
+    case 'timeline':
+      return <section data-section="timeline" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} />
+        <ol className="pk-tl">{(st.items as S[]).map((it, i) => <li key={i}><div className="date">{it.date}</div><h3>{it.title}</h3>{it.text && <p>{it.text}</p>}</li>)}</ol>
+      </div></section>;
+    case 'countdown':
+      return <section data-section="countdown" className="pk-sec pk-countdown"><div className="pk-wrap">
+        <h2>{st.title}</h2>{st.text && <p className="lead">{st.text}</p>}
+        <Countdown until={String(st.until)} endedText={st.endedText} />
+        {st.ctaLabel && st.ctaHref && <a className="pk-btn" href={to(st.ctaHref, ctx)}>{st.ctaLabel}</a>}
+      </div></section>;
+    case 'cta-image':
+      return <section data-section="cta-image" className="pk-sec"><div className="pk-wrap"><div className={`pk-ctaimg${st.imageSide === 'left' ? ' left' : ''}`}>
+        <div className="txt"><h2>{st.title}</h2>{st.text && <p>{st.text}</p>}<div><a className="pk-btn" href={to(st.href, ctx)}>{st.label}</a></div></div>
+        <div className="pic"><img src={st.image} alt="" loading="lazy" /></div>
+      </div></div></section>;
+    case 'contact-cards': {
+      const wa = st.whatsapp ? String(st.whatsapp).replace(/[^\d]/g, '') : '';
+      const cards = [
+        st.phone && <a key="t" href={`tel:${String(st.phone).replace(/[^+\d]/g, '')}`}><span className="ic">📞</span><span className="k">Téléphone</span><span className="v">{st.phone}</span></a>,
+        wa && <a key="w" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer"><span className="ic">💬</span><span className="k">WhatsApp</span><span className="v">{st.whatsapp}</span></a>,
+        st.email && <a key="e" href={`mailto:${st.email}`}><span className="ic">✉️</span><span className="k">E-mail</span><span className="v">{st.email}</span></a>,
+        st.address && <a key="a" href={`https://maps.google.com/?q=${encodeURIComponent(String(st.address))}`} target="_blank" rel="noreferrer"><span className="ic">📍</span><span className="k">Adresse</span><span className="v">{st.address}</span></a>,
+        st.hours && <div key="h" className="c"><span className="ic">🕘</span><span className="k">Horaires</span><span className="v">{st.hours}</span></div>,
+      ].filter(Boolean);
+      if (cards.length === 0) return null;
+      return <section data-section="contact-cards" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} /><div className="pk-cc">{cards}</div></div></section>;
+    }
+    case 'social': {
+      const NAMES: Record<string, string> = { instagram: 'Instagram', facebook: 'Facebook', linkedin: 'LinkedIn', tiktok: 'TikTok', youtube: 'YouTube', x: 'X', pinterest: 'Pinterest', site: 'Site web' };
+      return <section data-section="social" className={`pk-sec${alt}`} style={{ padding: '56px 0' }}><div className="pk-wrap"><Head title={st.title} />
+        <div className="pk-social">{(st.items as S[]).map((it, i) => <a key={i} href={it.url} target="_blank" rel="noreferrer">{NAMES[it.network] || it.network} ↗</a>)}</div>
+      </div></section>;
+    }
+    case 'marquee': {
+      const items = String(st.text).split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 12);
+      const row = (k: string) => items.map((t, i) => <span key={`${k}${i}`} aria-hidden={k === 'a' ? undefined : true}>{t}</span>);
+      return <div data-section="marquee" className={`pk-marquee${st.style === 'contour' ? ' contour' : ''}`}><div className="track">{row('a')}{row('a2')}{row('b')}{row('b2')}</div></div>;
+    }
+    case 'before-after':
+      return <section data-section="before-after" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} subtitle={st.subtitle} />
+        <div className="pk-ba-wrap">{(st.items as S[]).map((it, i) => <BeforeAfter key={i} before={it.before} after={it.after} caption={it.caption} />)}</div>
+      </div></section>;
+    case 'bento':
+      return <section data-section="bento" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} subtitle={st.subtitle} />
+        <div className="pk-bento">{(st.items as S[]).map((it, i) => <div key={i} className={[it.size === 'grande' ? 'grande' : '', it.image ? 'img' : ''].filter(Boolean).join(' ') || undefined}>
+          {it.image && <img src={it.image} alt="" loading="lazy" />}{!it.image && it.icon && <div className="pk-icon">{it.icon}</div>}<h3>{it.title}</h3>{it.text && <p>{it.text}</p>}
+        </div>)}</div>
+      </div></section>;
+    case 'whatsapp': {
+      const n = String(st.phone).replace(/[^\d]/g, '');
+      return <a data-section="whatsapp" className="pk-wa" href={`https://wa.me/${n}${st.message ? `?text=${encodeURIComponent(st.message)}` : ''}`} target="_blank" rel="noreferrer" aria-label={`Écrire sur WhatsApp${st.label ? ` : ${st.label}` : ''}`}>💬 {st.label || 'WhatsApp'}</a>;
     }
     default:
       return null;

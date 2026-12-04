@@ -11,7 +11,7 @@ const operator = (capabilities: Capability[], workspaceId = 'ws_agence'): Operat
 });
 
 async function connect(op: Operator, store = memoryStore()) {
-  const server = buildMcpServer(op, { store, baseHost: 'piklo.test' });
+  const server = buildMcpServer(op, { store, baseHost: 'piklo.test', appOrigin: 'https://app.piklo.test' });
   const [a, b] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'test', version: '1' });
   await Promise.all([server.connect(a), client.connect(b)]);
@@ -29,7 +29,7 @@ describe('serveur MCP', () => {
     expect(tools.length).toBeGreaterThanOrEqual(12);
     for (const t of tools) expect(typeof t.annotations?.readOnlyHint, t.name).toBe('boolean');
     const ro = tools.filter((t) => t.annotations!.readOnlyHint).map((t) => t.name).sort();
-    expect(ro).toEqual(['get_context', 'get_site', 'list_sites']);
+    expect(ro).toEqual(['get_context', 'get_site', 'list_interests', 'list_sites']);
   });
 
   it('créer, modifier le brouillon, publier : le public ne voit la modification qu\'après publication', async () => {
@@ -65,5 +65,37 @@ describe('serveur MCP', () => {
     const autre = await connect(operator(['read', 'edit', 'publish'], 'ws_autre'), store);
     expect((await autre.call('get_site', { siteId: data.siteId })).error).toMatch(/autre workspace/);
     expect((await autre.call('list_sites')).data).toEqual([]);
+  });
+
+  it('prospection : une démo personnalisée par prospect, publiée, e-mail jamais affiché', async () => {
+    const { call, store } = await connect(operator(['read', 'edit', 'publish']));
+    const out = await call('create_prospect_landings', { prospects: [
+      { company: 'Plomberie Durand', preset: 'plombier', city: 'Bordeaux', contactName: 'Marc', email: 'marc@durand.example.test', services: ['Dépannage', 'Chauffe-eau'], phone: '05 56 00 00 00', headline: 'Votre plombier à Bordeaux, 7 j/7' },
+      { company: 'Salon Élise', preset: 'coiffure', accessCode: 'elise' },
+    ] });
+    expect(out.error).toBeNull();
+    const [a, b] = out.data.results;
+    expect(a).toMatchObject({ ok: true, preset: 'artisan', published: true, liveUrl: 'https://app.piklo.test/s/plomberie-durand' });
+    expect(a.emailLine).toContain('https://app.piklo.test/s/plomberie-durand');
+    expect(b).toMatchObject({ ok: true, preset: 'salon' });
+    expect(b.emailLine).toContain('code d\'accès : elise');
+    const pub = await resolveHost(store, 'plomberie-durand.piklo.test');
+    expect(pub.kind).toBe('site');
+    if (pub.kind !== 'site') return;
+    expect(pub.site.status).toBe('demo');
+    const home = pub.site.content.pages[0].sections;
+    expect(home[0]).toMatchObject({ type: 'banner', settings: { text: 'Maquette préparée pour Marc, Plomberie Durand (Bordeaux)' } });
+    expect(home.find((x) => x.type === 'hero')?.settings.title).toBe('Votre plombier à Bordeaux, 7 j/7');
+    expect((home.find((x) => x.type === 'services')?.settings.items as Array<{ title: string }>).map((i) => i.title)).toEqual(['Dépannage', 'Chauffe-eau']);
+    expect(JSON.stringify(pub.site.content)).not.toContain('durand.example.test');
+  });
+
+  it('prospection sans droit de publication : personnalisation en brouillon et note explicite', async () => {
+    const { call } = await connect(operator(['read', 'edit']));
+    const out = await call('create_prospect_landings', { prospects: [{ company: 'Café Nord', preset: 'restaurant' }] });
+    expect(out.data.results[0]).toMatchObject({ ok: true, published: false });
+    expect(out.data.note).toMatch(/brouillon/);
+    const ro = await (await connect(operator(['read']))).call('create_prospect_landings', { prospects: [{ company: 'X' }] });
+    expect(ro.error).toMatch(/edit/);
   });
 });

@@ -11,7 +11,7 @@ const image = z.string().trim().max(500).regex(/^(\/[^\s]*|https:\/\/[^\s]+)$/, 
 
 export const SECTION_SCHEMAS = {
   hero: z.object({
-    variant: z.enum(['plein', 'centre', 'image', 'split']).default('plein'),
+    variant: z.enum(['plein', 'centre', 'image', 'split', 'degrade']).default('plein'),
     eyebrow: text(60).optional(), title: text(120).min(1), subtitle: text(300).optional(),
     ctaLabel: text(40).optional(), ctaHref: href.optional(),
     secondaryLabel: text(40).optional(), secondaryHref: href.optional(), image: image.optional(),
@@ -60,6 +60,36 @@ export const SECTION_SCHEMAS = {
   }),
   newsletter: z.object({ title: text(120).min(1), text: text(300).optional(), buttonLabel: text(30).default('Je m\'inscris') }),
   'image-full': z.object({ image, caption: text(200).optional(), height: z.enum(['moyenne', 'grande']).default('moyenne') }),
+  /** Tableau comparatif « nous / ailleurs » : « oui » ou « non » s'affichent en ✓ / ✗. */
+  comparison: z.object({
+    title: text(120).optional(), subtitle: text(300).optional(), usLabel: text(40).default('Avec nous'), themLabel: text(40).default('Ailleurs'),
+    items: z.array(z.object({ point: text(120).min(1), us: text(60).min(1), them: text(60).min(1) })).min(1).max(12),
+  }),
+  timeline: z.object({ title: text(120).optional(), items: z.array(z.object({ date: text(40).min(1), title: text(80).min(1), text: text(400).optional() })).min(1).max(12) }),
+  countdown: z.object({
+    title: text(120).min(1), text: text(300).optional(),
+    until: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:\d{2})?)?$/, 'Date AAAA-MM-JJ ou ISO'),
+    ctaLabel: text(40).optional(), ctaHref: href.optional(), endedText: text(160).optional(),
+  }),
+  'cta-image': z.object({ title: text(120).min(1), text: text(600).optional(), label: text(40).min(1), href, image, imageSide: z.enum(['left', 'right']).default('right') }),
+  'contact-cards': z.object({
+    title: text(120).optional(), phone: text(40).optional(), email: text(200).optional(),
+    whatsapp: z.string().trim().max(30).regex(/^\+?[\d\s.-]{6,}$/, 'Numéro WhatsApp').optional(), address: text(200).optional(), hours: text(200).optional(),
+  }),
+  social: z.object({
+    title: text(120).optional(),
+    items: z.array(z.object({ network: z.enum(['instagram', 'facebook', 'linkedin', 'tiktok', 'youtube', 'x', 'pinterest', 'site']), url: z.string().trim().max(300).regex(/^https:\/\/[^\s]+$/, 'Lien https://') })).min(1).max(8),
+  }),
+  /** Bandeau défilant (une ligne = un élément). */
+  marquee: z.object({ text: text(600).min(1), style: z.enum(['plein', 'contour']).default('plein') }),
+  'before-after': z.object({ title: text(120).optional(), subtitle: text(300).optional(), items: z.array(z.object({ before: image, after: image, caption: text(120).optional() })).min(1).max(6) }),
+  /** Mosaïque de cartes (grandes et petites), avec image ou icône. */
+  bento: z.object({
+    title: text(120).optional(), subtitle: text(300).optional(),
+    items: z.array(z.object({ title: text(80).min(1), text: text(300).optional(), icon: text(4).optional(), image: image.optional(), size: z.enum(['normale', 'grande']).default('normale') })).min(2).max(8),
+  }),
+  /** Bouton WhatsApp flottant (en bas à droite de chaque écran de la page). */
+  whatsapp: z.object({ phone: z.string().trim().max(30).regex(/^\+?[\d\s.-]{6,}$/, 'Numéro WhatsApp'), message: text(200).optional(), label: text(30).default('WhatsApp') }),
   /** Fournie par le module « blog ». */
   'blog-list': z.object({ title: text(120).optional(), limit: z.number().int().min(1).max(12).default(3) }),
   /** Fournie par le module « biens » : annonces publiées du site, avec recherche facultative. */
@@ -95,13 +125,23 @@ export const SECTION_DEFAULTS: Record<SectionType, Record<string, unknown>> = {
   faq: { title: 'Questions fréquentes', items: [{ q: 'Question ?', a: 'Réponse.' }] },
   cta: { title: 'Un projet ?', text: 'Parlons-en.', label: 'Écrire', href: '/contact' },
   contact: { title: 'Nous écrire', text: '', phone: true, buttonLabel: 'Envoyer' },
+  comparison: { title: 'Pourquoi nous plutôt qu\'ailleurs', subtitle: '', usLabel: 'Avec nous', themLabel: 'Ailleurs', items: [{ point: 'Devis gratuit sous 48 h', us: 'oui', them: 'non' }, { point: 'Interlocuteur unique', us: 'oui', them: 'rarement' }, { point: 'Garantie', us: '2 ans', them: '1 an' }] },
+  timeline: { title: 'Notre histoire', items: [{ date: '2012', title: 'Les débuts', text: 'Ouverture du premier atelier.' }, { date: '2018', title: 'Nouvelle adresse', text: 'Un lieu plus grand pour mieux vous accueillir.' }, { date: 'Aujourd\'hui', title: 'Une équipe de 8', text: 'Toujours la même exigence.' }] },
+  countdown: { title: 'Offre de lancement', text: 'Profitez de -20 % jusqu\'à la fin du mois.', until: '2027-01-31', ctaLabel: 'J\'en profite', ctaHref: '/contact', endedText: 'L\'offre est terminée, contactez-nous pour la prochaine.' },
+  'cta-image': { title: 'Prêt à vous lancer ?', text: 'Un premier échange gratuit, sans engagement.', label: 'Prendre rendez-vous', href: '/contact', image: 'https://images.unsplash.com/photo-1521737604893-d14cc237f11d?w=1200', imageSide: 'right' },
+  'contact-cards': { title: 'Joignez-nous', phone: '01 23 45 67 89', email: 'contact@exemple.fr', whatsapp: '', address: '', hours: 'Lun–Ven : 9 h – 18 h' },
+  social: { title: 'Suivez-nous', items: [{ network: 'instagram', url: 'https://instagram.com/' }, { network: 'facebook', url: 'https://facebook.com/' }] },
+  marquee: { text: 'Devis gratuit\nIntervention rapide\nGarantie 2 ans\nPaiement en 3 fois', style: 'plein' },
+  'before-after': { title: 'Avant / après', subtitle: 'Faites glisser pour comparer.', items: [{ before: 'https://images.unsplash.com/photo-1484154218962-a197022b5858?w=1200', after: 'https://images.unsplash.com/photo-1556911220-bff31c812dba?w=1200', caption: 'Rénovation de cuisine' }] },
+  bento: { title: 'Ce que nous faisons', subtitle: '', items: [{ title: 'Grande réalisation', text: 'Une carte large pour l\'essentiel.', image: 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=1200', size: 'grande' }, { title: 'Atout', text: 'Description courte.', icon: '⚡', size: 'normale' }, { title: 'Autre atout', text: 'Description courte.', icon: '🎯', size: 'normale' }] },
+  whatsapp: { phone: '+33 6 12 34 56 78', message: 'Bonjour, je souhaite un renseignement.', label: 'WhatsApp' },
   'blog-list': { title: 'Actualités', limit: 3 },
   'property-list': { title: 'Nos biens', limit: 6, search: false },
 };
 
 /** Description des sections pour les humains et les IA (libellé + champs). */
 export const SECTION_DOCS: Record<SectionType, { label: string; fields: string }> = {
-  hero: { label: 'Bandeau d\'accueil', fields: 'variant (plein | centre | image : photo en fond | split : texte + photo), eyebrow (≤60, petite ligne au-dessus du titre), title (≤120, obligatoire), subtitle (≤300), ctaLabel (≤40), ctaHref (lien /chemin, https://, mailto:, tel:), secondaryLabel / secondaryHref (2e bouton), image (/chemin ou https://)' },
+  hero: { label: 'Bandeau d\'accueil', fields: 'variant (plein | centre | image : photo en fond | split : texte + photo | degrade : dégradé animé), eyebrow (≤60, petite ligne au-dessus du titre), title (≤120, obligatoire), subtitle (≤300), ctaLabel (≤40), ctaHref (lien /chemin, https://, mailto:, tel:), secondaryLabel / secondaryHref (2e bouton), image (/chemin ou https://)' },
   'text-image': { label: 'Texte et image', fields: 'title (≤120, obligatoire), text (≤2000, obligatoire), image, imageSide (left | right)' },
   features: { label: 'Atouts', fields: 'title (≤120), subtitle (≤300), items : 1 à 9 × { icon (emoji), title (≤80), text (≤400) }' },
   banner: { label: 'Bandeau d\'annonce', fields: 'text (≤160, obligatoire), linkLabel (≤40), href (lien)' },
@@ -122,6 +162,16 @@ export const SECTION_DOCS: Record<SectionType, { label: string; fields: string }
   faq: { label: 'Questions fréquentes', fields: 'title (≤120), items : 1 à 12 × { q (≤200), a (≤1200) }' },
   cta: { label: 'Appel à l\'action', fields: 'title (≤120, obligatoire), text (≤400), label (≤40, obligatoire), href (lien, obligatoire)' },
   contact: { label: 'Formulaire de contact (→ CRM)', fields: 'title (≤120, obligatoire), text (≤400), phone (booléen : champ téléphone), buttonLabel (≤30). Simulé sur une démo ; sur un site actif, la demande va au CRM du workspace.' },
+  comparison: { label: 'Comparatif (nous / ailleurs)', fields: 'title, subtitle, usLabel (≤40), themLabel (≤40), items : 1 à 12 × { point (≤120), us (≤60), them (≤60) } — « oui » / « non » deviennent ✓ / ✗' },
+  timeline: { label: 'Frise chronologique', fields: 'title, items : 1 à 12 × { date (≤40, ex. « 2018 »), title (≤80), text (≤400) }' },
+  countdown: { label: 'Compte à rebours (offre, ouverture, événement)', fields: 'title (obligatoire), text (≤300), until (date AAAA-MM-JJ ou ISO, obligatoire), ctaLabel, ctaHref, endedText (affiché après la date)' },
+  'cta-image': { label: 'Appel à l\'action avec photo', fields: 'title (obligatoire), text (≤600), label (obligatoire), href (obligatoire), image (obligatoire), imageSide (left | right)' },
+  'contact-cards': { label: 'Cartes de contact (téléphone, e-mail, WhatsApp, adresse)', fields: 'title, phone, email, whatsapp (numéro international), address, hours — seules les cartes remplies s\'affichent' },
+  social: { label: 'Réseaux sociaux', fields: 'title, items : 1 à 8 × { network (instagram | facebook | linkedin | tiktok | youtube | x | pinterest | site), url (https://) }' },
+  marquee: { label: 'Bandeau défilant', fields: 'text (≤600, une ligne par élément, obligatoire), style (plein | contour)' },
+  'before-after': { label: 'Avant / après (curseur)', fields: 'title, subtitle, items : 1 à 6 × { before (image), after (image), caption (≤120) }' },
+  bento: { label: 'Mosaïque (bento)', fields: 'title, subtitle, items : 2 à 8 × { title (≤80), text (≤300), icon (emoji), image, size (normale | grande) }' },
+  whatsapp: { label: 'Bouton WhatsApp flottant', fields: 'phone (numéro international, obligatoire), message (≤200, pré-rempli), label (≤30)' },
   'blog-list': { label: 'Derniers articles (module blog)', fields: 'title (≤120), limit (1 à 12)' },
   'property-list': { label: 'Biens publiés (module biens)', fields: 'title (≤120), limit (1 à 24), transaction (rent | sale, facultatif), search (booléen : champ de recherche)' },
 };

@@ -15,7 +15,10 @@ export interface EditorSite {
 const LONG = new Set(['text', 'subtitle', 'a', 'quote', 'features', 'hours']);
 /** Champs à choix : valeur → libellé. */
 const CHOICES: Record<string, Record<string, string>> = {
-  variant: { plein: 'Fond de couleur', centre: 'Centré, fond clair', image: 'Photo en fond', split: 'Texte + photo' },
+  variant: { plein: 'Fond de couleur', centre: 'Centré, fond clair', image: 'Photo en fond', split: 'Texte + photo', degrade: 'Dégradé animé' },
+  network: { instagram: 'Instagram', facebook: 'Facebook', linkedin: 'LinkedIn', tiktok: 'TikTok', youtube: 'YouTube', x: 'X', pinterest: 'Pinterest', site: 'Site web' },
+  style: { plein: 'Fond de couleur', contour: 'Lettres en contour' },
+  size: { normale: 'normale', grande: 'grande' },
   imageSide: { right: 'droite', left: 'gauche' },
   height: { moyenne: 'moyenne', grande: 'grande' },
   transaction: { '': 'toutes', rent: 'location', sale: 'vente' },
@@ -32,6 +35,9 @@ const FIELD_LABELS: Record<string, string> = {
   icon: 'Icône (emoji)', price: 'Prix', name: 'Nom', role: 'Fonction', caption: 'Légende', value: 'Chiffre', quote: 'Avis',
   author: 'Auteur', rating: 'Note (1 à 5)', period: 'Période (ex. / mois)', features: 'Avantages (un par ligne)', highlighted: 'Mettre en avant',
   url: 'Adresse de la vidéo (YouTube, Vimeo)', address: 'Adresse', hours: 'Horaires (une ligne par jour)', phone: 'Téléphone', email: 'E-mail',
+  point: 'Point comparé', usLabel: 'Colonne « nous »', themLabel: 'Colonne « ailleurs »', us: 'Chez nous (oui / non / texte)', them: 'Ailleurs (oui / non / texte)',
+  date: 'Date', until: 'Date de fin (AAAA-MM-JJ)', endedText: 'Texte après la date', whatsapp: 'WhatsApp (numéro international)',
+  network: 'Réseau', style: 'Style', before: 'Image avant', after: 'Image après', size: 'Taille', message: 'Message pré-rempli',
   map: 'Afficher la carte', buttonLabel: 'Texte du bouton', linkLabel: 'Texte du lien', height: 'Hauteur', transaction: 'Type', search: 'Recherche',
 };
 
