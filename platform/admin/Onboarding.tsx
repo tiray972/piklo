@@ -27,7 +27,7 @@ type Created = { siteId: string; slug: string; url: string; expiresAt: string | 
 
 function Steps({ step }: { step: number }) {
   const names = ['Métier', 'Identité', 'Mise en ligne'];
-  return <ol className="mb-6 flex gap-2 text-sm">{names.map((n, i) => <li key={n} className={`flex-1 rounded-full px-3 py-1.5 text-center font-semibold ${i === step ? 'bg-neutral-900 text-white' : i < step ? 'bg-neutral-200 text-neutral-700' : 'bg-neutral-100 text-neutral-400'}`}>{i + 1}. {n}</li>)}</ol>;
+  return <ol className="mb-6 flex gap-2 text-sm">{names.map((n, i) => <li key={n} className={`flex-1 rounded-full px-3 py-1.5 text-center font-semibold ${i === step ? 'bg-ugm-nuit text-white' : i < step ? 'bg-neutral-200 text-neutral-700' : 'bg-neutral-100 text-neutral-400'}`}>{i + 1}. {n}</li>)}</ol>;
 }
 
 export function Onboarding({ presets, canCreate, domainReady }: { presets: Array<{ id: string; label: string }>; canCreate: boolean; domainReady: boolean }) {
@@ -69,7 +69,7 @@ export function Onboarding({ presets, canCreate, domainReady }: { presets: Array
     <Steps step={step} />
     {step === 0 && <div className="grid gap-3 sm:grid-cols-2">
       {presets.map((p) => <button key={p.id} type="button" onClick={() => { setForm({ ...form, preset: p.id }); setStep(1); }}
-        className={`rounded-xl border-2 p-4 text-left transition hover:border-neutral-900 ${form.preset === p.id ? 'border-neutral-900' : 'border-neutral-200'}`}>
+        className={`rounded-xl border-2 p-4 text-left transition hover:border-ugm-nuit ${form.preset === p.id ? 'border-ugm-nuit' : 'border-neutral-200'}`}>
         <div className="text-3xl">{METIERS[p.id]?.emoji || '🌐'}</div>
         <div className="mt-2 font-semibold">{p.label}</div>
         <p className="mt-1 text-sm text-neutral-600">{METIERS[p.id]?.text || ''}</p>
@@ -81,7 +81,7 @@ export function Onboarding({ presets, canCreate, domainReady }: { presets: Array
         <input id="nom" autoFocus className={`${input} text-lg`} required maxLength={80} placeholder="Ex. Boulangerie Martin" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
       <div><span className={label}>Couleurs</span><div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
         {PALETTES.map((p, i) => <button type="button" key={p.name} onClick={() => setForm({ ...form, palette: i })}
-          className={`rounded-lg border-2 p-2 text-xs font-semibold ${form.palette === i ? 'border-neutral-900' : 'border-neutral-200'}`}>
+          className={`rounded-lg border-2 p-2 text-xs font-semibold ${form.palette === i ? 'border-ugm-nuit' : 'border-neutral-200'}`}>
           <div className="mb-1 h-8 rounded-md" style={{ background: p.primary ? `linear-gradient(90deg, ${p.primary} 65%, ${p.accent} 65%)` : 'repeating-linear-gradient(45deg,#eee 0 6px,#fff 6px 12px)' }} />{p.name}
         </button>)}
       </div></div>
@@ -91,7 +91,7 @@ export function Onboarding({ presets, canCreate, domainReady }: { presets: Array
     {step === 2 && <div className="space-y-5">
       <div className="grid gap-3 sm:grid-cols-2">
         {([['site', '🚀 Mettre en ligne maintenant', 'Site actif : formulaires reliés au CRM, publication immédiate.'], ['demo', '👀 Démo pour un prospect', 'Temporaire, non indexée, formulaires désactivés, code d\'accès possible.']] as const).map(([k, t, d]) =>
-          <button key={k} type="button" onClick={() => setForm({ ...form, kind: k })} className={`rounded-xl border-2 p-4 text-left ${form.kind === k ? 'border-neutral-900' : 'border-neutral-200'}`}>
+          <button key={k} type="button" onClick={() => setForm({ ...form, kind: k })} className={`rounded-xl border-2 p-4 text-left ${form.kind === k ? 'border-ugm-nuit' : 'border-neutral-200'}`}>
             <div className="font-semibold">{t}</div><p className="mt-1 text-sm text-neutral-600">{d}</p></button>)}
       </div>
       {form.kind === 'demo' && <div className="grid gap-4 sm:grid-cols-3">

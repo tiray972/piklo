@@ -7,6 +7,7 @@ const config: Config = {
     './components/**/*.{js,ts,jsx,tsx,mdx}',
     './app/**/*.{js,ts,jsx,tsx,mdx}',
     './platform/admin/**/*.{ts,tsx}',
+    './platform/brand/**/*.{ts,tsx}',
   ],
   theme: {
     extend: {
@@ -21,6 +22,10 @@ const config: Config = {
         sm: 'calc(var(--radius) - 4px)',
       },
       colors: {
+        // Charte UGM Communication (logo ugm : violet, vert, cyan ; texte bleu nuit).
+        // Piklo : blanc et rose, comme les sites Gustave (rose #FF66B2, liens #CC528F).
+        piklo: { rose: '#FF66B2', 'rose-fonce': '#CC528F', 'rose-pale': '#FFF0F7', encre: '#15131A' },
+        ugm: { violet: '#A449DC', 'violet-fonce': '#8A35C2', vert: '#96D900', cyan: '#00C5E6', nuit: '#182139', 'nuit-2': '#232E4D' },
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
         card: {

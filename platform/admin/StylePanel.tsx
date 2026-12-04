@@ -11,7 +11,7 @@ function Segmented({ name, value, values, onChange, inherited }: { name: string;
     {opts.map(([v, l]) => {
       const on = String(value ?? '') === v;
       return <button key={v || '__herite'} type="button" role="radio" aria-checked={on} onClick={() => onChange(v === '' ? null : name === 'columns' || name === 'mobile.columns' ? Number(v) : v)}
-        className={`rounded-md border px-2.5 py-1 text-xs font-semibold transition ${on ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 bg-white text-neutral-700 hover:border-neutral-500'}`}>{l}</button>;
+        className={`rounded-md border px-2.5 py-1 text-xs font-semibold transition ${on ? 'border-ugm-nuit bg-ugm-nuit text-white' : 'border-neutral-300 bg-white text-neutral-700 hover:border-neutral-500'}`}>{l}</button>;
     })}
   </div>;
 }

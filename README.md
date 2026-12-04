@@ -23,12 +23,16 @@ Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE
 - `platform/core/library.ts` : sections enregistrées du site (`lib_…` + version), instances liées, mises à jour
   dans le brouillon. Détail : [docs/LOT5-BUILDER.md](docs/LOT5-BUILDER.md).
 - `platform/presets` : 8 métiers (vitrine, salon, immobilier, restaurant, coach, artisan, santé, agence).
+- `platform/brand/Ugm.tsx` : identité UGM du back-office (en-tête, logo « ugm », palette `ugm-*` dans Tailwind) ; l'accueil
+  utilise la palette `piklo-*` (rose #FF66B2). Ni l'une ni l'autre ne s'applique aux sites des clients.
 - Mode agence : `PIKLO_ALLOWED_WORKSPACES` limite le back-office et l'API à ces workspaces Nexus.
 
 ## Routes
 
 | Route | Rôle |
 |---|---|
+| `/` | Accueil de Piklo (blanc et rose, titres serif, comme les sites Gustave) |
+| `/ugm` | Page de partenariat Piklo × UGM Communication (couleurs UGM : violet, vert, cyan, bleu nuit) |
 | `/admin`, `/admin/connexion` | Back-office : connexion Nexus, workspace, liste des sites, assistants IA |
 | `/admin/nouveau` | Création en 3 étapes : métier → identité → mise en ligne (site actif ou démo) |
 | `/admin/prospection` | Prospection en lot : une ligne par prospect → une landing de démo personnalisée par ligne |

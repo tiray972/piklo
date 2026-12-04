@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { adminSession } from '@/platform/auth/session';
 import { sitesBaseHost } from '@/platform/server';
 import { PRESETS } from '@/platform/presets';
+import { AdminBar } from '@/platform/brand/Ugm';
 import { Onboarding } from '@/platform/admin/Onboarding';
 
 export const dynamic = 'force-dynamic';
@@ -11,9 +12,9 @@ export default async function Nouveau() {
   const session = await adminSession();
   if (!session.token || !session.operator) redirect('/admin/connexion?suite=/admin/nouveau');
   const domainReady = !/^localhost|\.test$|\.local$/.test(sitesBaseHost());
-  return <main className="mx-auto max-w-3xl px-4 py-10">
+  return <><AdminBar /><main className="mx-auto max-w-3xl px-4 py-10">
     <a href="/admin" className="text-sm text-neutral-500 hover:underline">← Tableau de bord</a>
     <h1 className="mb-6 mt-2 text-3xl font-bold">Créer un site</h1>
     <Onboarding presets={Object.values(PRESETS).map((p) => ({ id: p.id, label: p.label }))} canCreate={session.operator.capabilities.includes('edit')} domainReady={domainReady} />
-  </main>;
+  </main></>;
 }

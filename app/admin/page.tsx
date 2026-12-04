@@ -4,6 +4,7 @@ import { adminSession, workspacesOf } from '@/platform/auth/session';
 import { getStore } from '@/platform/server';
 import { listSites } from '@/platform/core/sites';
 import { listGrants } from '@/platform/auth/oauth';
+import { AdminBar } from '@/platform/brand/Ugm';
 import { AssistantsList, CopyButton, LogoutButton, WorkspacePicker, btnGhost, btnPrimary } from '@/platform/admin/client';
 
 export const dynamic = 'force-dynamic';
@@ -15,24 +16,26 @@ export default async function Admin() {
   if (!session.token) redirect('/admin/connexion');
   if (!session.operator) {
     const workspaces = await workspacesOf(session.token);
-    return <main className="mx-auto max-w-sm space-y-6 px-4 py-16"><h1 className="text-2xl font-bold">Piklo</h1>
+    return <><AdminBar /><main className="mx-auto max-w-sm space-y-6 px-4 py-16"><h1 className="text-2xl font-bold text-ugm-nuit">Choisir un workspace</h1>
       {workspaces.length ? <WorkspacePicker workspaces={workspaces} next="/admin" /> : <p className="text-sm">Session expirée ou aucun workspace. <a className="underline" href="/admin/connexion">Se reconnecter</a></p>}
-      <LogoutButton /></main>;
+      <LogoutButton /></main></>;
   }
   const op = session.operator;
   const [sites, grants] = await Promise.all([listSites(getStore(), op.workspaceId), listGrants(getStore(), op.workspaceId)]);
-  return <main className="mx-auto max-w-5xl space-y-8 px-4 py-8">
-    <header className="flex flex-wrap items-center justify-between gap-3">
-      <div><h1 className="text-2xl font-bold">Piklo</h1><p className="text-sm text-neutral-600">{op.workspaceName || op.workspaceId} · {op.name} ({op.role})</p></div>
-      <div className="flex gap-2"><a className={btnGhost} href="/admin/connexion?suite=/admin">Changer de workspace</a><LogoutButton /></div>
-    </header>
+  return <><AdminBar><span className="hidden text-white/70 sm:inline">{op.workspaceName || op.workspaceId} · {op.name}</span><a className="rounded-md px-2 py-1 text-white/80 hover:bg-white/10 hover:text-white" href="/admin/connexion?suite=/admin">Changer de workspace</a><LogoutButton /></AdminBar>
+  <main className="mx-auto max-w-6xl space-y-8 px-4 py-8">
+    <h1 className="text-2xl font-bold text-ugm-nuit">Tableau de bord</h1>
 
-    <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-neutral-900 p-6 text-white">
-      <div><h2 className="text-xl font-bold">Nouveau site</h2><p className="text-sm text-neutral-300">8 métiers, 33 types de section, en ligne en moins d&apos;une minute.</p></div>
-      {op.capabilities.includes('edit') && <div className="flex flex-wrap gap-2">
-        <a className={`${btnPrimary} bg-white !text-neutral-900 hover:bg-neutral-200`} href="/admin/nouveau">+ Créer un site</a>
-        <a className={`${btnPrimary} border border-white/40 bg-transparent hover:bg-white/10`} href="/admin/prospection">⚡ Prospection en lot</a>
-      </div>}
+    <section className="relative overflow-hidden rounded-2xl bg-ugm-nuit p-6 text-white sm:p-8">
+      <div aria-hidden className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-ugm-violet/40 blur-3xl" />
+      <div aria-hidden className="pointer-events-none absolute -bottom-24 right-40 h-56 w-56 rounded-full bg-ugm-cyan/30 blur-3xl" />
+      <div className="relative flex flex-wrap items-center justify-between gap-4">
+        <div><h2 className="text-xl font-bold">Nouveau site</h2><p className="text-sm text-white/70">8 métiers, 35 types de section, en ligne en moins d&apos;une minute.</p></div>
+        {op.capabilities.includes('edit') && <div className="flex flex-wrap gap-2">
+          <a className={btnPrimary} href="/admin/nouveau">+ Créer un site</a>
+          <a className="inline-flex items-center justify-center rounded-md bg-ugm-vert px-3 py-2 text-sm font-semibold text-ugm-nuit transition hover:brightness-95" href="/admin/prospection">⚡ Prospection en lot</a>
+        </div>}
+      </div>
     </section>
 
     <section className="space-y-3">
@@ -43,7 +46,7 @@ export default async function Admin() {
             <div className="min-w-0">
               <a className="font-semibold hover:underline" href={`/admin/sites/${s.siteId}`}>{s.name}</a>
               <p className="text-xs text-neutral-500">{STATUS[s.status]}{s.demo ? ` · ${s.demo.expired ? 'expirée' : `jusqu'au ${new Date(s.demo.expiresAt).toLocaleDateString('fr-FR')}`}` : ''} · {s.preset} · version {s.publishedVersion ?? '—'}{s.unpublishedChanges ? ' · brouillon non publié' : ''}</p>
-              {s.status !== 'archived' && <a className="block break-all text-sm text-blue-700 hover:underline" href={`/s/${s.slug}`} target="_blank" rel="noreferrer">/s/{s.slug}</a>}
+              {s.status !== 'archived' && <a className="block break-all text-sm text-ugm-violet hover:underline" href={`/s/${s.slug}`} target="_blank" rel="noreferrer">/s/{s.slug}</a>}
               {s.url && <span className="block break-all text-xs text-neutral-500">{s.url}</span>}
             </div>
             <div className="flex gap-2">{s.url && <CopyButton text={s.url}>Copier le sous-domaine</CopyButton>}<a className={btnGhost} href={`/s/${s.slug}`} target="_blank" rel="noreferrer">Voir</a><a className={btnGhost} href={`/admin/sites/${s.siteId}`}>Modifier</a></div>
@@ -56,5 +59,5 @@ export default async function Admin() {
       <p className="text-sm text-neutral-600">Dans ChatGPT ou Claude, ajoutez un connecteur MCP avec l&apos;adresse <code>/api/mcp</code> de cette application : vous autoriserez ici les accès (lecture, brouillons, publication).</p>
       <AssistantsList grants={grants} canRevoke={op.capabilities.includes('publish')} />
     </section>
-  </main>;
+  </main></>;
 }

@@ -127,7 +127,7 @@ function SectionCard(p: CardProps) {
     </div>
     {open && <fieldset disabled={!canEdit} className="space-y-3 border-t border-neutral-100 p-4">
       <div className="flex gap-1" role="tablist">
-        {(['contenu', 'style'] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`rounded-md px-3 py-1.5 text-sm font-semibold ${tab === t ? 'bg-neutral-900 text-white' : 'bg-neutral-100 text-neutral-700'}`}>{t === 'contenu' ? 'Contenu' : 'Présentation'}</button>)}
+        {(['contenu', 'style'] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`rounded-md px-3 py-1.5 text-sm font-semibold ${tab === t ? 'bg-ugm-nuit text-white' : 'bg-neutral-100 text-neutral-700'}`}>{t === 'contenu' ? 'Contenu' : 'Présentation'}</button>)}
       </div>
       {tab === 'contenu' ? <ContentFields s={s} onChange={p.onChange} />
         : <StylePanel style={s.style} inherited={inherited} onReset={() => p.onStylePatch(null)} onPatch={(patch) => p.onStylePatch(patch)} />}
@@ -376,7 +376,7 @@ export function SiteEditor({ site, capabilities }: { site: EditorSite; capabilit
     <div className="space-y-2 lg:sticky lg:top-4 lg:self-start">
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <span className="flex items-center gap-1">
-          {(['ordinateur', 'mobile'] as const).map((d) => <button key={d} type="button" className={`rounded-md px-2.5 py-1 text-xs font-semibold ${device === d ? 'bg-neutral-900 text-white' : 'bg-neutral-100'}`} onClick={() => setDevice(d)}>{d === 'ordinateur' ? '🖥 Ordinateur' : '📱 Mobile'}</button>)}
+          {(['ordinateur', 'mobile'] as const).map((d) => <button key={d} type="button" className={`rounded-md px-2.5 py-1 text-xs font-semibold ${device === d ? 'bg-ugm-nuit text-white' : 'bg-neutral-100'}`} onClick={() => setDevice(d)}>{d === 'ordinateur' ? '🖥 Ordinateur' : '📱 Mobile'}</button>)}
           <span className="ml-2 text-neutral-500">Aperçu du brouillon</span>
         </span>
         {site.url && <span className="flex gap-2"><a className={btnGhost} href={site.url} target="_blank" rel="noreferrer">Voir en ligne</a><CopyButton text={site.url} /></span>}

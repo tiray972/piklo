@@ -14,7 +14,7 @@ export async function api<T = unknown>(path: string, init?: { method?: string; b
 }
 
 export const btn = 'inline-flex items-center justify-center rounded-md px-3 py-2 text-sm font-semibold transition disabled:opacity-50';
-export const btnPrimary = `${btn} bg-neutral-900 text-white hover:bg-neutral-700`;
+export const btnPrimary = `${btn} bg-ugm-violet text-white hover:bg-ugm-violet-fonce focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ugm-cyan`;
 export const btnGhost = `${btn} border border-neutral-300 bg-white text-neutral-900 hover:bg-neutral-100`;
 export const btnDanger = `${btn} border border-red-300 bg-white text-red-700 hover:bg-red-50`;
 export const input = 'w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900';
@@ -92,7 +92,7 @@ export function CreateSiteForm({ presets, canCreate }: { presets: Array<{ id: st
     <div><label className={label} htmlFor="metier">Métier</label><select id="metier" className={input} value={form.preset} onChange={(e) => set('preset', e.target.value)}>{presets.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></div>
     <div><label className={label} htmlFor="nom">Nom du site</label><input id="nom" className={input} required maxLength={80} placeholder="Ex. Boulangerie Martin" value={form.name} onChange={(e) => set('name', e.target.value)} /></div>
     <div className="sm:col-span-2"><span className={label}>Couleurs</span><div className="flex flex-wrap items-center gap-2">
-      {Object.entries(PALETTES).map(([n, p]) => <button type="button" key={n} title={n.replace('_', ' / ')} onClick={() => setForm({ ...form, ...p })} className={`h-8 w-14 rounded-md border-2 ${form.primary === p.primary && form.accent === p.accent ? 'border-neutral-900' : 'border-transparent'}`} style={{ background: `linear-gradient(90deg, ${p.primary} 60%, ${p.accent} 60%)` }} />)}
+      {Object.entries(PALETTES).map(([n, p]) => <button type="button" key={n} title={n.replace('_', ' / ')} onClick={() => setForm({ ...form, ...p })} className={`h-8 w-14 rounded-md border-2 ${form.primary === p.primary && form.accent === p.accent ? 'border-ugm-nuit' : 'border-transparent'}`} style={{ background: `linear-gradient(90deg, ${p.primary} 60%, ${p.accent} 60%)` }} />)}
       <label className="ml-2 flex items-center gap-1 text-sm">Principale <input type="color" value={form.primary || '#1f2a44'} onChange={(e) => set('primary', e.target.value)} /></label>
       <label className="flex items-center gap-1 text-sm">Accent <input type="color" value={form.accent || '#c8553d'} onChange={(e) => set('accent', e.target.value)} /></label>
       <span className="text-xs text-neutral-500">(vide = couleurs du métier)</span>
@@ -113,7 +113,10 @@ export function CreateSiteForm({ presets, canCreate }: { presets: Array<{ id: st
 export function AssistantsList({ grants, canRevoke }: { grants: Array<{ id: string; clientName: string; scope: string[]; userName: string; createdAt: string; lastUsedAt: string | null }>; canRevoke: boolean }) {
   const [list, setList] = useState(grants);
   const [error, setError] = useState('');
-  if (!list.length) return <p className="text-sm text-neutral-500">Aucun assistant autorisé. Adresse du serveur MCP : <code>{typeof window === 'undefined' ? '/api/mcp' : `${window.location.origin}/api/mcp`}</code></p>;
+  // Adresse complète calculée après l'hydratation (le serveur ne connaît pas l'origine affichée).
+  const [mcpUrl, setMcpUrl] = useState('/api/mcp');
+  React.useEffect(() => setMcpUrl(`${window.location.origin}/api/mcp`), []);
+  if (!list.length) return <p className="text-sm text-neutral-500">Aucun assistant autorisé. Adresse du serveur MCP : <code>{mcpUrl}</code></p>;
   return <ul className="divide-y divide-neutral-200">
     {list.map((g) => <li key={g.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
       <span><strong>{g.clientName}</strong> — {g.scope.join(', ')} · accordé par {g.userName} le {new Date(g.createdAt).toLocaleDateString('fr-FR')}{g.lastUsedAt ? ` · utilisé le ${new Date(g.lastUsedAt).toLocaleDateString('fr-FR')}` : ''}</span>

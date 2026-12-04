@@ -24,14 +24,14 @@ export function LibraryPicker({ siteId, library, onInsert, onClose }: { siteId: 
     <div className="flex w-full max-w-6xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl">
       <div className="flex flex-wrap items-center gap-2 border-b border-neutral-200 p-3">
         <input autoFocus className={`${input} max-w-xs`} placeholder="Rechercher : avis, tarifs, cartes…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Rechercher une section" />
-        <div className="flex flex-wrap gap-1">{['Tout', ...cats].map((c) => <button key={c} type="button" onClick={() => setCat(c)} className={`rounded-full px-3 py-1 text-xs font-semibold ${cat === c ? 'bg-neutral-900 text-white' : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'}`}>{c}</button>)}</div>
+        <div className="flex flex-wrap gap-1">{['Tout', ...cats].map((c) => <button key={c} type="button" onClick={() => setCat(c)} className={`rounded-full px-3 py-1 text-xs font-semibold ${cat === c ? 'bg-ugm-nuit text-white' : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'}`}>{c}</button>)}</div>
         <button type="button" className={`${btnGhost} ml-auto`} onClick={onClose}>Fermer</button>
       </div>
       <div className="grid min-h-0 flex-1 md:grid-cols-[300px_1fr]">
         <ul className="max-h-[70vh] overflow-y-auto border-r border-neutral-200 p-2 md:max-h-none">
-          {mine.map((e) => <li key={e.id}><button type="button" onClick={() => setSel({ kind: 'lib', entry: e })} className={`w-full rounded-md px-3 py-2 text-left text-sm ${sel?.kind === 'lib' && sel.entry.id === e.id ? 'bg-neutral-900 text-white' : 'hover:bg-neutral-100'}`}>
+          {mine.map((e) => <li key={e.id}><button type="button" onClick={() => setSel({ kind: 'lib', entry: e })} className={`w-full rounded-md px-3 py-2 text-left text-sm ${sel?.kind === 'lib' && sel.entry.id === e.id ? 'bg-ugm-nuit text-white' : 'hover:bg-neutral-100'}`}>
             <span className="font-semibold">★ {e.name}</span><span className="block text-xs opacity-70">{e.category} · {SECTION_DOCS[e.type as SectionType]?.label || e.type} · v{e.version}</span></button></li>)}
-          {types.map(({ c, t }) => <li key={t}><button type="button" onClick={() => setSel({ kind: 'type', type: t })} className={`w-full rounded-md px-3 py-2 text-left text-sm ${sel?.kind === 'type' && sel.type === t ? 'bg-neutral-900 text-white' : 'hover:bg-neutral-100'}`}>
+          {types.map(({ c, t }) => <li key={t}><button type="button" onClick={() => setSel({ kind: 'type', type: t })} className={`w-full rounded-md px-3 py-2 text-left text-sm ${sel?.kind === 'type' && sel.type === t ? 'bg-ugm-nuit text-white' : 'hover:bg-neutral-100'}`}>
             <span className="font-semibold">{SECTION_DOCS[t].label}</span><span className="block text-xs opacity-70">{c}</span></button></li>)}
           {types.length + mine.length === 0 && <li className="p-3 text-sm text-neutral-500">Aucune section ne correspond.</li>}
         </ul>

@@ -63,7 +63,7 @@ export function ProspectBulk({ canCreate }: { canCreate: boolean }) {
         {state.results.map((r, i) => <li key={i} className="flex flex-wrap items-center justify-between gap-3 p-4">
           <div className="min-w-0">
             <p className="font-semibold">{r.company || '(sans nom)'} {r.preset && <span className="text-xs font-normal text-neutral-500">· {r.preset}</span>}</p>
-            {r.ok ? <a className="block break-all text-sm text-blue-700 hover:underline" href={r.liveUrl} target="_blank" rel="noreferrer">{r.liveUrl}</a> : <p className="text-sm text-red-700">{r.error}</p>}
+            {r.ok ? <a className="block break-all text-sm text-ugm-violet hover:underline" href={r.liveUrl} target="_blank" rel="noreferrer">{r.liveUrl}</a> : <p className="text-sm text-red-700">{r.error}</p>}
           </div>
           {r.ok && <div className="flex gap-2"><CopyButton text={r.emailLine || ''}>Copier la phrase</CopyButton><a className={btnGhost} href={`/admin/sites/${r.siteId}`}>Retoucher</a></div>}
         </li>)}

@@ -4,6 +4,7 @@ import { adminSession } from '@/platform/auth/session';
 import { getStore } from '@/platform/server';
 import { getSiteDetail, listInterests } from '@/platform/core/sites';
 import { PlatformError } from '@/platform/core/store';
+import { AdminBar } from '@/platform/brand/Ugm';
 import { SiteEditor } from '@/platform/admin/SiteEditor';
 
 export const dynamic = 'force-dynamic';
@@ -16,7 +17,7 @@ export default async function SitePage(props: { params: Promise<{ siteId: string
   let detail;
   try { detail = await getSiteDetail(getStore(), op.workspaceId, siteId); } catch (e) { if (e instanceof PlatformError) notFound(); throw e; }
   const interests = detail.status === 'demo' ? await listInterests(getStore(), op.workspaceId, siteId) : [];
-  return <main className="mx-auto max-w-[1400px] space-y-4 px-4 py-6">
+  return <><AdminBar /><main className="mx-auto max-w-[1400px] space-y-4 px-4 py-6">
     <nav className="text-sm"><a className="text-neutral-600 hover:underline" href="/admin">← Tous les sites</a></nav>
     <h1 className="text-2xl font-bold">{detail.name}</h1>
     {interests.length > 0 && <section className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm">
@@ -27,5 +28,5 @@ export default async function SitePage(props: { params: Promise<{ siteId: string
       siteId: detail.siteId, name: detail.name, url: detail.url, status: detail.status, publishedVersion: detail.publishedVersion,
       unpublishedChanges: detail.unpublishedChanges, draft: detail.draft, demo: detail.demo, draftRev: detail.draftRev, library: detail.library,
     }} />
-  </main>;
+  </main></>;
 }
