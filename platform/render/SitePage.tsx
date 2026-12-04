@@ -13,25 +13,30 @@ import { DemoInterestForm } from './DemoInterestForm';
 import { LeadForm } from './LeadForm';
 import { Countdown } from './Countdown';
 import { BeforeAfter } from './BeforeAfter';
+import { CardFilter } from './CardFilter';
+import { FocusSection } from './FocusSection';
+import { resolveStyle, styleAttributes } from '../core/style';
 
 type S = Record<string, any>;
 
 /** Contexte de rendu : préfixe des liens internes quand le site est servi sous /s/<slug> de l'application. */
-export interface RenderCtx { base?: string; siteSlug?: string }
+export interface RenderCtx { base?: string; siteSlug?: string; /** Aperçu de l'éditeur : repères de section (data-sid). */ preview?: boolean }
 
 const CSS = `
 .pk{--wrap:1120px;background:var(--c-bg);color:var(--c-text);font-family:var(--f-body);line-height:1.6;min-height:100vh;-webkit-font-smoothing:antialiased}
 .pk *{box-sizing:border-box}.pk img{max-width:100%;display:block}
 .pk a{color:inherit}.pk h1,.pk h2,.pk h3{font-family:var(--f-head);line-height:1.15;margin:0;overflow-wrap:anywhere}
 .pk-wrap{max-width:var(--wrap);margin:0 auto;padding:0 22px}
-.pk-sec{padding:84px 0}.pk-sec.alt{background:color-mix(in srgb,var(--c-primary) 5%,var(--c-bg))}
+.pk-sec{padding:var(--sp,84px) 0}.pk-sec.alt{background:color-mix(in srgb,var(--c-primary) 5%,var(--c-bg))}
 .pk-head{text-align:center;max-width:720px;margin:0 auto 44px}.pk-head h2{font-size:clamp(28px,4vw,40px);color:var(--c-primary)}
 .pk-head p{margin:12px 0 0;opacity:.75;font-size:18px}
 .pk-btn{display:inline-flex;align-items:center;gap:8px;background:var(--c-accent);color:#fff;border:0;padding:14px 26px;border-radius:var(--radius);font-weight:700;text-decoration:none;cursor:pointer;font-size:16px;transition:transform .15s,box-shadow .15s}
 .pk-btn:hover{transform:translateY(-1px);box-shadow:0 8px 24px -10px var(--c-accent)}.pk-btn[disabled]{opacity:.6}
 .pk-btn.ghost{background:transparent;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
-.pk-grid{display:grid;gap:24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,var(--min,260px)),1fr))}
-.pk-card{background:var(--c-bg);border:1px solid color-mix(in srgb,var(--c-text) 10%,transparent);border-radius:var(--radius);padding:28px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.pk-grid{display:grid;gap:24px;grid-template-columns:var(--grid-cols,repeat(auto-fit,minmax(min(100%,var(--min,260px)),1fr)))}
+@media(max-width:1000px){.pk-grid{grid-template-columns:var(--grid-cols-t,repeat(auto-fit,minmax(min(100%,var(--min,260px)),1fr)))}}
+@media(max-width:620px){.pk-grid{grid-template-columns:var(--grid-cols-m,repeat(auto-fit,minmax(min(100%,var(--min,260px)),1fr)))}}
+.pk-card{background:var(--c-bg);border:var(--card-bd,1px solid color-mix(in srgb,var(--c-text) 10%,transparent));border-radius:var(--card-r,var(--radius));padding:var(--card-pad,28px);box-shadow:var(--card-sh,0 1px 2px rgba(0,0,0,.04));aspect-ratio:var(--card-ratio,auto);overflow:hidden}
 .pk-card h3{font-size:20px;color:var(--c-primary);margin-bottom:8px}.pk-card p{margin:0;opacity:.85}
 .pk-icon{font-size:30px;line-height:1;margin-bottom:14px}
 .pk-banner{background:var(--c-accent);color:#fff;text-align:center;padding:10px 16px;font-size:15px}.pk-banner a{font-weight:700;margin-left:10px}
@@ -41,7 +46,7 @@ const CSS = `
 .pk-nav{display:flex;gap:26px;align-items:center}.pk-nav a{text-decoration:none;font-weight:500;opacity:.85}.pk-nav a:hover{opacity:1;color:var(--c-accent)}
 .pk-burger{display:none}.pk-burger summary{list-style:none;cursor:pointer;font-size:26px}.pk-burger summary::-webkit-details-marker{display:none}
 .pk-burger nav{position:absolute;right:16px;top:64px;background:var(--c-bg);border-radius:var(--radius);box-shadow:0 12px 40px rgba(0,0,0,.15);padding:14px 20px;display:grid;gap:12px;min-width:200px}
-@media(max-width:760px){.pk-nav{display:none}.pk-burger{display:block}.pk-sec{padding:60px 0}}
+@media(max-width:760px){.pk-nav{display:none}.pk-burger{display:block}.pk-sec{padding:var(--sp-m,60px) 0}}
 .pk-hero{position:relative;overflow:hidden}.pk-hero .eyebrow{display:inline-block;text-transform:uppercase;letter-spacing:.14em;font-size:13px;font-weight:700;opacity:.85;margin-bottom:16px}
 .pk-hero h1{font-size:clamp(38px,6.5vw,68px);margin-bottom:20px}.pk-hero p.sub{font-size:clamp(18px,2.2vw,22px);opacity:.9;max-width:640px;margin:0 0 32px}
 .pk-hero .ctas{display:flex;gap:14px;flex-wrap:wrap}
@@ -52,18 +57,18 @@ const CSS = `
 .pk-hero.split img{border-radius:calc(var(--radius) * 1.5);aspect-ratio:4/3;object-fit:cover;width:100%;box-shadow:0 30px 60px -30px rgba(0,0,0,.4)}
 @media(max-width:860px){.pk-hero.split .pk-wrap{grid-template-columns:1fr}}
 .pk-ti{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}.pk-ti.left .pk-ti-img{order:-1}
-.pk-ti h2{font-size:clamp(26px,3.5vw,36px);color:var(--c-primary);margin-bottom:16px}.pk-ti img{border-radius:var(--radius);width:100%;aspect-ratio:4/3;object-fit:cover}
+.pk-ti h2{font-size:clamp(26px,3.5vw,36px);color:var(--c-primary);margin-bottom:16px}.pk-ti img{border-radius:var(--card-r,var(--radius));width:100%;aspect-ratio:var(--img-r,4/3);object-fit:cover}
 @media(max-width:860px){.pk-ti{grid-template-columns:1fr}.pk-ti.left .pk-ti-img{order:0}}
 .pk-logos{display:flex;flex-wrap:wrap;justify-content:center;gap:40px;align-items:center;opacity:.75}.pk-logos img{height:40px;width:auto;filter:grayscale(1)}.pk-logos span{font-weight:800;font-size:20px;letter-spacing:.04em}
 .pk-stats{display:grid;gap:24px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));text-align:center}.pk-stats strong{display:block;font-family:var(--f-head);font-size:clamp(34px,5vw,52px);color:var(--c-accent);line-height:1.1}.pk-stats span{opacity:.75}
-.pk-svc img{border-radius:calc(var(--radius) * .7);aspect-ratio:16/10;object-fit:cover;width:100%;margin-bottom:16px}.pk-price{margin-top:14px;font-weight:700;color:var(--c-accent)}
+.pk-svc img{border-radius:calc(var(--card-r,var(--radius)) * .7);aspect-ratio:var(--img-r,16/10);object-fit:cover;width:100%;margin-bottom:16px}.pk-price{margin-top:14px;font-weight:700;color:var(--c-accent)}
 .pk-steps{counter-reset:s}.pk-steps .pk-card{position:relative;padding-top:56px}.pk-steps .pk-card::before{counter-increment:s;content:counter(s);position:absolute;top:20px;left:28px;width:30px;height:30px;border-radius:50%;background:var(--c-accent);color:#fff;font-weight:800;display:grid;place-items:center;font-size:15px}
 .pk-quote-card blockquote{margin:0 0 18px;font-size:17px}.pk-quote-card .who{font-weight:700}.pk-quote-card .role{opacity:.65;font-size:14px}.pk-stars{color:#f5b301;letter-spacing:2px;margin-bottom:10px}
 .pk-pricing .pk-card{display:flex;flex-direction:column}.pk-pricing .hl{border:2px solid var(--c-accent);transform:scale(1.03);box-shadow:0 24px 50px -28px var(--c-accent)}
 .pk-pricing .amount{font-family:var(--f-head);font-size:42px;color:var(--c-primary);margin:8px 0}.pk-pricing .amount small{font-size:16px;opacity:.6}
 .pk-pricing ul{list-style:none;padding:0;margin:16px 0 24px;flex:1}.pk-pricing li{padding:6px 0 6px 26px;position:relative}.pk-pricing li::before{content:"✓";position:absolute;left:0;color:var(--c-accent);font-weight:800}
 .pk-team{text-align:center}.pk-team img,.pk-team .ph{width:140px;height:140px;border-radius:50%;object-fit:cover;margin:0 auto 14px;background:color-mix(in srgb,var(--c-primary) 15%,var(--c-bg))}
-.pk-gallery{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr))}.pk-gallery figure{margin:0}.pk-gallery img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:calc(var(--radius) * .6)}.pk-gallery figcaption{font-size:14px;opacity:.7;margin-top:6px}
+.pk-gallery{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr))}.pk-gallery figure{margin:0}.pk-gallery img{width:100%;aspect-ratio:var(--img-r,1);object-fit:cover;border-radius:calc(var(--radius) * .6)}.pk-gallery figcaption{font-size:14px;opacity:.7;margin-top:6px}
 .pk-bigquote{text-align:center;max-width:820px;margin:0 auto}.pk-bigquote p{font-family:var(--f-head);font-size:clamp(24px,3.4vw,36px);line-height:1.3;color:var(--c-primary);margin:0}.pk-bigquote cite{display:block;margin-top:18px;font-style:normal;opacity:.7}
 .pk-rich{max-width:760px;margin:0 auto}.pk-rich h2{font-size:clamp(26px,3.5vw,36px);color:var(--c-primary);margin-bottom:18px}.pk-rich p,.pk-rich ul{margin:0 0 16px;font-size:17px}
 .pk-video{position:relative;aspect-ratio:16/9;border-radius:var(--radius);overflow:hidden;background:#000}.pk-video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
@@ -124,6 +129,28 @@ const CSS = `
 @supports (animation-timeline:view()){.pk-sec .pk-head,.pk-grid>*,.pk-ti>*,.pk-gallery figure,.pk-stats>div,.pk-tl li,.pk-bento>div,.pk-cc>*,.pk-cmp,.pk-ba,.pk-ctaimg,.pk-cta,.pk-bigquote{animation:pk-rise linear both;animation-timeline:view();animation-range:entry 0% entry 35%}}
 }
 @media(prefers-reduced-motion:reduce){.pk-marquee .track,.pk-hero.degrade,.pk-wa::before{animation:none}.pk-marquee{white-space:normal}}
+.pk-styled.pk-al-gauche .pk-head,.pk-styled.pk-al-gauche .pk-cblocks{text-align:left;margin-left:0}.pk-al-gauche .pk-head p{margin-left:0}.pk-al-centre .pk-card,.pk-al-centre .pk-cblocks,.pk-al-centre .pk-head{text-align:center}.pk-al-centre .pk-icon{margin-left:auto;margin-right:auto}
+.pk-hero.pk-al-centre{text-align:center}.pk-hero.pk-al-centre p.sub{margin-left:auto;margin-right:auto}.pk-hero.pk-al-centre .ctas{justify-content:center}.pk-hero.pk-al-gauche{text-align:left}.pk-hero.pk-al-gauche .ctas{justify-content:flex-start}.pk-hero.pk-al-gauche p.sub{margin-left:0}
+@media(max-width:760px){.pk-alm-centre .pk-head,.pk-alm-centre .pk-card,.pk-alm-centre .pk-cblocks,.pk-hero.pk-alm-centre{text-align:center}.pk-alm-centre .ctas{justify-content:center}.pk-alm-gauche .pk-head,.pk-alm-gauche .pk-card,.pk-alm-gauche .pk-cblocks,.pk-hero.pk-alm-gauche{text-align:left}.pk-alm-gauche .ctas{justify-content:flex-start}}
+.pk-pal-clair{background:var(--c-bg)}.pk-pal-doux{background:color-mix(in srgb,var(--c-primary) 6%,var(--c-bg))}
+.pk-pal-primaire{background:var(--c-primary);color:#fff}.pk-pal-accent{background:var(--c-accent);color:#fff}.pk-pal-sombre{background:#111318;color:#f4f4f5}
+.pk-pal-primaire .pk-head h2,.pk-pal-accent .pk-head h2,.pk-pal-sombre .pk-head h2,.pk-pal-primaire h2,.pk-pal-accent h2,.pk-pal-sombre h2,.pk-pal-primaire .pk-card h3,.pk-pal-accent .pk-card h3,.pk-pal-sombre .pk-card h3{color:inherit}
+.pk-pal-primaire .pk-card,.pk-pal-accent .pk-card,.pk-pal-sombre .pk-card{background:rgba(255,255,255,.07);color:inherit;border-color:rgba(255,255,255,.16)}
+.pk-pal-accent .pk-btn{background:#fff;color:var(--c-accent)}
+.pk-btn-contour .pk-btn{background:transparent;color:var(--c-accent);box-shadow:inset 0 0 0 2px var(--c-accent)}.pk-pal-primaire.pk-btn-contour .pk-btn,.pk-pal-sombre.pk-btn-contour .pk-btn,.pk-pal-accent.pk-btn-contour .pk-btn{color:#fff;box-shadow:inset 0 0 0 2px #fff}
+.pk-btn-lien .pk-btn{background:none;color:var(--c-accent);padding:4px 0;box-shadow:none;text-decoration:underline;text-underline-offset:4px}.pk-btn-lien .pk-btn:hover{transform:none}
+.pk-cards .pk-card{display:flex;flex-direction:column}.pk-cards .pk-card img{width:calc(100% + 2 * var(--card-pad,28px));max-width:none;margin:calc(-1 * var(--card-pad,28px)) calc(-1 * var(--card-pad,28px)) 18px;aspect-ratio:var(--img-r,16/10);object-fit:cover}
+.pk-cards .pk-card .tag{display:inline-block;align-self:flex-start;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--c-accent);margin-bottom:6px}.pk-al-centre .pk-cards .pk-card .tag{align-self:center}
+.pk-cards .pk-card .more{margin-top:auto;padding-top:14px;font-weight:700;color:var(--c-accent);text-decoration:none}
+.pk-filters{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:0 0 28px}.pk-al-gauche .pk-filters{justify-content:flex-start}.pk-filters button{font:inherit;cursor:pointer;padding:8px 16px;border-radius:999px;border:1px solid color-mix(in srgb,var(--c-text) 18%,transparent);background:transparent;color:inherit}.pk-filters button[aria-pressed=true]{background:var(--c-primary);color:#fff;border-color:var(--c-primary)}
+.pk-cardsf[data-f="0"] .pk-grid>[data-t]:not([data-t="0"]){display:none}.pk-cardsf[data-f="1"] .pk-grid>[data-t]:not([data-t="1"]){display:none}.pk-cardsf[data-f="2"] .pk-grid>[data-t]:not([data-t="2"]){display:none}.pk-cardsf[data-f="3"] .pk-grid>[data-t]:not([data-t="3"]){display:none}.pk-cardsf[data-f="4"] .pk-grid>[data-t]:not([data-t="4"]){display:none}.pk-cardsf[data-f="5"] .pk-grid>[data-t]:not([data-t="5"]){display:none}.pk-cardsf[data-f="6"] .pk-grid>[data-t]:not([data-t="6"]){display:none}.pk-cardsf[data-f="7"] .pk-grid>[data-t]:not([data-t="7"]){display:none}.pk-cardsf[data-f="8"] .pk-grid>[data-t]:not([data-t="8"]){display:none}.pk-cardsf[data-f="9"] .pk-grid>[data-t]:not([data-t="9"]){display:none}.pk-cardsf[data-f="10"] .pk-grid>[data-t]:not([data-t="10"]){display:none}.pk-cardsf[data-f="11"] .pk-grid>[data-t]:not([data-t="11"]){display:none}
+.pk-cblocks{display:grid;gap:22px;max-width:var(--wrap)}.pk-cblocks.centre{text-align:center;justify-items:center}.pk-cblocks.centre .pk-grid{width:100%}
+.pk-cblocks.deux{grid-template-columns:1fr 1fr;gap:48px;align-items:start}.pk-cblocks.deux>.col{display:grid;gap:22px}@media(max-width:860px){.pk-cblocks.deux{grid-template-columns:1fr}}
+.pk-cblocks .t-S{font-size:clamp(22px,2.6vw,28px)}.pk-cblocks .t-M{font-size:clamp(28px,4vw,40px)}.pk-cblocks .t-L{font-size:clamp(36px,5.5vw,58px)}.pk-cblocks h2{color:var(--c-primary)}
+.pk-cblocks .txt p{margin:0 0 12px;font-size:17px}.pk-cblocks .txt p:last-child{margin:0}.pk-cblocks img.blk{width:100%;border-radius:var(--card-r,var(--radius));aspect-ratio:var(--img-r,auto);object-fit:cover}
+.pk-cblocks ul.lst{list-style:none;padding:0;margin:0;display:grid;gap:10px}.pk-cblocks ul.lst li{display:flex;gap:10px;align-items:flex-start}.pk-cblocks ul.lst .ic{color:var(--c-accent);font-weight:800}
+.pk-cblocks hr{border:0;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent);width:100%;margin:6px 0}
+.pk-cblocks .pk-card img{width:100%;aspect-ratio:var(--img-r,16/10);object-fit:cover;border-radius:calc(var(--card-r,var(--radius)) * .6);margin-bottom:14px}
 .pk-demo{background:#111;color:#fff;padding:10px 20px;font-size:14px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;justify-content:space-between}
 `;
 
@@ -177,9 +204,27 @@ function PropertyCard({ p, ctx }: { p: PublicProperty; ctx: RenderCtx }) {
 
 export interface SectionData { articles: ArticleSummary[]; properties?: PublicProperty[]; query?: string }
 
-function Section({ s, site, data, ctx, index }: { s: SectionInstance; site: PublicSite; data: SectionData; ctx: RenderCtx; index: number }) {
+/** Section rendue + style résolu (thème → variante → instance) appliqué par classes et variables CSS. */
+function Section(props: { s: SectionInstance; site: PublicSite; data: SectionData; ctx: RenderCtx; index: number }) {
+  const { s, site, ctx } = props;
+  const style = resolveStyle(site.content.theme.style, s.type, s.settings, s.style);
+  const { className, vars } = styleAttributes(style);
+  const el = SectionBody({ ...props, alternate: !style.palette });
+  if (!el || !React.isValidElement(el)) return el;
+  const p = el.props as { className?: string; style?: CSSProperties };
+  if (!className && !ctx.preview) return el;
+  const inline: Record<string, unknown> = { ...(p.style || {}), ...vars };
+  if (style.spacing) delete inline.padding;
+  return React.cloneElement(el as React.ReactElement<Record<string, unknown>>, {
+    className: [p.className, className].filter(Boolean).join(' '),
+    style: Object.keys(inline).length ? inline : undefined,
+    ...(ctx.preview ? { 'data-sid': s.id } : {}),
+  });
+}
+
+function SectionBody({ s, site, data, ctx, index, alternate }: { s: SectionInstance; site: PublicSite; data: SectionData; ctx: RenderCtx; index: number; alternate: boolean }) {
   const st = s.settings as S;
-  const alt = index % 2 === 1 ? ' alt' : '';
+  const alt = alternate && index % 2 === 1 ? ' alt' : '';
   switch (s.type) {
     case 'hero': {
       const variant = ['plein', 'centre', 'image', 'split', 'degrade'].includes(st.variant) ? st.variant : 'plein';
@@ -373,6 +418,43 @@ function Section({ s, site, data, ctx, index }: { s: SectionInstance; site: Publ
       const n = String(st.phone).replace(/[^\d]/g, '');
       return <a data-section="whatsapp" className="pk-wa" href={`https://wa.me/${n}${st.message ? `?text=${encodeURIComponent(st.message)}` : ''}`} target="_blank" rel="noreferrer" aria-label={`Écrire sur WhatsApp${st.label ? ` : ${st.label}` : ''}`}>💬 {st.label || 'WhatsApp'}</a>;
     }
+    case 'cards': {
+      const items = st.items as S[];
+      const tags = st.filters ? [...new Set(items.map((it) => String(it.tag || '').trim()).filter(Boolean))].slice(0, 12) : [];
+      const grid = <div className="pk-grid">{items.map((it, i) => <article key={i} className="pk-card" data-t={tags.length && it.tag ? String(tags.indexOf(String(it.tag).trim())) : undefined}>
+        {it.image ? <img src={it.image} alt="" loading="lazy" /> : it.icon && <div className="pk-icon">{it.icon}</div>}
+        {it.tag && <span className="tag">{it.tag}</span>}
+        <h3>{it.title}</h3>{it.text && <p>{it.text}</p>}
+        {it.href && <a className="more" href={to(it.href, ctx)}>{it.linkLabel || 'En savoir plus'} →</a>}
+      </article>)}</div>;
+      return <section data-section="cards" className={`pk-sec pk-cards${alt}`}><div className="pk-wrap"><Head title={st.title} subtitle={st.subtitle} />
+        {tags.length > 1 ? <CardFilter tags={tags}>{grid}</CardFilter> : grid}
+      </div></section>;
+    }
+    case 'custom': {
+      const blocks = st.blocks as S[];
+      const block = (b: S, i: number) => {
+        switch (b.kind) {
+          case 'titre': return <h2 key={i} className={`t-${b.size || 'M'}`}>{b.text}</h2>;
+          case 'texte': return <div key={i} className="txt"><Rich text={String(b.text)} /></div>;
+          case 'image': return <img key={i} className="blk" src={b.src} alt={b.alt || ''} loading="lazy" />;
+          case 'bouton': return <div key={i}><a className={`pk-btn${b.variant === 'contour' ? ' ghost' : ''}`} style={b.variant === 'lien' ? { background: 'none', color: 'var(--c-accent)', padding: '4px 0', textDecoration: 'underline' } : undefined} href={to(b.href, ctx)}>{b.label}</a></div>;
+          case 'cartes': return <div key={i} className="pk-grid" style={{ width: '100%' }}>{(b.items as S[]).map((it, j) => {
+            const inner = <>{it.image ? <img src={it.image} alt="" loading="lazy" /> : it.icon && <div className="pk-icon">{it.icon}</div>}<h3>{it.title}</h3>{it.text && <p>{it.text}</p>}</>;
+            return it.href ? <a key={j} className="pk-card" href={to(it.href, ctx)} style={{ textDecoration: 'none' }}>{inner}</a> : <div key={j} className="pk-card">{inner}</div>;
+          })}</div>;
+          case 'liste': return <ul key={i} className="lst">{String(b.text).split('\n').map((l) => l.trim().replace(/^[-•]\s*/, '')).filter(Boolean).map((l, j) => <li key={j}><span className="ic">{b.icon || '✓'}</span><span>{l}</span></li>)}</ul>;
+          case 'separateur': return <hr key={i} />;
+          default: return null;
+        }
+      };
+      const layout = st.layout === 'deux-colonnes' ? 'deux' : st.layout === 'centre' ? 'centre' : 'pile';
+      return <section data-section="custom" className={`pk-sec${alt}`}><div className="pk-wrap">
+        {layout === 'deux'
+          ? <div className="pk-cblocks deux">{[1, 2].map((c) => <div key={c} className="col">{blocks.map((b, i) => ((b.col || 1) === c ? block(b, i) : null))}</div>)}</div>
+          : <div className={`pk-cblocks ${layout}`}>{blocks.map(block)}</div>}
+      </div></section>;
+    }
     default:
       return null;
   }
@@ -407,7 +489,15 @@ function Shell({ site, ctx, children }: { site: PublicSite; ctx: RenderCtx; chil
 
 export function SitePage({ site, page, articles, properties, query, ctx = {} }: { site: PublicSite; page: PageDef; articles: ArticleSummary[]; properties?: PublicProperty[]; query?: string; ctx?: RenderCtx }) {
   const data: SectionData = { articles, properties, query };
-  return <Shell site={site} ctx={ctx}>{page.sections.map((s, i) => <Section key={s.id} s={s} site={site} data={data} ctx={ctx} index={i} />)}</Shell>;
+  return <Shell site={site} ctx={ctx}>{page.sections.map((s, i) => <Section key={s.id} s={s} site={site} data={data} ctx={ctx} index={i} />)}{ctx.preview && <FocusSection />}</Shell>;
+}
+
+/** Aperçu d'une seule section (bibliothèque de l'éditeur) : thème du site, sans en-tête ni pied de page. */
+export function SectionOnly({ site, section, data }: { site: PublicSite; section: SectionInstance; data?: Partial<SectionData> }) {
+  return <div className="pk" style={{ ...themeStyle(site), minHeight: 0 }}>
+    <style dangerouslySetInnerHTML={{ __html: CSS }} />
+    <Section s={section} site={site} data={{ articles: data?.articles || [], properties: data?.properties || [], query: '' }} ctx={{}} index={0} />
+  </div>;
 }
 
 export function ArticlePage({ site, article, ctx = {} }: { site: PublicSite; article: { title: string; date: string; body: string }; ctx?: RenderCtx }) {

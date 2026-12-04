@@ -90,6 +90,31 @@ export const SECTION_SCHEMAS = {
   }),
   /** Bouton WhatsApp flottant (en bas à droite de chaque écran de la page). */
   whatsapp: z.object({ phone: z.string().trim().max(30).regex(/^\+?[\d\s.-]{6,}$/, 'Numéro WhatsApp'), message: text(200).optional(), label: text(30).default('WhatsApp') }),
+  /** Grille de cartes réglable (colonnes, format, coins, ombre… via le style), filtrable par étiquette. */
+  cards: z.object({
+    layout: z.enum(['grille', 'compacte', 'vitrine', 'liste']).default('grille'),
+    title: text(120).optional(), subtitle: text(300).optional(), filters: z.boolean().default(false),
+    items: z.array(z.object({
+      title: text(80).min(1), text: text(400).optional(), image: image.optional(), icon: text(4).optional(),
+      tag: text(30).optional(), linkLabel: text(40).optional(), href: href.optional(),
+    })).min(1).max(24),
+  }),
+  /** Section personnalisée : blocs connus assemblés dans une mise en page (aucun HTML, CSS ou script libre). */
+  custom: z.object({
+    layout: z.enum(['pile', 'centre', 'deux-colonnes']).default('pile'),
+    blocks: z.array(z.discriminatedUnion('kind', [
+      z.object({ kind: z.literal('titre'), text: text(160).min(1), size: z.enum(['S', 'M', 'L']).default('M'), col: z.union([z.literal(1), z.literal(2)]).optional() }),
+      z.object({ kind: z.literal('texte'), text: text(3000).min(1), col: z.union([z.literal(1), z.literal(2)]).optional() }),
+      z.object({ kind: z.literal('image'), src: image, alt: text(160).optional(), col: z.union([z.literal(1), z.literal(2)]).optional() }),
+      z.object({ kind: z.literal('bouton'), label: text(40).min(1), href, variant: z.enum(['plein', 'contour', 'lien']).default('plein'), col: z.union([z.literal(1), z.literal(2)]).optional() }),
+      z.object({
+        kind: z.literal('cartes'), col: z.union([z.literal(1), z.literal(2)]).optional(),
+        items: z.array(z.object({ title: text(80).min(1), text: text(400).optional(), image: image.optional(), icon: text(4).optional(), href: href.optional() })).min(1).max(12),
+      }),
+      z.object({ kind: z.literal('liste'), text: text(1500).min(1), icon: text(4).optional(), col: z.union([z.literal(1), z.literal(2)]).optional() }),
+      z.object({ kind: z.literal('separateur'), col: z.union([z.literal(1), z.literal(2)]).optional() }),
+    ])).min(1).max(20),
+  }),
   /** Fournie par le module « blog ». */
   'blog-list': z.object({ title: text(120).optional(), limit: z.number().int().min(1).max(12).default(3) }),
   /** Fournie par le module « biens » : annonces publiées du site, avec recherche facultative. */
@@ -135,6 +160,16 @@ export const SECTION_DEFAULTS: Record<SectionType, Record<string, unknown>> = {
   'before-after': { title: 'Avant / après', subtitle: 'Faites glisser pour comparer.', items: [{ before: 'https://images.unsplash.com/photo-1484154218962-a197022b5858?w=1200', after: 'https://images.unsplash.com/photo-1556911220-bff31c812dba?w=1200', caption: 'Rénovation de cuisine' }] },
   bento: { title: 'Ce que nous faisons', subtitle: '', items: [{ title: 'Grande réalisation', text: 'Une carte large pour l\'essentiel.', image: 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=1200', size: 'grande' }, { title: 'Atout', text: 'Description courte.', icon: '⚡', size: 'normale' }, { title: 'Autre atout', text: 'Description courte.', icon: '🎯', size: 'normale' }] },
   whatsapp: { phone: '+33 6 12 34 56 78', message: 'Bonjour, je souhaite un renseignement.', label: 'WhatsApp' },
+  cards: { layout: 'grille', title: 'Nos services', subtitle: '', filters: false, items: [
+    { title: 'Carte 1', text: 'Exemple : une phrase qui décrit ce service.', image: 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=900', tag: 'Exemple', linkLabel: 'En savoir plus', href: '/contact' },
+    { title: 'Carte 2', text: 'Exemple : une phrase qui décrit ce service.', image: 'https://images.unsplash.com/photo-1521737604893-d14cc237f11d?w=900', tag: 'Exemple' },
+    { title: 'Carte 3', text: 'Exemple : une phrase qui décrit ce service.', image: 'https://images.unsplash.com/photo-1556761175-b413da4baf72?w=900', tag: 'Exemple' },
+  ] },
+  custom: { layout: 'pile', blocks: [
+    { kind: 'titre', text: 'Exemple : section personnalisée', size: 'M' },
+    { kind: 'texte', text: 'Assemblez des blocs : titre, texte, image, bouton, cartes, liste, séparateur.' },
+    { kind: 'bouton', label: 'Nous contacter', href: '/contact', variant: 'plein' },
+  ] },
   'blog-list': { title: 'Actualités', limit: 3 },
   'property-list': { title: 'Nos biens', limit: 6, search: false },
 };
@@ -172,9 +207,22 @@ export const SECTION_DOCS: Record<SectionType, { label: string; fields: string }
   'before-after': { label: 'Avant / après (curseur)', fields: 'title, subtitle, items : 1 à 6 × { before (image), after (image), caption (≤120) }' },
   bento: { label: 'Mosaïque (bento)', fields: 'title, subtitle, items : 2 à 8 × { title (≤80), text (≤300), icon (emoji), image, size (normale | grande) }' },
   whatsapp: { label: 'Bouton WhatsApp flottant', fields: 'phone (numéro international, obligatoire), message (≤200, pré-rempli), label (≤30)' },
+  cards: { label: 'Grille de cartes (réglable)', fields: 'layout (grille | compacte | vitrine : images carrées + ombre douce | liste : une colonne), title, subtitle, filters (booléen : filtres par étiquette), items : 1 à 24 × { title (≤80), text (≤400), image, icon (emoji), tag (≤30, étiquette de filtre), linkLabel, href }. Colonnes, format, coins, bordure, ombre : via le style.' },
+  custom: { label: 'Section personnalisée (blocs)', fields: 'layout (pile | centre | deux-colonnes), blocks : 1 à 20 × un bloc { kind: titre { text, size S|M|L } | texte { text } | image { src, alt } | bouton { label, href, variant plein|contour|lien } | cartes { items : 1 à 12 × { title, text, image, icon, href } } | liste { text : une ligne par élément, icon } | separateur ; col 1|2 en deux-colonnes }. Présentation des cartes via le style.' },
   'blog-list': { label: 'Derniers articles (module blog)', fields: 'title (≤120), limit (1 à 12)' },
   'property-list': { label: 'Biens publiés (module biens)', fields: 'title (≤120), limit (1 à 24), transaction (rent | sale, facultatif), search (booléen : champ de recherche)' },
 };
+
+/** Familles de la bibliothèque (éditeur et MCP). */
+export const SECTION_CATEGORIES: Record<string, SectionType[]> = {
+  'Navigation et en-tête': ['hero', 'banner', 'marquee', 'whatsapp'],
+  Contenu: ['text-image', 'rich-text', 'image-full', 'video', 'quote', 'timeline', 'gallery', 'before-after', 'bento', 'custom'],
+  Conversion: ['cta', 'cta-image', 'countdown', 'newsletter', 'pricing', 'comparison'],
+  Preuves: ['testimonials', 'logos', 'stats', 'team', 'steps', 'features'],
+  'Catalogue et offres': ['cards', 'services', 'property-list', 'blog-list', 'faq'],
+  Contact: ['contact', 'contact-cards', 'location', 'social'],
+};
+export const categoryOf = (type: string) => Object.entries(SECTION_CATEGORIES).find(([, list]) => (list as string[]).includes(type))?.[0] ?? 'Contenu';
 
 /** Section → module requis (une section d'un module désactivé n'est pas rendue). */
 export const SECTION_MODULE: Partial<Record<SectionType, string>> = { 'blog-list': 'blog', 'property-list': 'property' };
@@ -242,4 +290,42 @@ export function validateModuleSettings(id: string, settings: unknown) {
   if (!mod) return { ok: false as const, error: `Module inconnu : ${id}` };
   const parsed = mod.settingsSchema.safeParse(settings);
   return parsed.success ? { ok: true as const, settings: parsed.data as Record<string, unknown> } : { ok: false as const, error: parsed.error.issues.map((i) => i.message).join(' ; ') };
+}
+
+// ─── Description des réglages (MCP, documentation) ─────────────────────────
+
+type FieldDoc = { type: string; required: boolean; values?: string[]; max?: number; min?: number; default?: unknown; fields?: Record<string, FieldDoc>; variants?: Record<string, Record<string, FieldDoc>> };
+
+/** Décrit un schéma zod : type, obligatoire, valeurs autorisées, bornes, défaut (dérivé du schéma, jamais recopié). */
+export function describeSchema(schema: z.ZodTypeAny): FieldDoc {
+  let s: z.ZodTypeAny = schema; let required = true; let def: unknown;
+  for (;;) {
+    if (s instanceof z.ZodOptional) { required = false; s = s.unwrap(); continue; }
+    if (s instanceof z.ZodDefault) { required = false; def = s._def.defaultValue(); s = s._def.innerType; continue; }
+    if (s instanceof z.ZodEffects) { s = s.innerType(); continue; }
+    break;
+  }
+  const base = { required, ...(def !== undefined ? { default: def } : {}) };
+  if (s instanceof z.ZodEnum) return { type: 'choix', values: [...s.options], ...base };
+  if (s instanceof z.ZodLiteral) return { type: 'valeur', values: [String(s.value)], ...base };
+  if (s instanceof z.ZodUnion) return { type: 'choix', values: s.options.map((o: z.ZodTypeAny) => (o instanceof z.ZodLiteral ? String(o.value) : 'autre')), ...base };
+  if (s instanceof z.ZodString) return { type: 'texte', ...(s.maxLength != null ? { max: s.maxLength } : {}), ...(s.minLength ? { min: s.minLength } : {}), ...base };
+  if (s instanceof z.ZodNumber) return { type: 'nombre', ...(s.minValue != null ? { min: s.minValue } : {}), ...(s.maxValue != null ? { max: s.maxValue } : {}), ...base };
+  if (s instanceof z.ZodBoolean) return { type: 'booléen', ...base };
+  if (s instanceof z.ZodArray) {
+    const item = describeSchema(s.element);
+    return { type: 'liste', min: s._def.minLength?.value, max: s._def.maxLength?.value, ...(item.fields ? { fields: item.fields } : {}), ...(item.variants ? { variants: item.variants } : {}), ...base };
+  }
+  if (s instanceof z.ZodDiscriminatedUnion) {
+    const du = s as z.ZodDiscriminatedUnion<string, z.ZodObject<z.ZodRawShape>[]>;
+    const key = du.discriminator;
+    const variants: Record<string, Record<string, FieldDoc>> = {};
+    for (const o of du.options) {
+      const kind = String((o.shape[key] as z.ZodLiteral<string>).value);
+      variants[kind] = Object.fromEntries(Object.entries(o.shape).filter(([k]) => k !== key).map(([k, v]) => [k, describeSchema(v as z.ZodTypeAny)]));
+    }
+    return { type: `bloc (selon « ${key} »)`, variants, ...base };
+  }
+  if (s instanceof z.ZodObject) return { type: 'objet', fields: Object.fromEntries(Object.entries(s.shape).map(([k, v]) => [k, describeSchema(v as z.ZodTypeAny)])), ...base };
+  return { type: 'valeur', ...base };
 }

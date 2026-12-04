@@ -7,9 +7,11 @@ import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { can, type Capability, type Operator } from '../auth/nexus';
 import { PlatformError, type PlatformStore } from '../core/store';
-import { createSite, editDraft, getSiteDetail, listInterests, listSites, publish } from '../core/sites';
-import { addPage, addSection, moveSection, removePage, removeSection, setSiteInfo, setTheme, updateSection } from '../core/editing';
-import { SECTION_DOCS, SECTION_SCHEMAS } from '../core/registry';
+import { createSite, editDraft, editDraftRev, getSiteDetail, listInterests, listSites, publish, siteOf } from '../core/sites';
+import { addPage, addSection, diffSettings, duplicateSection, moveSection, removePage, removeSection, setSectionStyle, setSiteInfo, setTheme, updateSection } from '../core/editing';
+import { applyLibraryEntry, insertFromLibrary, instancesOf, listLibrary, saveToLibrary, updateLibraryEntry } from '../core/library';
+import { ADVANCED_KEYS, patchStyle, QUICK_KEYS, resolveStyle, STYLE_DOCS, STYLE_SCHEMA, VARIANT_STYLE } from '../core/style';
+import { categoryOf, describeSchema, isSectionType, SECTION_CATEGORIES, SECTION_DEFAULTS, SECTION_DOCS, SECTION_SCHEMAS } from '../core/registry';
 import { PRESETS } from '../presets';
 import { createInputFrom } from '../input';
 import { createProspectLandings } from '../prospect';
@@ -33,6 +35,16 @@ Méthode :
 3. get_site puis update_section / add_section / move_section / remove_section / update_theme / update_site_info /
    add_page : ces outils ne modifient que le BROUILLON.
 4. publish_site met le brouillon en ligne : seulement quand l'utilisateur l'a validé.
+Présentation : list_sections / describe_section donnent les types, réglages et VALEURS AUTORISÉES (ne jamais en
+inventer). update_section_style change seulement les clés données d'UNE section (null = retour au défaut) et renvoie
+ce qui a changé ; ex. « 3 colonnes sur ordinateur, 1 sur mobile, angles adoucis, ombre légère » =
+{ columns: 3, mobile: { columns: 1 }, corners: "arrondi", shadow: "douce" }. Le style du thème (update_theme style)
+s'applique à toutes les sections. duplicate_section copie une section. Chaque réponse d'écriture donne previewUrl
+(aperçu du brouillon, connexion requise) : le public ne change qu'avec publish_site.
+Sections personnalisées : create_custom_section assemble des blocs connus (titre, texte, image, bouton, cartes, liste,
+separateur) ; saveAs l'enregistre dans la bibliothèque DU SITE (id stable lib_…, version). update_library_section :
+mode "version" (même modèle, version + 1, pages inchangées) ou "copie" (nouveau modèle) ; apply_library_update
+recopie la dernière version dans les instances du brouillon. Aucun HTML, CSS ou script libre n'existe.
 Prospection : create_prospect_landings crée en un appel une landing page de démonstration PAR PROSPECT (nom, ville,
 accroche, services, téléphone), en ligne aussitôt, et renvoie pour chacun liveUrl et une phrase prête à coller dans
 l'e-mail. Accroche courte et concrète tirée de ce que l'on sait du prospect (métier, ville, points forts) ; jamais de
@@ -41,7 +53,7 @@ list_interests : qui a cliqué « Je veux ce site » sur une démo.
 Textes en français, concrets, sans promesse invérifiable ni mention « conseil en investissement ».`;
 
 export function buildMcpServer(operator: Operator, deps: McpDeps) {
-  const server = new McpServer({ name: 'piklo', version: '0.3.0' }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: 'piklo', version: '0.4.0' }, { instructions: INSTRUCTIONS });
   const ws = operator.workspaceId;
   const need = (c: Capability) => { if (!can(operator, c)) throw new PermissionError(`Accès insuffisant : « ${c} » n'est pas accordé (rôle ${operator.role}${operator.via === 'oauth' ? ', portées de l\'autorisation' : ''}).`); };
   const run = async (c: Capability, fn: () => Promise<unknown>): Promise<ToolResult> => {
@@ -51,6 +63,10 @@ export function buildMcpServer(operator: Operator, deps: McpDeps) {
       return failure('Erreur interne du serveur.');
     }
   };
+  const origin = (deps.appOrigin || `https://${deps.baseHost}`).replace(/\/$/, '');
+  const previewUrl = (siteId: string, path: string, sectionId?: string) => `${origin}/admin/sites/${siteId}/apercu/${path}${sectionId ? `#s=${sectionId}` : ''}`;
+  const sectionOf = (content: { pages: Array<{ path: string; sections: Array<{ id: string; type: string; settings: Record<string, unknown>; style?: unknown }> }> }, path: string, id: string) =>
+    content.pages.find((x) => x.path === path)?.sections.find((x) => x.id === id);
   const draftResult = async (siteId: string) => {
     const d = await getSiteDetail(deps.store, ws, siteId);
     return { siteId, url: d.url, unpublishedChanges: d.unpublishedChanges, draft: d.draft };
@@ -59,6 +75,11 @@ export function buildMcpServer(operator: Operator, deps: McpDeps) {
   const siteId = z.string().min(3).max(64).describe('Identifiant du site (site_…), voir list_sites');
   const page = z.string().max(80).default('').describe('Chemin de la page sans « / » initial : "" = accueil, "contact"…');
   const color = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Couleur #rrggbb');
+  // Correctif de style : valeurs fermées ; null = retour au défaut de la clé.
+  const styleShape = Object.fromEntries(Object.entries(STYLE_SCHEMA.shape).map(([k, v]) => [k, k === 'mobile'
+    ? z.object({ columns: z.union([z.literal(1), z.literal(2)]).nullable().optional(), align: z.enum(['gauche', 'centre']).nullable().optional(), spacing: z.enum(['aucun', 'S', 'M', 'L']).nullable().optional() }).nullable().optional()
+    : (v as z.ZodOptional<z.ZodTypeAny>).unwrap().nullable().optional()]));
+  const styleInput = z.object(styleShape as z.ZodRawShape);
 
   // ─── Lecture ──────────────────────────────────────────────────────────────
 
@@ -108,19 +129,22 @@ export function buildMcpServer(operator: Operator, deps: McpDeps) {
     inputSchema: { siteId, page, sectionId: z.string().max(40), settings: z.record(z.unknown()).describe('Réglages à changer') },
     annotations: WRITE,
   }, ({ siteId: id, page: p, sectionId, settings }) => run('edit', async () => {
-    await editDraft(deps.store, ws, id, (d) => updateSection(d, p, sectionId, settings));
-    return draftResult(id);
+    let before: Record<string, unknown> = {};
+    const out = await editDraftRev(deps.store, ws, id, (d) => { before = { ...(sectionOf(d, p, sectionId)?.settings || {}) }; return updateSection(d, p, sectionId, settings); });
+    const after = sectionOf(out.draft, p, sectionId)?.settings || {};
+    return { siteId: id, sectionId, changes: diffSettings(before, after), settings: after, rev: out.rev, previewUrl: previewUrl(id, p, sectionId), note: 'Brouillon seulement : publish_site pour mettre en ligne.' };
   }));
 
   server.registerTool('add_section', {
     title: 'Ajouter une section',
     description: 'Ajoute une section au brouillon (réglages par défaut complétés par settings) ; position 0 = en haut, absente = en bas.',
-    inputSchema: { siteId, page, type: z.string().describe('Type de section (voir get_context)'), settings: z.record(z.unknown()).optional(), position: z.number().int().min(0).optional() },
+    inputSchema: { siteId, page, type: z.string().describe('Type de section (voir list_sections)'), settings: z.record(z.unknown()).optional(), position: z.number().int().min(0).optional(), style: styleInput.optional().describe('Présentation de cette section (voir list_sections)') },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
-  }, ({ siteId: id, page: p, type, settings, position }) => run('edit', async () => {
+  }, ({ siteId: id, page: p, type, settings, position, style }) => run('edit', async () => {
     let sectionId = '';
-    await editDraft(deps.store, ws, id, (d) => { const r = addSection(d, p, type, settings, position); sectionId = r.sectionId; return r.content; });
-    return { sectionId, ...(await draftResult(id)) };
+    const out = await editDraftRev(deps.store, ws, id, (d) => { const r = addSection(d, p, type, settings, position, style); sectionId = r.sectionId; return r.content; });
+    const sec = sectionOf(out.draft, p, sectionId);
+    return { siteId: id, sectionId, type, settings: sec?.settings, style: sec?.style ?? {}, rev: out.rev, previewUrl: previewUrl(id, p, sectionId) };
   }));
 
   server.registerTool('move_section', {
@@ -149,12 +173,22 @@ export function buildMcpServer(operator: Operator, deps: McpDeps) {
     inputSchema: {
       siteId, primary: color.optional(), accent: color.optional(), background: color.optional(), text: color.optional(),
       headingFont: z.string().max(120).optional(), bodyFont: z.string().max(120).optional(), radius: z.number().min(0).max(40).optional(),
+      style: styleInput.optional().describe('Style par défaut de TOUTES les sections (correctif partiel, null = défaut)'),
     },
     annotations: WRITE,
-  }, ({ siteId: id, ...theme }) => run('edit', async () => {
+  }, ({ siteId: id, style, ...theme }) => run('edit', async () => {
     const patch = Object.fromEntries(Object.entries(theme).filter(([, v]) => v !== undefined));
-    const draft = await editDraft(deps.store, ws, id, (d) => setTheme(d, patch));
-    return { siteId: id, theme: draft.theme };
+    let changes: unknown[] = [];
+    const out = await editDraftRev(deps.store, ws, id, (d) => {
+      const next = setTheme(d, patch);
+      if (style) {
+        let r; try { r = patchStyle(next.theme.style, style); } catch (e) { throw new PlatformError('INVALID', (e as Error).message); }
+        changes = r.changes;
+        if (r.style) next.theme.style = r.style; else delete next.theme.style;
+      }
+      return next;
+    });
+    return { siteId: id, theme: out.draft.theme, styleChanges: changes, rev: out.rev, previewUrl: previewUrl(id, '') };
   }));
 
   server.registerTool('update_site_info', {
@@ -185,6 +219,146 @@ export function buildMcpServer(operator: Operator, deps: McpDeps) {
   }, ({ siteId: id, path }) => run('edit', async () => {
     await editDraft(deps.store, ws, id, (d) => removePage(d, path));
     return draftResult(id);
+  }));
+
+  // ─── Bibliothèque de sections et présentation ─────────────────────────────
+
+  server.registerTool('list_sections', {
+    title: 'Bibliothèque de sections',
+    description: 'Types de sections par famille (navigation, contenu, conversion, preuves, catalogue, contact), variantes, réglages de présentation (rapides, avancés, mobile) avec leurs valeurs autorisées ; avec siteId : sections enregistrées du site.',
+    inputSchema: { siteId: siteId.optional() },
+    annotations: READ,
+  }, ({ siteId: id }) => run('read', async () => ({
+    categories: Object.fromEntries(Object.entries(SECTION_CATEGORIES).map(([c, list]) => [c, list.map((t) => ({ type: t, label: SECTION_DOCS[t].label }))])),
+    style: {
+      order: 'thème du site (update_theme style) → variante de la section → réglages de la section (update_section_style)',
+      quick: Object.fromEntries(QUICK_KEYS.map((k) => [k, STYLE_DOCS[k]])),
+      advanced: Object.fromEntries(ADVANCED_KEYS.map((k) => [k, STYLE_DOCS[k]])),
+      mobile: { columns: [1, 2], align: Object.keys(STYLE_DOCS.align.values), spacing: Object.keys(STYLE_DOCS.spacing.values) },
+      variants: VARIANT_STYLE,
+    },
+    ...(id ? { library: (await listLibrary(deps.store, ws, id)).map((e) => ({ id: e.id, name: e.name, category: e.category, type: e.type, version: e.version })) } : {}),
+  })));
+
+  server.registerTool('describe_section', {
+    title: 'Réglages d\'un type de section',
+    description: 'Champs d\'un type de section : type, obligatoire, valeurs autorisées, bornes, défaut, exemple ; style de ses variantes.',
+    inputSchema: { type: z.string().max(40) },
+    annotations: READ,
+  }, ({ type }) => run('read', async () => {
+    if (!isSectionType(type)) throw new PlatformError('NOT_FOUND', `Type inconnu : ${type} (voir list_sections)`);
+    return { type, label: SECTION_DOCS[type].label, category: categoryOf(type), summary: SECTION_DOCS[type].fields, settings: describeSchema(SECTION_SCHEMAS[type]).fields, example: SECTION_DEFAULTS[type], variantStyles: VARIANT_STYLE[type] ?? null };
+  }));
+
+  server.registerTool('update_section_style', {
+    title: 'Présentation d\'une section',
+    description: 'Change seulement les clés de style données d\'UNE section du brouillon (null = retour au défaut) ; les autres réglages et les autres sections ne bougent pas. Renvoie les changements (avant → après), le style effectif et l\'aperçu.',
+    inputSchema: { siteId, page, sectionId: z.string().max(40), style: styleInput },
+    annotations: WRITE,
+  }, ({ siteId: id, page: p, sectionId, style }) => run('edit', async () => {
+    let changes: unknown[] = []; let own: unknown = {};
+    const out = await editDraftRev(deps.store, ws, id, (d) => { const r = setSectionStyle(d, p, sectionId, style as Record<string, unknown>); changes = r.changes; own = r.style; return r.content; });
+    const sec = sectionOf(out.draft, p, sectionId)!;
+    return { siteId: id, sectionId, changes, style: own, effective: resolveStyle(out.draft.theme.style, sec.type, sec.settings, sec.style as never), rev: out.rev, previewUrl: previewUrl(id, p, sectionId), note: 'Brouillon seulement : publish_site pour mettre en ligne.' };
+  }));
+
+  server.registerTool('duplicate_section', {
+    title: 'Dupliquer une section',
+    description: 'Copie une section juste en dessous (mêmes réglages et style, nouvel identifiant).',
+    inputSchema: { siteId, page, sectionId: z.string().max(40) },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+  }, ({ siteId: id, page: p, sectionId }) => run('edit', async () => {
+    let copy = '';
+    const out = await editDraftRev(deps.store, ws, id, (d) => { const r = duplicateSection(d, p, sectionId); copy = r.sectionId; return r.content; });
+    return { siteId: id, sectionId: copy, copiedFrom: sectionId, rev: out.rev, previewUrl: previewUrl(id, p, copy) };
+  }));
+
+  const block = z.object({
+    kind: z.enum(['titre', 'texte', 'image', 'bouton', 'cartes', 'liste', 'separateur']),
+    text: z.string().max(3000).optional(), size: z.enum(['S', 'M', 'L']).optional(), src: z.string().max(500).optional(), alt: z.string().max(160).optional(),
+    label: z.string().max(40).optional(), href: z.string().max(300).optional(), variant: z.enum(['plein', 'contour', 'lien']).optional(), icon: z.string().max(4).optional(),
+    items: z.array(z.object({ title: z.string().max(80), text: z.string().max(400).optional(), image: z.string().max(500).optional(), icon: z.string().max(4).optional(), href: z.string().max(300).optional() })).max(12).optional(),
+    col: z.union([z.literal(1), z.literal(2)]).optional(),
+  });
+
+  server.registerTool('create_custom_section', {
+    title: 'Créer une section personnalisée',
+    description: 'Assemble des blocs connus (titre, texte, image, bouton, cartes, liste, separateur) dans une mise en page (pile, centre, deux-colonnes), avec un style ; l\'insère dans le brouillon et, avec saveAs, l\'enregistre dans la bibliothèque du site (id stable, version 1).',
+    inputSchema: {
+      siteId, page, position: z.number().int().min(0).optional(), layout: z.enum(['pile', 'centre', 'deux-colonnes']).default('pile'),
+      blocks: z.array(block).min(1).max(20), style: styleInput.optional(),
+      saveAs: z.object({ name: z.string().min(1).max(80), category: z.string().max(40).optional() }).optional(),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+  }, ({ siteId: id, page: p, position, layout, blocks, style, saveAs }) => run('edit', async () => {
+    let sectionId = '';
+    const clean = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+    let st: Record<string, unknown> | undefined;
+    if (style) { try { st = patchStyle(undefined, style as Record<string, unknown>).style as Record<string, unknown> | undefined; } catch (e) { throw new PlatformError('INVALID', (e as Error).message); } }
+    let out = await editDraftRev(deps.store, ws, id, (d) => { const r = addSection(d, p, 'custom', { layout, blocks: blocks.map((b) => clean(b)) }, position, st); sectionId = r.sectionId; return r.content; });
+    let entry = null;
+    if (saveAs) { const r = await saveToLibrary(deps.store, ws, id, { name: saveAs.name, category: saveAs.category, from: { path: p, sectionId } }); entry = { id: r.entry.id, name: r.entry.name, version: r.entry.version }; out = { ...out, rev: r.rev }; }
+    return { siteId: id, sectionId, library: entry, rev: out.rev, previewUrl: previewUrl(id, p, sectionId) };
+  }));
+
+  server.registerTool('list_library', {
+    title: 'Sections enregistrées du site',
+    description: 'Sections réutilisables du site (id, nom, famille, type, version) et pages qui les utilisent (avec leur version).',
+    inputSchema: { siteId },
+    annotations: READ,
+  }, ({ siteId: id }) => run('read', async () => {
+    const site = await siteOf(deps.store, ws, id);
+    return (site.library ?? []).map((e) => ({ id: e.id, name: e.name, category: e.category, type: e.type, version: e.version, updatedAt: e.updatedAt, instances: instancesOf(site.draft, e.id) }));
+  }));
+
+  server.registerTool('save_section_to_library', {
+    title: 'Enregistrer une section réutilisable',
+    description: 'Enregistre une section du brouillon dans la bibliothèque du site (id stable lib_…, version 1) ; la section devient une instance de ce modèle.',
+    inputSchema: { siteId, page, sectionId: z.string().max(40), name: z.string().min(1).max(80), category: z.string().max(40).optional() },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+  }, ({ siteId: id, page: p, sectionId, name, category }) => run('edit', async () => {
+    const r = await saveToLibrary(deps.store, ws, id, { name, category, from: { path: p, sectionId } });
+    return { entry: { id: r.entry.id, name: r.entry.name, version: r.entry.version, type: r.entry.type }, rev: r.rev };
+  }));
+
+  server.registerTool('insert_library_section', {
+    title: 'Insérer une section enregistrée',
+    description: 'Insère une COPIE d\'une section enregistrée du site sur une page du brouillon (elle garde la référence du modèle et de sa version).',
+    inputSchema: { siteId, page, libraryId: z.string().max(40), position: z.number().int().min(0).optional() },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+  }, ({ siteId: id, page: p, libraryId, position }) => run('edit', async () => {
+    const r = await insertFromLibrary(deps.store, ws, id, { libraryId, path: p, position });
+    return { siteId: id, sectionId: r.sectionId, rev: r.rev, previewUrl: previewUrl(id, p, r.sectionId) };
+  }));
+
+  server.registerTool('update_library_section', {
+    title: 'Modifier une section enregistrée',
+    description: 'Met à jour un modèle depuis une instance du brouillon. mode "version" : même id, version + 1, les pages gardent leur copie (apply_library_update pour les aligner) ; mode "copie" : nouveau modèle, l\'original ne change pas.',
+    inputSchema: { siteId, libraryId: z.string().max(40), mode: z.enum(['version', 'copie']), page, sectionId: z.string().max(40), name: z.string().max(80).optional() },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+  }, ({ siteId: id, libraryId, mode, page: p, sectionId, name }) => run('edit', async () => {
+    const r = await updateLibraryEntry(deps.store, ws, id, { libraryId, mode, from: { path: p, sectionId }, name });
+    return { entry: { id: r.entry.id, name: r.entry.name, version: r.entry.version }, mode, rev: r.rev, note: mode === 'version' ? 'Les autres pages gardent leur copie : apply_library_update pour les mettre à jour (brouillon).' : 'Nouveau modèle ; l\'original est inchangé.' };
+  }));
+
+  server.registerTool('apply_library_update', {
+    title: 'Mettre à jour les instances',
+    description: 'Recopie la dernière version d\'une section enregistrée dans toutes ses instances du BROUILLON (le site public ne change qu\'à la publication).',
+    inputSchema: { siteId, libraryId: z.string().max(40) },
+    annotations: WRITE,
+  }, ({ siteId: id, libraryId }) => run('edit', async () => {
+    const r = await applyLibraryEntry(deps.store, ws, id, libraryId);
+    return { updated: r.updated, rev: r.rev, previewUrl: previewUrl(id, r.updated[0]?.path ?? '') };
+  }));
+
+  server.registerTool('get_preview_link', {
+    title: 'Lien d\'aperçu',
+    description: 'Lien d\'aperçu du BROUILLON d\'une page (connexion à Piklo requise, non indexé ; #s=<section> pour arriver sur une section) et adresses publiques du site.',
+    inputSchema: { siteId, page, sectionId: z.string().max(40).optional() },
+    annotations: READ,
+  }, ({ siteId: id, page: p, sectionId }) => run('read', async () => {
+    const d = await getSiteDetail(deps.store, ws, id);
+    return { previewUrl: previewUrl(id, p, sectionId), liveUrl: `${origin}/s/${d.slug}${p ? `/${p}` : ''}`, url: d.url, unpublishedChanges: d.unpublishedChanges, publishedVersion: d.publishedVersion };
   }));
 
   // ─── Prospection ──────────────────────────────────────────────────────────

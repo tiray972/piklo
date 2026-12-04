@@ -6,6 +6,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { normalizeHost, slugify } from './hosts';
 import { MODULES, SECTION_MODULE, validateModuleSettings, validateSection, type SectionType } from './registry';
+import { validateStyle } from './style';
 import { PlatformError, type PlatformStore, type StoreReader, type StoreTx } from './store';
 import type { Demo, DemoInterest, Domain, ModuleConfig, PageDef, PlatformEvent, Site, SiteContent } from './types';
 import type { Preset } from '../presets';
@@ -46,7 +47,10 @@ export function validateContent(content: SiteContent): SiteContent {
         let id = /^[a-z0-9_-]{1,40}$/i.test(String(s.id || '')) ? String(s.id) : randomUUID().slice(0, 8);
         while (ids.has(id)) id = randomUUID().slice(0, 8);
         ids.add(id);
-        return { id, type: s.type, settings: v.settings };
+        const st = validateStyle(s.style);
+        if (!st.ok) throw new PlatformError('INVALID', `${s.type} (${id}) : ${st.error}`);
+        const ref = s.ref && /^lib_[a-z0-9]{6,24}$/.test(String(s.ref.id)) && Number.isInteger(s.ref.version) && s.ref.version > 0 ? { id: String(s.ref.id), version: Number(s.ref.version) } : undefined;
+        return { id, type: s.type, settings: v.settings, ...(st.style ? { style: st.style } : {}), ...(ref ? { ref } : {}) };
       }),
     };
   });
@@ -71,6 +75,9 @@ export function validateTheme(theme: Partial<SiteContent['theme']> | undefined):
   const radius = Number(t.radius);
   if (!Number.isFinite(radius) || radius < 0 || radius > 40) throw new PlatformError('INVALID', 'Thème : arrondi de 0 à 40 px');
   out.radius = Math.round(radius);
+  const st = validateStyle(t.style);
+  if (!st.ok) throw new PlatformError('INVALID', `Thème : ${st.error}`);
+  if (st.style) out.style = st.style;
   return out as unknown as SiteContent['theme'];
 }
 
@@ -151,6 +158,8 @@ export async function getSiteDetail(reader: StoreReader, workspaceId: string, si
   return {
     ...summary,
     draft: site.draft,
+    draftRev: site.draftRev ?? 0,
+    library: site.library ?? [],
     modules: site.modules.map((m) => ({ id: m.id, enabled: m.enabled })),
     domains: domains.map((d) => ({ hostname: d.hostname, status: d.status, canonical: d.canonical })),
     prospectRef: demo?.prospectRef ?? null,
@@ -167,20 +176,33 @@ export async function listInterests(reader: StoreReader, workspaceId: string, si
 
 /** Modifie le brouillon dans une transaction : `mutate` reçoit une copie, le résultat est validé avant écriture. */
 export async function editDraft(store: PlatformStore, workspaceId: string, siteId: string, mutate: (draft: SiteContent) => SiteContent, now = new Date()) {
+  return (await editDraftRev(store, workspaceId, siteId, mutate, { now })).draft;
+}
+
+/**
+ * Comme editDraft, avec la révision du brouillon : `expectedRev` (révision lue par l'éditeur) refuse d'écraser une
+ * modification faite entre-temps ailleurs (autre onglet, assistant IA). `site` permet de modifier aussi la
+ * bibliothèque dans la même transaction.
+ */
+export async function editDraftRev(store: PlatformStore, workspaceId: string, siteId: string, mutate: (draft: SiteContent, site: Site) => SiteContent, opts: { expectedRev?: number; now?: Date } = {}) {
+  const now = opts.now ?? new Date();
   return store.transaction(async (tx) => {
     const site = await siteOf(tx, workspaceId, siteId);
     if (site.status === 'archived') throw new PlatformError('CONFLICT', 'Site archivé');
-    const next = validateContent(mutate(JSON.parse(JSON.stringify(site.draft)) as SiteContent));
+    const rev = site.draftRev ?? 0;
+    if (opts.expectedRev !== undefined && opts.expectedRev !== rev) throw new PlatformError('CONFLICT', `Le brouillon a été modifié ailleurs entre-temps (révision ${rev}, vous aviez la ${opts.expectedRev}) : rechargez avant d'enregistrer.`);
+    const next = validateContent(mutate(JSON.parse(JSON.stringify(site.draft)) as SiteContent, site));
     site.draft = next;
+    site.draftRev = rev + 1;
     site.updatedAt = nowIso(now);
     tx.set('sites', siteId, site as unknown as Record<string, unknown>);
-    return next;
+    return { draft: next, rev: site.draftRev };
   });
 }
 
-export async function saveDraft(store: PlatformStore, workspaceId: string, siteId: string, content: SiteContent, now = new Date()) {
+export async function saveDraft(store: PlatformStore, workspaceId: string, siteId: string, content: SiteContent, now = new Date(), expectedRev?: number) {
   const valid = validateContent(content);
-  return editDraft(store, workspaceId, siteId, () => valid, now);
+  return editDraftRev(store, workspaceId, siteId, () => valid, { now, expectedRev });
 }
 
 /** Publie le brouillon : seul ce site change (instantané versionné). */

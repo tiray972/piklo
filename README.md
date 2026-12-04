@@ -4,7 +4,7 @@ Un seul déploiement Next sert tous les sites selon le nom d'hôte. Un site = un
 modules), un thème, un brouillon et une version publiée. Les démos UGM deviennent des sites payants sans changer
 d'identifiant ni d'adresse. Historique : prototype boutique « E-comMaker » (plus bas, encore présent).
 
-Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE.md), [lot 3](docs/LOT3-STUDIO.md), [lot 4 — prospection](docs/LOT4-PROSPECTION.md), [déploiement](docs/DEPLOIEMENT.md).
+Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE.md), [lot 3](docs/LOT3-STUDIO.md), [lot 4 — prospection](docs/LOT4-PROSPECTION.md), [lot 5 — constructeur](docs/LOT5-BUILDER.md), [déploiement](docs/DEPLOIEMENT.md).
 
 ## Fonctionnement
 
@@ -15,10 +15,13 @@ Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE
 - `platform/core` : types, registre des sections et modules, opérations (`sites.ts`, `editing.ts`), magasin
   (`store.ts` mémoire / fichier, `firestore.ts`).
 - `platform/auth` : opérateurs Nexus (`nexus.ts`, `request.ts`, `session.ts`), serveur OAuth pour les assistants IA.
-- `platform/mcp` : serveur MCP (15 outils annotés `readOnlyHint`, dont `create_prospect_landings`).
+- `platform/mcp` : serveur MCP (26 outils annotés `readOnlyHint` : sites, sections, présentation,
+  sections personnalisées, bibliothèque, aperçu, prospection). Brouillon par défaut, publication à part.
 - `platform/prospect.ts` : landing pages de prospection (une démo personnalisée par prospect).
-- `platform/render` : rendu public (composants serveur, feuille de style `pk-…` pilotée par le thème, 33 types de
-  section, animations au défilement, formulaires reliés au CRM). Détail : [docs/LOT3-STUDIO.md](docs/LOT3-STUDIO.md).
+- `platform/render` : rendu public (composants serveur, feuille de style `pk-…` pilotée par le thème, 35 types de
+  section en 6 familles, présentation par section (`platform/core/style.ts`, thème → variante → section), animations au défilement, formulaires reliés au CRM). Détail : [docs/LOT3-STUDIO.md](docs/LOT3-STUDIO.md).
+- `platform/core/library.ts` : sections enregistrées du site (`lib_…` + version), instances liées, mises à jour
+  dans le brouillon. Détail : [docs/LOT5-BUILDER.md](docs/LOT5-BUILDER.md).
 - `platform/presets` : 8 métiers (vitrine, salon, immobilier, restaurant, coach, artisan, santé, agence).
 - Mode agence : `PIKLO_ALLOWED_WORKSPACES` limite le back-office et l'API à ces workspaces Nexus.
 
@@ -31,11 +34,13 @@ Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE
 | `/admin/prospection` | Prospection en lot : une ligne par prospect → une landing de démo personnalisée par ligne |
 | `/s/<slug>/…` | Site servi sur l'application, tout de suite (non indexé) |
 | `/admin/sites/<id>`, `/admin/sites/<id>/apercu/…` | Éditeur du brouillon, aperçu, publication, activation, archivage |
+| `/admin/sites/<id>/section?type=…` ou `?lib=…` | Aperçu d'une section (exemple ou section enregistrée) avant insertion |
 | `/admin/oauth/authorize` | Consentement OAuth d'un assistant IA |
 | `GET/POST /api/platform/sites` | Lister / créer (`preset`, `name`, `kind` demo|site, `colors`, `expiresInDays`, `accessCode`, `prospectRef`) |
 | `POST /api/platform/prospects` | Landings de prospection en lot (`prospects` : 1 à 20 × { company, preset ou métier, city, contactName, email, headline, subtitle, services, phone… }) → `liveUrl`, `emailLine` |
 | `GET/DELETE /api/platform/sites/<id>` | Détail / archiver |
-| `GET/PUT …/draft`, `POST …/publish`, `PATCH …/modules`, `POST …/activate`, `GET …/interests` | Brouillon, publication, modules, démo → site, demandes |
+| `GET/POST …/library`, `POST/DELETE …/library/<libId>` (`action` insert, update, apply) | Bibliothèque de sections du site |
+| `GET/PUT …/draft` (`rev` : 409 si le brouillon a changé entre-temps), `POST …/publish`, `PATCH …/modules`, `POST …/activate`, `GET …/interests` | Brouillon, publication, modules, démo → site, demandes |
 | `POST/DELETE /api/platform/session`, `POST /api/platform/session/workspace` | Connexion / déconnexion / choix du workspace |
 | `GET/DELETE /api/platform/assistants` | Assistants autorisés / révocation |
 | `/api/mcp` | Serveur MCP (jeton OAuth, ou JWT Nexus + `x-workspace-id`) |
@@ -48,14 +53,14 @@ modules, activation, archivage, révocation. Les écritures par cookie exigent l
 
 ## Données (Firestore piklo-3edb2, SDK Admin uniquement)
 
-`piklo_sites/{siteId}` (workspaceId, slug, status, preset, modules, draft, published), `piklo_domains/{hôte}`
+`piklo_sites/{siteId}` (workspaceId, slug, status, preset, modules, draft, draftRev, library, published), `piklo_domains/{hôte}`
 (siteId, status, canonical), `piklo_demos/{siteId}` (expiration, code d'accès haché, référence prospect — jamais
 publique), `piklo_interests`, `piklo_events`, `piklo_oauth_{clients,codes,grants,tokens}` (jetons hachés).
 
 ## Développement
 
 ```bash
-npm test                       # 44 tests
+npm test                       # 55 tests
 npm run typecheck:platform
 node scripts/dev/faux-nexus.mjs   # faux Nexus local (comptes fictifs), puis NEXUS_API_URL=http://127.0.0.1:4555
 node scripts/verifier-firestore.mjs   # lecture seule du vrai Firestore

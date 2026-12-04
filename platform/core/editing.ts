@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { isSectionType, SECTION_DEFAULTS } from './registry';
 import { PlatformError } from './store';
 import type { PageDef, SiteContent, ThemeTokens } from './types';
+import { patchStyle } from './style';
 
 const cleanPath = (p: string) => String(p ?? '').replace(/^\/+|\/+$/g, '');
 
@@ -37,14 +38,43 @@ export function updateSection(content: SiteContent, path: string, sectionId: str
   return content;
 }
 
-export function addSection(content: SiteContent, path: string, type: string, settings?: Record<string, unknown>, position?: number): { content: SiteContent; sectionId: string } {
+export function addSection(content: SiteContent, path: string, type: string, settings?: Record<string, unknown>, position?: number, style?: Record<string, unknown>): { content: SiteContent; sectionId: string } {
   if (!isSectionType(type)) throw new PlatformError('INVALID', `Type de section inconnu : ${type}`);
   const page = pageOf(content, path);
   const id = `${type.replace(/[^a-z]/g, '').slice(0, 10)}-${randomUUID().slice(0, 6)}`;
-  const section = { id, type, settings: { ...SECTION_DEFAULTS[type], ...(settings ?? {}) } };
+  const section = { id, type, settings: { ...SECTION_DEFAULTS[type], ...(settings ?? {}) }, ...(style && Object.keys(style).length ? { style } : {}) };
   const at = position === undefined ? page.sections.length : Math.max(0, Math.min(page.sections.length, Math.round(position)));
   page.sections.splice(at, 0, section);
   return { content, sectionId: id };
+}
+
+/** Copie une section juste en dessous (nouvel id ; même réglages, style et lien de bibliothèque). */
+export function duplicateSection(content: SiteContent, path: string, sectionId: string): { content: SiteContent; sectionId: string } {
+  const page = pageOf(content, path);
+  const i = sectionIndex(page, sectionId);
+  const src = page.sections[i];
+  const id = `${src.type.replace(/[^a-z]/g, '').slice(0, 10)}-${randomUUID().slice(0, 6)}`;
+  page.sections.splice(i + 1, 0, { ...JSON.parse(JSON.stringify(src)), id });
+  return { content, sectionId: id };
+}
+
+/**
+ * Change seulement les clés de style données (null = retour au défaut de la clé) d'UNE section ; les autres réglages
+ * et les autres sections ne bougent pas. Renvoie la liste des changements (avant → après).
+ */
+export function setSectionStyle(content: SiteContent, path: string, sectionId: string, patch: Record<string, unknown>) {
+  const page = pageOf(content, path);
+  const s = page.sections[sectionIndex(page, sectionId)];
+  let out;
+  try { out = patchStyle(s.style, patch); } catch (e) { throw new PlatformError('INVALID', (e as Error).message); }
+  if (out.style) s.style = out.style; else delete s.style;
+  return { content, changes: out.changes, style: out.style ?? {} };
+}
+
+/** Différences de réglages entre deux états d'une section (pour montrer ce qui a changé). */
+export function diffSettings(before: Record<string, unknown>, after: Record<string, unknown>) {
+  const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])];
+  return keys.filter((k) => JSON.stringify(before[k]) !== JSON.stringify(after[k])).map((k) => ({ key: k, before: before[k] ?? null, after: after[k] ?? null }));
 }
 
 export function removeSection(content: SiteContent, path: string, sectionId: string): SiteContent {

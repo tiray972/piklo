@@ -4,6 +4,8 @@
  * sections. Le contenu publié est un instantané versionné : le brouillon n'est jamais servi au public.
  */
 
+import type { SectionStyle } from './style';
+
 export type SiteStatus = 'demo' | 'active' | 'paused' | 'archived';
 
 export interface ThemeTokens {
@@ -17,6 +19,8 @@ export interface ThemeTokens {
   bodyFont: string;
   /** Arrondi des cartes et boutons, en px. */
   radius: number;
+  /** Style par défaut de toutes les sections (premier niveau : thème → variante → instance). */
+  style?: SectionStyle;
 }
 
 /** Une section de page : type connu du registre + réglages validés par son schéma. */
@@ -24,6 +28,23 @@ export interface SectionInstance {
   id: string;
   type: string;
   settings: Record<string, unknown>;
+  /** Présentation propre à cette instance (n'affecte aucune autre section). */
+  style?: SectionStyle;
+  /** Section issue de la bibliothèque du site : modèle et version copiés (la copie ne suit pas le modèle seule). */
+  ref?: { id: string; version: number };
+}
+
+/** Section enregistrée dans la bibliothèque d'un site : identifiant stable + version. */
+export interface LibraryEntry {
+  id: string;
+  name: string;
+  category: string;
+  version: number;
+  type: string;
+  settings: Record<string, unknown>;
+  style?: SectionStyle;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface PageDef {
@@ -61,6 +82,10 @@ export interface Site {
   locale: string;
   modules: ModuleConfig[];
   draft: SiteContent;
+  /** Révision du brouillon : +1 à chaque modification (protège des écrasements concurrents). */
+  draftRev?: number;
+  /** Sections enregistrées du site (réutilisables sur ses pages, jamais partagées avec un autre site). */
+  library?: LibraryEntry[];
   published: { version: number; publishedAt: string; content: SiteContent } | null;
   createdAt: string;
   updatedAt: string;

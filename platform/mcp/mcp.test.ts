@@ -29,7 +29,7 @@ describe('serveur MCP', () => {
     expect(tools.length).toBeGreaterThanOrEqual(12);
     for (const t of tools) expect(typeof t.annotations?.readOnlyHint, t.name).toBe('boolean');
     const ro = tools.filter((t) => t.annotations!.readOnlyHint).map((t) => t.name).sort();
-    expect(ro).toEqual(['get_context', 'get_site', 'list_interests', 'list_sites']);
+    expect(ro).toEqual(['describe_section', 'get_context', 'get_preview_link', 'get_site', 'list_interests', 'list_library', 'list_sections', 'list_sites']);
   });
 
   it('créer, modifier le brouillon, publier : le public ne voit la modification qu\'après publication', async () => {
@@ -97,5 +97,49 @@ describe('serveur MCP', () => {
     expect(out.data.note).toMatch(/brouillon/);
     const ro = await (await connect(operator(['read']))).call('create_prospect_landings', { prospects: [{ company: 'X' }] });
     expect(ro.error).toMatch(/edit/);
+  });
+
+  it('présentation par MCP : seules les clés demandées changent, brouillon d\'abord, puis rendu public identique', async () => {
+    const { call, store } = await connect(operator(['read', 'edit', 'publish']));
+    const { data: site } = await call('create_site', { preset: 'vitrine', name: 'Atelier Rond', kind: 'site' });
+    const desc = await call('describe_section', { type: 'cards' });
+    expect(desc.data.settings.layout.values).toEqual(['grille', 'compacte', 'vitrine', 'liste']);
+    expect((await call('list_sections', {})).data.style.advanced.shadow.values).toHaveProperty('douce');
+    const added = await call('add_section', { siteId: site.siteId, page: 'services', type: 'cards', position: 0 });
+    const sid = added.data.sectionId;
+    await call('update_section_style', { siteId: site.siteId, page: 'services', sectionId: sid, style: { width: 'large' } });
+    // « Sur la page Services, mets les cartes en trois colonnes sur ordinateur et une sur mobile, adoucis les angles et ajoute une ombre légère. »
+    const r = await call('update_section_style', { siteId: site.siteId, page: 'services', sectionId: sid, style: { columns: 3, mobile: { columns: 1 }, corners: 'arrondi', shadow: 'douce' } });
+    expect(r.error).toBeNull();
+    expect(r.data.changes.map((c: { key: string }) => c.key).sort()).toEqual(['columns', 'corners', 'mobile.columns', 'shadow']);
+    expect(r.data.style).toEqual({ width: 'large', columns: 3, mobile: { columns: 1 }, corners: 'arrondi', shadow: 'douce' });
+    expect(r.data.previewUrl).toBe(`https://app.piklo.test/admin/sites/${site.siteId}/apercu/services#s=${sid}`);
+    expect((await call('update_section_style', { siteId: site.siteId, page: 'services', sectionId: sid, style: { shadow: 'géante' } })).error).toBeTruthy();
+    // Public inchangé avant publication…
+    let pub = await resolveHost(store, 'atelier-rond.piklo.test');
+    expect(pub.kind === 'site' && pub.site.content.pages.find((p) => p.path === 'services')!.sections.some((s) => s.id === sid)).toBe(false);
+    await call('publish_site', { siteId: site.siteId });
+    pub = await resolveHost(store, 'atelier-rond.piklo.test');
+    expect(pub.kind === 'site' && pub.site.content.pages.find((p) => p.path === 'services')!.sections[0].style).toEqual({ width: 'large', columns: 3, mobile: { columns: 1 }, corners: 'arrondi', shadow: 'douce' });
+  });
+
+  it('section personnalisée par MCP + bibliothèque, isolée par workspace', async () => {
+    const store = memoryStore();
+    const { call } = await connect(operator(['read', 'edit', 'publish'], 'ws_gustave'), store);
+    const { data: site } = await call('create_site', { preset: 'vitrine', name: 'Gustave Lib', kind: 'site' });
+    const made = await call('create_custom_section', { siteId: site.siteId, page: '', position: 1, layout: 'pile', blocks: [{ kind: 'titre', text: 'Services premium' }, { kind: 'cartes', items: [{ title: 'A' }, { title: 'B' }, { title: 'C' }] }], style: { columns: 3, imageRatio: 'carre', corners: 'arrondi', shadow: 'douce' }, saveAs: { name: 'Services premium' } });
+    expect(made.error).toBeNull();
+    expect(made.data.library).toMatchObject({ name: 'Services premium', version: 1 });
+    const lib = await call('list_library', { siteId: site.siteId });
+    expect(lib.data[0].instances).toEqual([{ path: '', sectionId: made.data.sectionId, version: 1 }]);
+    const ins = await call('insert_library_section', { siteId: site.siteId, page: 'contact', libraryId: made.data.library.id });
+    expect(ins.error).toBeNull();
+    const dup = await call('duplicate_section', { siteId: site.siteId, page: 'contact', sectionId: ins.data.sectionId });
+    expect(dup.data.copiedFrom).toBe(ins.data.sectionId);
+    // Salon ABC (autre workspace) : rien de Gustave n'est visible ni modifiable.
+    const other = await connect(operator(['read', 'edit', 'publish'], 'ws_salon_abc'), store);
+    expect((await other.call('list_library', { siteId: site.siteId })).error).toBeTruthy();
+    expect((await other.call('update_section_style', { siteId: site.siteId, page: '', sectionId: made.data.sectionId, style: { shadow: 'marquee' } })).error).toBeTruthy();
+    expect((await other.call('apply_library_update', { siteId: site.siteId, libraryId: made.data.library.id })).error).toBeTruthy();
   });
 });

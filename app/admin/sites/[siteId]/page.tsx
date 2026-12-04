@@ -25,7 +25,7 @@ export default async function SitePage(props: { params: Promise<{ siteId: string
     </section>}
     <SiteEditor capabilities={op.capabilities} site={{
       siteId: detail.siteId, name: detail.name, url: detail.url, status: detail.status, publishedVersion: detail.publishedVersion,
-      unpublishedChanges: detail.unpublishedChanges, draft: detail.draft, demo: detail.demo,
+      unpublishedChanges: detail.unpublishedChanges, draft: detail.draft, demo: detail.demo, draftRev: detail.draftRev, library: detail.library,
     }} />
   </main>;
 }
