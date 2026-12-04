@@ -5,7 +5,7 @@ import { api, btnGhost, Erreur } from './client';
 
 export interface LeadRow {
   id: string; form: string; createdAt: string; name: string; email?: string; phone?: string; message?: string; page?: string;
-  property?: { title: string; reference?: string }; appointment?: { motif?: string; date: string; slot?: string };
+  property?: { title: string; reference?: string }; appointment?: { motif?: string; date: string; slot?: string; time?: string; confirmed?: boolean };
   status: 'pending' | 'sent' | 'simulated'; attempts: number; lastError?: string | null;
 }
 const FORMS: Record<string, string> = { contact: 'Contact', annonce: 'Bien', newsletter: 'Newsletter', 'rendez-vous': 'Rendez-vous' };
@@ -45,7 +45,7 @@ export function LeadsList({ siteId, leads: initial, canEdit }: { siteId: string;
               {canEdit && l.status === 'pending' && <button className={btnGhost} disabled={busy} onClick={() => void retry({ leadId: l.id })}>Renvoyer</button>}</span>
           </div>
           <p className="text-neutral-700">{[l.email, l.phone].filter(Boolean).join(' · ')}</p>
-          {l.appointment && <p>📅 {new Date(`${l.appointment.date}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}{l.appointment.slot ? `, ${SLOTS[l.appointment.slot] || l.appointment.slot}` : ''}{l.appointment.motif ? ` — ${l.appointment.motif}` : ''}</p>}
+          {l.appointment && <p>📅 {new Date(`${l.appointment.date}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}{l.appointment.time ? ` à ${l.appointment.time}` : ''}{l.appointment.slot ? `, ${SLOTS[l.appointment.slot] || l.appointment.slot}` : ''}{l.appointment.motif ? ` — ${l.appointment.motif}` : ''}{l.appointment.confirmed ? <span className="ml-2 rounded bg-green-100 px-1.5 py-0.5 text-xs font-semibold text-green-800">réservé (SimplyMeet)</span> : null}</p>}
           {l.property && <p>🏠 {l.property.title}{l.property.reference ? ` (réf. ${l.property.reference})` : ''}</p>}
           {l.message && <p className="whitespace-pre-line text-neutral-600">{l.message}</p>}
           {l.status === 'pending' && l.lastError && <p className="text-xs text-amber-900">Dernier essai : {l.lastError}</p>}

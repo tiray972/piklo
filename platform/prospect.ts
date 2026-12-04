@@ -8,6 +8,7 @@ import { can, type Operator } from './auth/nexus';
 import { PlatformError, type PlatformStore } from './core/store';
 import { createSite, editDraft, publish } from './core/sites';
 import { addSection } from './core/editing';
+import { setDemoProspect } from './core/tracking';
 import type { SiteContent } from './core/types';
 import { PRESETS } from './presets';
 import { createInputFrom } from './input';
@@ -147,6 +148,7 @@ export async function createProspectLandings(deps: ProspectDeps, prospects: Pros
       }, deps.operator, deps.baseHost);
       const created = await createSite(deps.store, input);
       await editDraft(deps.store, deps.operator.workspaceId, created.siteId, (d) => personalize(d, p));
+      await setDemoProspect(deps.store, created.siteId, { company, contactName: cut(p.contactName, 80) || undefined, email: cut(p.email, 200) || undefined, phone: cut(p.phone, 40) || undefined, city: cut(p.city, 80) || undefined });
       const published = wantPublish && canPublish;
       if (published) await publish(deps.store, deps.operator.workspaceId, created.siteId);
       const liveUrl = `${deps.appOrigin.replace(/\/$/, '')}/s/${created.slug}`;

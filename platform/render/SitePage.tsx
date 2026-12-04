@@ -10,6 +10,8 @@ import type { PublicSite } from '../core/sites';
 import type { ArticleSummary } from '../modules/blog';
 import { formatPrice, type PublicProperty } from '../core/properties';
 import { DemoInterestForm } from './DemoInterestForm';
+import { DemoTracker } from './DemoTracker';
+import { SimplyMeetBooking } from './SimplyMeetBooking';
 import { LeadForm } from './LeadForm';
 import { BookingForm } from './BookingForm';
 import { Countdown } from './Countdown';
@@ -345,7 +347,13 @@ function SectionBody({ s, site, data, ctx, index, alternate }: { s: SectionInsta
       </div></section>;
     case 'booking':
       return <section data-section="booking" className={`pk-sec${alt}`}><div className="pk-wrap" style={{ maxWidth: 760 }}><Head title={st.title} subtitle={st.text} />
-        <div style={{ display: 'flex', justifyContent: 'center' }}><BookingForm siteSlug={ctx.siteSlug} demo={site.status === 'demo'} motifs={st.motifs as string[]} slots={st.slots as string[]} daysAhead={Number(st.daysAhead) || 30} withPhone={st.phone !== false} buttonLabel={st.buttonLabel as string} /></div>
+        <div style={{ display: 'flex', justifyContent: 'center' }}>{(() => {
+          const request = <BookingForm siteSlug={ctx.siteSlug} demo={site.status === 'demo'} motifs={st.motifs as string[]} slots={st.slots as string[]} daysAhead={Number(st.daysAhead) || 30} withPhone={st.phone !== false} buttonLabel={st.buttonLabel as string} />;
+          // Agenda SimplyMeet choisi : vrais créneaux (la demande de créneau reste le repli si l'agenda est vide ou injoignable).
+          return st.simplymeetServiceId && !ctx.preview
+            ? <SimplyMeetBooking serviceId={String(st.simplymeetServiceId)} siteSlug={ctx.siteSlug} demo={site.status === 'demo'} withPhone={st.phone !== false} buttonLabel={st.buttonLabel as string} fallback={request} />
+            : request;
+        })()}</div>
         {st.externalUrl ? <p style={{ textAlign: 'center', marginTop: 18 }}><a className="pk-btn ghost" href={String(st.externalUrl)} target="_blank" rel="noopener noreferrer">{String(st.externalLabel || 'Réserver en ligne')} ↗</a></p> : null}
       </div></section>;
     case 'contact':
@@ -499,7 +507,8 @@ function Shell({ site, ctx, children }: { site: PublicSite; ctx: RenderCtx; chil
     {site.status === 'active' && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(site) }} />}
     {site.status === 'demo' && <div data-bandeau="demo" className="pk-demo">
       <span>Site de démonstration : contenus d&apos;exemple, formulaires désactivés.</span>
-      <DemoInterestForm />
+      <DemoInterestForm siteSlug={ctx.siteSlug} />
+      {!ctx.preview && <DemoTracker siteSlug={ctx.siteSlug} />}
     </div>}
     <header className="pk-header"><div className="pk-wrap">
       <a href={to('/', ctx)} className="pk-logo">{logo ? <img src={logo} alt={site.content.name} /> : site.content.name}</a>

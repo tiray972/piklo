@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // FAUX Nexus pour le développement local et les recettes de Piklo (aucune donnée réelle). Répond comme nexus-core aux
 // appels utilisés par Piklo : POST /api/auth/login, GET /api/auth/me, GET /api/workspaces,
-// POST /api/workspace/api-keys (« Relier au CRM ») et POST /api/inbound/leads (demandes des sites).
+// POST /api/workspace/api-keys (« Relier au CRM »), POST /api/inbound/leads (demandes des sites), automatisations
+// (GET/POST /api/automations), réservations SimplyMeet (services, créneaux fictifs des 5 prochains jours, réservation).
+// GET /__recus : ce que le faux CRM a reçu (demandes, automatisations, réservations) pour les vérifications.
 // Comptes fictifs : admin@exemple.invalid / lecteur@exemple.invalid, mot de passe « motdepasse-local ».
 // Usage : node scripts/dev/faux-nexus.mjs [port=4555] puis NEXUS_API_URL=http://127.0.0.1:4555
 import http from 'node:http';
@@ -16,6 +18,21 @@ const USERS = {
 };
 const WS = { ws_ugm_demo: 'UGM (démo)', ws_gustave_pilote: 'Gustave pilote' };
 const KEYS = new Set();
+const RECUS = { leads: [], automations: [], reservations: [] };
+// Un service gratuit à créneaux fixes dans le workspace de démo (créneaux 9 h, 10 h, 14 h heure de Paris ≈ UTC+1).
+const SERVICES = [{ id: 'svc_demo_coupe', name: 'Coupe et brushing', description: 'Service fictif', durationMinutes: 45, price: 0, currency: 'EUR', bookingMode: 'FIXED_SLOTS', workspaceId: 'ws_ugm_demo', isActive: true }];
+const TAKEN = new Set();
+function slotsOf(serviceId) {
+  const days = [];
+  for (let i = 1; i <= 5; i++) {
+    const d = new Date(); d.setUTCDate(d.getUTCDate() + i);
+    const date = d.toISOString().slice(0, 10);
+    const slots = [8, 9, 13].map((h) => ({ id: `${serviceId}_${date}_${h}`, startTime: `${date}T${String(h).padStart(2, '0')}:00:00.000Z`, endTime: `${date}T${String(h).padStart(2, '0')}:45:00.000Z`, capacity: 1 }))
+      .map((x) => ({ ...x, availableSpots: TAKEN.has(x.id) ? 0 : 1 }));
+    days.push({ date, slots });
+  }
+  return days;
+}
 const byToken = (req) => Object.entries(USERS).find(([, u]) => req.headers.authorization === `Bearer ${jwt(u.id)}`);
 
 http.createServer((req, res) => {
@@ -30,7 +47,27 @@ http.createServer((req, res) => {
     }
     // Réception d'une demande d'un site (clé d'entrée créée par « Relier au CRM ») : contact fictif.
     if (req.method === 'POST' && req.url.startsWith('/api/inbound/leads')) {
-      return KEYS.has(req.headers['x-nexus-api-key']) ? send(201, { success: true, data: { contactId: `ct_${Date.now().toString(36)}` } }) : send(401, { success: false, message: 'Invalid API key' });
+      if (!KEYS.has(req.headers['x-nexus-api-key'])) return send(401, { success: false, message: 'Invalid API key' });
+      RECUS.leads.push({ url: req.url, ...JSON.parse(body || '{}') });
+      return send(201, { success: true, data: { contactId: `ct_${Date.now().toString(36)}` } });
+    }
+    if (req.method === 'GET' && req.url === '/__recus') return send(200, RECUS);
+    const path = req.url.split('?')[0];
+    const q = new URL(req.url, 'http://x').searchParams;
+    if (req.method === 'GET' && path === '/api/booking/public/services') return send(200, { success: true, data: SERVICES.filter((x) => !q.get('workspaceId') || x.workspaceId === q.get('workspaceId')) });
+    const svcMatch = path.match(/^\/api\/booking\/public\/services\/([^/]+)(\/availability)?$/);
+    if (req.method === 'GET' && svcMatch) {
+      const svc = SERVICES.find((x) => x.id === svcMatch[1]);
+      if (!svc) return send(404, { success: false });
+      return svcMatch[2] ? send(200, { success: true, bookingMode: svc.bookingMode, availability: slotsOf(svc.id) }) : send(200, { success: true, data: svc });
+    }
+    if (req.method === 'POST' && path === '/api/booking/public/reserve') {
+      const r = JSON.parse(body || '{}');
+      if (TAKEN.has(r.slotId)) return send(409, { success: false, code: 'SLOT_BUSY' });
+      TAKEN.add(r.slotId);
+      const reservationId = `res_${RECUS.reservations.length + 1}`;
+      RECUS.reservations.push({ reservationId, ...r });
+      return send(201, { success: true, reservationId });
     }
     const found = byToken(req);
     if (!found) return send(401, { success: false, message: 'Unauthorized' });
@@ -40,6 +77,21 @@ http.createServer((req, res) => {
       const key = `nxk_${[...Array(48)].map(() => Math.floor(Math.random() * 16).toString(16)).join('')}`;
       KEYS.add(key);
       return send(200, { success: true, apiKey: key, data: { id: `key_${KEYS.size}`, apiKey: key } });
+    }
+    const admin = ['admin', 'owner'].includes(u.roles[req.headers['x-workspace-id']]);
+    if (path === '/api/automations') {
+      if (!admin) return send(403, { success: false, message: 'Admin role required' });
+      if (req.method === 'GET') return send(200, { success: true, data: RECUS.automations.filter((a) => a.workspaceId === req.headers['x-workspace-id']) });
+      const a = { id: `auto_${RECUS.automations.length + 1}`, workspaceId: req.headers['x-workspace-id'], ...JSON.parse(body || '{}') };
+      RECUS.automations.push(a);
+      return send(201, { success: true, data: { id: a.id } });
+    }
+    if (req.method === 'POST' && path === '/api/booking/services') {
+      if (!admin) return send(403, { success: false, error: 'Booking module access denied' });
+      const r = JSON.parse(body || '{}');
+      const svc = { id: `svc_${SERVICES.length + 1}`, ...r, workspaceId: req.headers['x-workspace-id'], isActive: true };
+      SERVICES.push(svc);
+      return send(201, { success: true, data: { id: svc.id, service: svc } });
     }
     if (req.url === '/api/workspaces') return send(200, { success: true, data: Object.keys(u.roles).map((id) => ({ id, name: WS[id] })) });
     if (req.url === '/api/auth/me') {

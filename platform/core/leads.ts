@@ -14,6 +14,7 @@ import { randomUUID } from 'node:crypto';
 import { siteOf } from './sites';
 import { publishedPropertyOf } from './properties';
 import { normalizeHost } from './hosts';
+import { createInboundKey } from './nexus-client';
 import { PlatformError, siteCol, type PlatformStore, type StoreReader, type StoreTx } from './store';
 import type { Domain, PlatformEvent, Site } from './types';
 
@@ -21,7 +22,11 @@ export type LeadStatus = 'pending' | 'sent' | 'simulated';
 export type LeadForm = 'contact' | 'annonce' | 'newsletter' | 'rendez-vous';
 
 /** Créneau demandé (section « Prise de rendez-vous ») : une DEMANDE à confirmer par l'équipe, pas une réservation ferme. */
-export interface Appointment { motif?: string; date: string; slot?: 'matin' | 'midi' | 'apres-midi' | 'soir' }
+export interface Appointment {
+  motif?: string; date: string; slot?: 'matin' | 'midi' | 'apres-midi' | 'soir';
+  /** Réservation ferme SimplyMeet (heure de Paris HH:MM, id de réservation Nexus). */
+  time?: string; confirmed?: boolean; reservationId?: string;
+}
 const SLOT_LABELS: Record<string, string> = { matin: 'Matin', midi: 'Midi', 'apres-midi': 'Après-midi', soir: 'Soir' };
 
 const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'] as const;
@@ -109,22 +114,7 @@ export async function connectCrm(store: PlatformStore, workspaceId: string, site
  */
 export async function autoConnectCrm(store: PlatformStore, workspaceId: string, siteId: string, deps: { nexusBaseUrl: string; token: string; by: string; fetcher?: typeof fetch }) {
   const site = await siteOf(store, workspaceId, siteId);
-  const base = deps.nexusBaseUrl.replace(/\/$/, '');
-  let res: Response;
-  try {
-    res = await (deps.fetcher ?? fetch)(`${base}/api/workspace/api-keys`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${deps.token}`, 'x-workspace-id': workspaceId, 'x-app-id': 'piklo' },
-      body: JSON.stringify({ name: `Piklo — ${site.draft.name}`.slice(0, 80), scopes: ['inbound.leads'] }),
-      signal: AbortSignal.timeout(10_000),
-    });
-  } catch (error) {
-    throw new PlatformError('CONFLICT', `CRM injoignable : ${(error as Error).message}`.slice(0, 200));
-  }
-  const data = await res.json().catch(() => null) as { apiKey?: string; data?: { apiKey?: string }; error?: string } | null;
-  if (res.status === 403) throw new PlatformError('FORBIDDEN', 'Il faut être administrateur de ce workspace dans le CRM pour le relier');
-  const apiKey = data?.apiKey || data?.data?.apiKey;
-  if (!res.ok || !apiKey) throw new PlatformError('CONFLICT', `Le CRM a refusé la création de la clé (${res.status}${data?.error ? ` : ${data.error}` : ''})`);
+  const apiKey = await createInboundKey(deps, workspaceId, `Piklo — ${site.draft.name}`);
   return connectCrm(store, workspaceId, siteId, { apiKey }, deps.by);
 }
 
@@ -218,6 +208,7 @@ export function inboundPayload(lead: Lead, connection: CrmConnection) {
     `site:${connection.source}`, `form:${lead.form}`, 'piklo', `piklo-site:${lead.siteId}`,
     ...(lead.property ? [`bien:${(lead.property.reference || lead.property.slug).toLowerCase()}`] : []),
     ...(lead.utm.utm_source ? [`utm:${lead.utm.utm_source.toLowerCase()}`] : []),
+    ...(lead.appointment?.confirmed ? ['rdv:confirme'] : []),
   ])];
   const answers: Record<string, string> = { 'Site Piklo (siteId)': lead.siteId };
   if (lead.property) {
@@ -225,7 +216,11 @@ export function inboundPayload(lead: Lead, connection: CrmConnection) {
     answers['Identifiant du bien'] = lead.property.id;
     if (lead.property.reference) answers['Référence du bien'] = lead.property.reference;
   }
-  if (lead.appointment) {
+  if (lead.appointment?.confirmed) {
+    answers['Rendez-vous confirmé le'] = `${lead.appointment.date}${lead.appointment.time ? ` à ${lead.appointment.time}` : ''}`;
+    if (lead.appointment.motif) answers['Prestation'] = lead.appointment.motif;
+    if (lead.appointment.reservationId) answers['Réservation SimplyMeet'] = lead.appointment.reservationId;
+  } else if (lead.appointment) {
     answers['Rendez-vous demandé le'] = lead.appointment.date;
     if (lead.appointment.slot) answers['Créneau'] = SLOT_LABELS[lead.appointment.slot] || lead.appointment.slot;
     if (lead.appointment.motif) answers['Motif'] = lead.appointment.motif;

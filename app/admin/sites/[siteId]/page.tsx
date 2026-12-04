@@ -19,7 +19,7 @@ export default async function SitePage(props: { params: Promise<{ siteId: string
   const interests = detail.status === 'demo' ? await listInterests(getStore(), op.workspaceId, siteId) : [];
   return <><AdminBar /><main className="mx-auto max-w-[1400px] space-y-4 px-4 py-6">
     <nav className="flex flex-wrap items-center justify-between gap-2 text-sm"><a className="text-neutral-600 hover:underline" href="/admin">← Tous les sites</a>
-      <span className="flex flex-wrap gap-2">{[['demandes', '✉ Demandes reçues'], ['articles', '✎ Blog (articles)'], ['reglages', '⚙ Réglages (adresse, domaine, CRM)']].map(([p, t]) =>
+      <span className="flex flex-wrap gap-2">{[['demandes', '✉ Demandes reçues'], ...(detail.modules.some((m) => m.id === 'property' && m.enabled) ? [['biens', '🏠 Biens']] : []), ['articles', '✎ Blog (articles)'], ['reglages', '⚙ Réglages (adresse, domaine, CRM, pack)']].map(([p, t]) =>
         <a key={p} className="rounded-md border border-neutral-300 bg-white px-3 py-1.5 font-semibold hover:border-ugm-violet" href={`/admin/sites/${siteId}/${p}`}>{t}</a>)}</span></nav>
     <h1 className="text-2xl font-bold">{detail.name}</h1>
     {interests.length > 0 && <section className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm">

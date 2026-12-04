@@ -1,8 +1,8 @@
 'use client';
-// « Je veux ce site » : seul formulaire actif d'une démo. Envoie au serveur, qui retrouve la démo par le nom d'hôte.
+// « Je veux ce site » : seul formulaire actif d'une démo. Le serveur retrouve la démo par le nom d'hôte ou par /s/<slug>.
 import React, { useState } from 'react';
 
-export function DemoInterestForm() {
+export function DemoInterestForm({ siteSlug }: { siteSlug?: string }) {
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<'idle' | 'sending' | 'done' | 'error'>('idle');
   const [form, setForm] = useState({ name: '', email: '', message: '' });
@@ -11,7 +11,7 @@ export function DemoInterestForm() {
   return <form style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }} onSubmit={async (e) => {
     e.preventDefault();
     setState('sending');
-    const res = await fetch('/api/platform/interest', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) }).catch(() => null);
+    const res = await fetch('/api/platform/interest', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, siteSlug: siteSlug || '' }) }).catch(() => null);
     setState(res && res.ok ? 'done' : 'error');
   }}>
     <input required placeholder="Nom" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} style={{ padding: 6, borderRadius: 6, border: 0 }} />

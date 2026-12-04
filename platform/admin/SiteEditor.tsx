@@ -11,6 +11,7 @@ import { api, btnDanger, btnGhost, btnPrimary, CopyButton, Erreur, input, label 
 import { StylePanel } from './StylePanel';
 import { BlocksEditor } from './BlocksEditor';
 import { ImageField, MediaSite } from './ImageField';
+import { ServicePicker } from './ServicePicker';
 import { LibraryPicker, type Pick } from './LibraryPicker';
 
 type Cap = 'read' | 'edit' | 'publish';
@@ -51,7 +52,7 @@ const FIELD_LABELS: Record<string, string> = {
   date: 'Date', until: 'Date de fin (AAAA-MM-JJ)', endedText: 'Texte après la date', whatsapp: 'WhatsApp (numéro international)',
   network: 'Réseau', style: 'Style', before: 'Image avant', after: 'Image après', size: 'Taille', message: 'Message pré-rempli',
   filters: 'Filtres par étiquette', tag: 'Étiquette (filtre)', layout: 'Disposition',
-  map: 'Afficher la carte', buttonLabel: 'Texte du bouton', linkLabel: 'Texte du lien', height: 'Hauteur', transaction: 'Type', search: 'Recherche',
+  map: 'Afficher la carte', buttonLabel: 'Texte du bouton', linkLabel: 'Texte du lien', height: 'Hauteur', transaction: 'Type', search: 'Recherche', externalUrl: 'Lien d\'agenda externe (https)', externalLabel: 'Texte du lien d\'agenda',
 };
 
 /** Retire les champs facultatifs laissés vides (un lien vide serait refusé par la validation). */
@@ -70,6 +71,7 @@ function Field({ type, name, value, onChange }: { type: string; name: string; va
   if (typeof value === 'number' || name === 'rating') return <div><label className={label} htmlFor={id}>{text}</label><input id={id} className={input} type="number" min={1} max={name === 'rating' ? 5 : 48} value={value === '' || value == null ? '' : Number(value)} onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))} /></div>;
   const v = String(value ?? '');
   if (name === 'image' || name === 'src') return <ImageField id={id} label={text} value={v} onChange={onChange} />;
+  if (name === 'simplymeetServiceId') return <ServicePicker id={id} value={v} onChange={onChange} />;
   return <div><label className={label} htmlFor={id}>{text}</label>{LONG.has(name) || v.length > 90
     ? <textarea id={id} className={input} rows={3} value={v} onChange={(e) => onChange(e.target.value)} />
     : <input id={id} className={input} value={v} onChange={(e) => onChange(e.target.value)} />}</div>;

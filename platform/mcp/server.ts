@@ -10,6 +10,9 @@ import { PlatformError, type PlatformStore } from '../core/store';
 import { createSite, duplicateSite, editDraft, editDraftRev, enableModule, getSiteDetail, listInterests, listSites, publish, siteOf } from '../core/sites';
 import { listLeads } from '../core/leads';
 import { listDomains } from '../core/domains';
+import { listProperties, saveProperty, setPropertyStatus } from '../core/properties';
+import { listBookingServices } from '../core/booking';
+import { listDemoTracking } from '../core/tracking';
 import { appHosts } from '../core/hosts';
 import { getArticle, listArticles, saveArticle, setArticleStatus } from '../core/articles';
 import { addPage, addSection, diffSettings, duplicateSection, moveSection, removePage, removeSection, setSectionStyle, setSiteInfo, setTheme, updateSection } from '../core/editing';
@@ -26,7 +29,7 @@ const failure = (message: string): ToolResult => ({ content: [{ type: 'text', te
 
 class PermissionError extends Error {}
 
-export interface McpDeps { store: PlatformStore; baseHost: string; /** Origine de l'application (adresses /s/<slug>). */ appOrigin?: string }
+export interface McpDeps { store: PlatformStore; baseHost: string; /** Origine de l'application (adresses /s/<slug>). */ appOrigin?: string; /** API Nexus (services SimplyMeet). */ nexusBaseUrl?: string }
 
 const READ = { readOnlyHint: true } as const;
 const WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: true } as const;
@@ -61,11 +64,16 @@ Blog : enable_blog active le blog natif d'un site (et ajoute une page « blog »
 save_article écrit un article en BROUILLON (texte simple : paragraphes séparés par une ligne vide, **gras**,
 listes « - » ; aucune balise) ; publish_article le met en ligne, seulement avec l'accord de l'utilisateur.
 Rendez-vous : la section « booking » (add_section) affiche une demande de créneau (motif, jour, moment) envoyée au CRM ;
-externalUrl ajoute un lien vers un agenda en ligne existant. Sur une démo, l'envoi est simulé.
+avec simplymeetServiceId (id donné par list_booking_services), elle affiche les VRAIS créneaux SimplyMeet et réserve
+ferme (service payant ou à plage libre : bouton vers SimplyMeet) ; à publier ensuite. Sur une démo, l'envoi est simulé.
+Biens (agences, module « property ») : list_properties, save_property (brouillon), set_property_status (en ligne,
+retiré, archivé : seulement avec l'accord de l'utilisateur). N'invente ni prix, ni surface, ni adresse.
+Suivi des landings : get_landing_tracking dit quelles démos ont été ouvertes (visites, dernière visite, « Je veux ce
+site ») : utile pour savoir qui relancer en premier.
 Textes en français, concrets, sans promesse invérifiable ni mention « conseil en investissement ».`;
 
 export function buildMcpServer(operator: Operator, deps: McpDeps) {
-  const server = new McpServer({ name: 'piklo', version: '0.6.0' }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: 'piklo', version: '0.7.0' }, { instructions: INSTRUCTIONS });
   const ws = operator.workspaceId;
   const need = (c: Capability) => { if (!can(operator, c)) throw new PermissionError(`Accès insuffisant : « ${c} » n'est pas accordé (rôle ${operator.role}${operator.via === 'oauth' ? ', portées de l\'autorisation' : ''}).`); };
   const run = async (c: Capability, fn: () => Promise<unknown>): Promise<ToolResult> => {
@@ -246,6 +254,45 @@ export function buildMcpServer(operator: Operator, deps: McpDeps) {
     annotations: READ,
   }, ({ siteId: id, limit }) => run('read', async () => (await listLeads(deps.store, ws, id)).slice(0, limit)
     .map((l) => ({ id: l.id, form: l.form, createdAt: l.createdAt, name: l.name, email: l.email, phone: l.phone, message: l.message, appointment: l.appointment, property: l.property?.title, status: l.status, lastError: l.lastError ?? null }))));
+
+  server.registerTool('list_properties', {
+    title: 'Biens du site',
+    description: 'Biens (annonces) d\'un site immobilier : brouillon, en ligne ou archivés, avec prix, type, disponibilité et photos.',
+    inputSchema: { siteId, status: z.enum(['draft', 'published', 'archived']).optional(), q: z.string().max(80).optional().describe('Recherche : titre, référence, quartier…') },
+    annotations: READ,
+  }, ({ siteId: id, status, q }) => run('read', async () => (await listProperties(deps.store, ws, id, { status, q })).slice(0, 100)));
+
+  server.registerTool('save_property', {
+    title: 'Créer ou modifier un bien',
+    description: 'Crée un bien en BROUILLON (sans propertyId) ou modifie un bien existant (tous les champs sont renvoyés). Champs : title (obligatoire), transaction (sale | rent), rentPeriod (daily | weekly | monthly | yearly, location), price (entier), currency (EUR | AED | USD | GBP), priceOnRequest, propertyType (apartment | studio | villa | townhouse | penthouse | duplex | room | office | retail | land | other), bedrooms, bathrooms, size, sizeUnit (m2 | sqft), location { area, city, country }, summary (≤300), description (≤6000), images [{ url https ou /m/…, alt }], availability (available | reserved | rented | sold), reference, slug. Mise en ligne : set_property_status.',
+    inputSchema: { siteId, propertyId: z.string().max(64).optional(), property: z.record(z.unknown()).describe('Champs du bien (voir la description)') },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+  }, ({ siteId: id, propertyId, property }) => run('edit', async () => saveProperty(deps.store, ws, id, property, { propertyId, by: operator.label })));
+
+  server.registerTool('set_property_status', {
+    title: 'Mettre en ligne / retirer un bien',
+    description: 'published = visible sur le site ; draft = retiré ; archived = archivé. Seulement avec l\'accord de l\'utilisateur.',
+    inputSchema: { siteId, propertyId: z.string().min(3).max(64), status: z.enum(['published', 'draft', 'archived']) },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+  }, ({ siteId: id, propertyId, status }) => run('publish', async () => setPropertyStatus(deps.store, ws, id, propertyId, status)));
+
+  server.registerTool('list_booking_services', {
+    title: 'Agendas SimplyMeet',
+    description: 'Services de réservation SimplyMeet actifs du workspace (id, nom, durée, prix, mode). L\'id se met dans simplymeetServiceId d\'une section « booking » pour afficher les vrais créneaux.',
+    inputSchema: { siteId },
+    annotations: READ,
+  }, ({ siteId: id }) => run('read', async () => {
+    const site = await siteOf(deps.store, ws, id);
+    if (!deps.nexusBaseUrl) throw new PlatformError('INVALID', 'CRM non configuré');
+    return listBookingServices(site.workspaceId, { nexusBaseUrl: deps.nexusBaseUrl });
+  }));
+
+  server.registerTool('get_landing_tracking', {
+    title: 'Suivi des landings',
+    description: 'Démos du workspace avec leurs visites (nombre, première et dernière), les « Je veux ce site » et si le prospect est joignable. Les plus récemment ouvertes d\'abord.',
+    inputSchema: {},
+    annotations: READ,
+  }, () => run('read', async () => (await listDemoTracking(deps.store, ws)).map((d) => ({ ...d, liveUrl: `${origin}/s/${d.slug}` }))));
 
   server.registerTool('get_domains', {
     title: 'Domaines du site',

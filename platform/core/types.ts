@@ -123,7 +123,17 @@ export interface Demo {
   /** Mot de passe d'aperçu (haché) ; null = lien public non indexé. */
   accessCodeHash: string | null;
   archivedAt: string | null;
+  /** Coordonnées du prospect (landing de démarchage). Serveur uniquement. */
+  prospect?: ProspectContact;
+  /** Suivi des visites (signal du navigateur, une fois par session ; opérateur connecté exclu). */
+  views?: number;
+  firstViewedAt?: string;
+  lastViewedAt?: string;
+  /** Dernier envoi « maquette ouverte » au CRM (au plus toutes les 12 h). */
+  lastNotifiedAt?: string;
 }
+
+export interface ProspectContact { company: string; contactName?: string; email?: string; phone?: string; city?: string }
 
 /** Intérêt exprimé depuis une démo (« Je veux ce site ») : enregistré côté UGM, sans donnée de démonstration. */
 export interface DemoInterest {
@@ -138,7 +148,7 @@ export interface DemoInterest {
 /** Événements du noyau (alignés sur les conventions d'événements Nexus « objet.action »). */
 export type PlatformEventType = 'demo.created' | 'content.published' | 'demo.interest' | 'site.activated'
   | 'property.published' | 'article.published' | 'lead.received' | 'lead.sent' | 'crm.connected'
-  | 'site.archived' | 'site.restored' | 'site.deleted';
+  | 'site.archived' | 'site.restored' | 'site.deleted' | 'demo.viewed' | 'booking.reserved';
 export interface PlatformEvent {
   type: PlatformEventType;
   at: string;

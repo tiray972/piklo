@@ -5,6 +5,8 @@ import React, { createContext, useContext, useState } from 'react';
 import { api, btnGhost, input, label as labelCls } from './client';
 
 const SiteCtx = createContext<string | null>(null);
+/** Site en cours d'édition (pour les champs qui interrogent l'API du site). */
+export const useEditedSite = () => useContext(SiteCtx);
 export const MediaSite = ({ siteId, children }: { siteId: string; children: React.ReactNode }) => <SiteCtx.Provider value={siteId}>{children}</SiteCtx.Provider>;
 
 type Media = { id: string; url: string; name: string; size: number };

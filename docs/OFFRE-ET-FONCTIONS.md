@@ -1,7 +1,8 @@
 # Piklo dans l'offre UGM : ce qui existe, ce qui manque, ce qu'on vend (4 décembre 2026)
 
 Document de décision : rien n'est lancé tant que les lots ne sont pas choisis. **Lot 7 fait** (A1, A2, B1, B3 en
-partie, C1, C2, C3, C5, C6, D1, E2 : voir [LOT7-SITE-BUILDER.md](LOT7-SITE-BUILDER.md)). Priorités : **P1** indispensable pour
+partie, C1, C2, C3, C5, C6, D1, E2 : voir [LOT7-SITE-BUILDER.md](LOT7-SITE-BUILDER.md)). **Lot 8 fait** (E1, D3, C4, F1 :
+voir [LOT8-SUITE-BRANCHEE.md](LOT8-SUITE-BRANCHEE.md)). Priorités : **P1** indispensable pour
 vendre un « vrai » site, **P2** différenciant, **P3** plus tard. Effort : **S** (quelques heures), **M** (1–2 jours),
 **L** (plusieurs jours).
 
@@ -9,7 +10,7 @@ vendre un « vrai » site, **P2** différenciant, **P3** plus tard. Effort : **S
 
 | Brique | Ce qu'elle fait aujourd'hui | Où |
 |---|---|---|
-| **Piklo** | Sites par métier (8 modèles, 36 sections), éditeur par sections, publication, démos → site actif, landings de démarchage en lot, blog, demande de rendez-vous, demandes → CRM, accès IA (34 outils MCP), archiver / restaurer / supprimer / dupliquer, domaines propres, images, pages légales, SEO | `microsaas/piklo` |
+| **Piklo** | Sites par métier (8 modèles, 36 sections), éditeur par sections, publication, démos → site actif, landings de démarchage en lot, blog, demande de rendez-vous, demandes → CRM, accès IA (39 outils MCP), archiver / restaurer / supprimer / dupliquer, domaines propres, images, pages légales, SEO | `microsaas/piklo` |
 | **CRM Nexus** | Contacts, pipeline et étapes, scoring, tâches et rappels, inbox e-mail + WhatsApp (webhooks des fournisseurs réels à brancher), automatisations multi-canal (if/else, attentes, déclencheurs planifiés), formulaires publics de capture, Meta Lead Ads (application Meta à créer), notifications push (clés VAPID à poser), rôles, MCP | `microsaas/nexus-core` + `microsaas/CRM` |
 | **Mailer** | Campagnes, suivi, quotas, liste de suppression, sur les contacts du CRM (lien de désinscription encore à faire : MAILER-05) | `microsaas/Mailer` |
 | **SimplyMeet** | Vrais créneaux (fixes ou flexibles), page publique de réservation, paiement Stripe Connect (charges directes), e-mails de confirmation, Google Agenda | `microsaas/SimplyMeet` (données dans Nexus) |
@@ -98,5 +99,5 @@ contacte le prospect, avec ses vrais rendez-vous et son CRM branchés dès la si
 
 1. ✅ **Lot 7, vrai site builder** : B1 domaines, C1 images, C2 + C3 demandes et CRM, C5 + C6 identité et pages légales,
    D1 SEO, A1 + A2 dupliquer et renommer, E2 WhatsApp.
-2. **Lot 8, la suite branchée** : E1 SimplyMeet, D3 suivi des landings, C4 biens, F1 pack métier.
+2. ✅ **Lot 8, la suite branchée** : E1 SimplyMeet, D3 suivi des landings, C4 biens, F1 pack métier.
 3. **Lot 9, le SaaS** : F2 espace client, F3 formules et paiement, D2 statistiques, E3 newsletter, E4 boutique.

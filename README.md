@@ -4,19 +4,21 @@ Un seul déploiement Next sert tous les sites selon le nom d'hôte. Un site = un
 modules), un thème, un brouillon et une version publiée. Les démos UGM deviennent des sites payants sans changer
 d'identifiant ni d'adresse. Historique : prototype boutique « E-comMaker » (plus bas, encore présent).
 
-Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE.md), [lot 3](docs/LOT3-STUDIO.md), [lot 4 — prospection](docs/LOT4-PROSPECTION.md), [lot 5 — constructeur](docs/LOT5-BUILDER.md), [lot 6 — blog, rendez-vous, agence](docs/LOT6-BLOG-RDV-AGENCE.md), [lot 7 — site builder](docs/LOT7-SITE-BUILDER.md), [offre et fonctions manquantes](docs/OFFRE-ET-FONCTIONS.md), [déploiement](docs/DEPLOIEMENT.md).
+Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE.md), [lot 3](docs/LOT3-STUDIO.md), [lot 4 — prospection](docs/LOT4-PROSPECTION.md), [lot 5 — constructeur](docs/LOT5-BUILDER.md), [lot 6 — blog, rendez-vous, agence](docs/LOT6-BLOG-RDV-AGENCE.md), [lot 7 — site builder](docs/LOT7-SITE-BUILDER.md), [lot 8 — suite branchée](docs/LOT8-SUITE-BRANCHEE.md), [offre et fonctions manquantes](docs/OFFRE-ET-FONCTIONS.md), [déploiement](docs/DEPLOIEMENT.md).
 
 ## Fonctionnement
 
 - `middleware.ts` : hôte de l'application (`PLATFORM_APP_HOSTS`, + adresses `*.vercel.app`) → back-office et API ;
   tout autre hôte → rendu public `/sites/<hôte>/…` (404 si l'hôte n'est rattaché à aucun site). Sur un site, seule
-  les API `/api/platform/interest` et `/api/platform/lead` sont ouvertes, ainsi que les images `/m/…`. Chaque site est aussi servi sur
+  les API `/api/platform/interest`, `/api/platform/lead`, `/api/platform/track` et `/api/platform/booking` sont ouvertes,
+  ainsi que les images `/m/…`. Chaque site est aussi servi sur
   `/s/<slug>` de l'application (en ligne sans domaine, non indexé).
 - `platform/core` : types, registre des sections et modules, opérations (`sites.ts`, `editing.ts`), magasin
   (`store.ts` mémoire / fichier, `firestore.ts`).
 - `platform/auth` : opérateurs Nexus (`nexus.ts`, `request.ts`, `session.ts`), serveur OAuth pour les assistants IA.
-- `platform/mcp` : serveur MCP 0.6.0 (34 outils annotés `readOnlyHint` : sites, sections, présentation,
-  sections personnalisées, bibliothèque, aperçu, prospection, blog, identité, duplication, demandes, domaines). Brouillon par défaut, publication à part.
+- `platform/mcp` : serveur MCP 0.7.0 (39 outils annotés `readOnlyHint` : sites, sections, présentation,
+  sections personnalisées, bibliothèque, aperçu, prospection, blog, identité, duplication, demandes, domaines, biens,
+  agendas SimplyMeet, suivi des landings). Brouillon par défaut, publication à part.
 - `platform/prospect.ts` : landing pages de prospection (une démo personnalisée par prospect).
 - `platform/render` : rendu public (composants serveur, feuille de style `pk-…` pilotée par le thème, 36 types de
   section en 6 familles (dont prise de rendez-vous), présentation par section (`platform/core/style.ts`, thème → variante → section), animations au défilement, formulaires reliés au CRM). Détail : [docs/LOT3-STUDIO.md](docs/LOT3-STUDIO.md).
@@ -25,6 +27,9 @@ Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE
 - `platform/core/domains.ts` : domaines propres (paire www + nu, API Vercel si `PIKLO_VERCEL_TOKEN`, vérification DNS).
   `media.ts` : images téléversées (WebP compressé dans le navigateur, servies sur `/m/<siteId>/<id>.<ext>`).
   Pages légales, `sitemap.xml`, `robots.txt`, données structurées : [docs/LOT7-SITE-BUILDER.md](docs/LOT7-SITE-BUILDER.md).
+- `platform/core/tracking.ts` : suivi des landings (visites, « Je veux ce site » → CRM d'UGM). `booking.ts` : vrais créneaux
+  et réservation SimplyMeet. `pack.ts` : pack métier (CRM, automatisations, agenda). `nexus-client.ts` : appels à Nexus au
+  nom de l'opérateur. Détail : [docs/LOT8-SUITE-BRANCHEE.md](docs/LOT8-SUITE-BRANCHEE.md).
 - `platform/core/library.ts` : sections enregistrées du site (`lib_…` + version), instances liées, mises à jour
   dans le brouillon. Détail : [docs/LOT5-BUILDER.md](docs/LOT5-BUILDER.md).
 - `platform/presets` : 8 métiers (vitrine, salon, immobilier, restaurant, coach, artisan, santé, agence).
@@ -42,12 +47,13 @@ Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE
 | `/ugm` | Page de partenariat Piklo × UGM Communication (couleurs UGM : violet, vert, cyan, bleu nuit) |
 | `/admin`, `/admin/connexion` | Back-office : connexion Nexus, workspace, liste des sites (dupliquer, archiver, supprimer), sites archivés (restaurer), assistants IA |
 | `/admin/nouveau` | Création en 3 étapes : métier → identité → mise en ligne (site actif ou démo) |
-| `/admin/prospection` | Prospection en lot : une ligne par prospect → une landing de démo personnalisée par ligne |
+| `/admin/prospection` | Prospection en lot : une ligne par prospect → une landing de démo personnalisée par ligne ; suivi des landings (visites, « Je veux ce site », liaison au CRM) |
 | `/s/<slug>/…` | Site servi sur l'application, tout de suite (non indexé) |
 | `/admin/sites/<id>`, `/admin/sites/<id>/apercu/…` | Éditeur du brouillon, aperçu, publication, activation, archivage |
 | `/admin/sites/<id>/section?type=…` ou `?lib=…` | Aperçu d'une section (exemple ou section enregistrée) avant insertion |
 | `/admin/sites/<id>/articles` | Blog du site : écrire, publier, retirer, archiver ; activer le blog |
-| `/admin/sites/<id>/reglages` | Adresse `/s/<slug>`, domaines propres (DNS, vérification), connexion au CRM en un clic |
+| `/admin/sites/<id>/reglages` | Adresse `/s/<slug>`, domaines propres (DNS, vérification), connexion au CRM en un clic, pack métier |
+| `/admin/sites/<id>/biens` | Biens du site (module Biens) : création, photos, disponibilité, mise en ligne, archivage |
 | `/admin/sites/<id>/demandes` | Demandes reçues (filtres, état d'envoi au CRM, renvoi) |
 | `/mentions-legales`, `/confidentialite`, `/sitemap.xml`, `/robots.txt` (sur le site) | Pages légales générées depuis les coordonnées, fichiers de référencement |
 | `/m/<siteId>/<id>.<ext>` | Image téléversée (cache un an, `nosniff`) |
@@ -61,6 +67,10 @@ Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE
 | `GET/POST/DELETE …/crm` (`{auto:true}` ou `{apiKey}`) | Connexion du site au CRM Nexus (clé créée automatiquement ou collée) |
 | `GET/POST …/leads` (`{leadId}` ou `{all:true}`) | Demandes du site, renvoi au CRM |
 | `GET/POST/DELETE …/media` (`{data, name, width, height}`, `?id=`) | Images du site |
+| `GET/POST …/properties`, `GET/PUT/POST …/properties/<id>` (`{status}`) | Biens du site (POST statut : capacité « publish ») |
+| `GET …/booking-services` | Services SimplyMeet actifs du workspace (choix de l'agenda d'une section rendez-vous) |
+| `GET/POST …/pack` (`{welcomeEmail, booking}`) | Pack métier : connexion CRM, automatisations du site, agenda SimplyMeet (admin Nexus) |
+| `GET/POST/DELETE /api/platform/prospects/suivi` | Suivi des landings : état, démos suivies ; relier au CRM et installer les automatisations de relance |
 | `GET/POST …/library`, `POST/DELETE …/library/<libId>` (`action` insert, update, apply) | Bibliothèque de sections du site |
 | `GET/POST …/articles` (`?activer=1`), `PUT/POST …/articles/<articleId>` (`status`) | Blog natif du site |
 | `GET/PUT …/draft` (`rev` : 409 si le brouillon a changé entre-temps), `POST …/publish`, `PATCH …/modules`, `POST …/activate`, `GET …/interests` | Brouillon, publication, modules, démo → site, demandes |
@@ -69,6 +79,8 @@ Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE
 | `/api/mcp` | Serveur MCP (jeton OAuth, ou JWT Nexus + `x-workspace-id`) |
 | `/api/oauth/{register,token,authorize}`, `/.well-known/oauth-*` | Serveur d'autorisation OAuth 2.1 |
 | `POST /api/platform/interest` | « Je veux ce site » (hôte d'une démo) |
+| `POST /api/platform/track` | « Maquette ouverte » (démo, une fois par session ; opérateur connecté exclu) → CRM d'UGM |
+| `GET/POST /api/platform/booking` | Créneaux libres d'un agenda SimplyMeet publié sur le site ; réservation ferme (`service`, `slotId`, coordonnées) |
 | `POST /api/platform/lead` | Contact, newsletter, demande sur un bien, rendez-vous (site actif) → demande du site → CRM Nexus du workspace |
 
 Droits (rôle Nexus du workspace) : `viewer` lecture ; `member` + création et brouillons ; `admin`/`owner` + publication,
@@ -78,13 +90,13 @@ modules, activation, archivage, révocation. Les écritures par cookie exigent l
 
 `piklo_sites/{siteId}/{properties,articles,leads,private,media}` (données d'un site, cloisonnées par le chemin ; `media` = images en base64, 650 Ko au plus),
 `piklo_sites/{siteId}` (workspaceId, slug, status, preset, modules, draft, draftRev, library, published), `piklo_domains/{hôte}`
-(siteId, status pending|verified, canonical), `piklo_demos/{siteId}` (expiration, code d'accès haché, référence prospect — jamais
-publique), `piklo_interests`, `piklo_events`, `piklo_oauth_{clients,codes,grants,tokens}` (jetons hachés).
+(siteId, status pending|verified, canonical), `piklo_demos/{siteId}` (expiration, code d'accès haché, référence et coordonnées du prospect, visites — jamais
+publics), `piklo_workspaces/{ws}` (clé du suivi des landings, automatisations installées), `piklo_interests`, `piklo_events`, `piklo_oauth_{clients,codes,grants,tokens}` (jetons hachés).
 
 ## Développement
 
 ```bash
-npm test                       # 71 tests
+npm test                       # 80 tests
 npm run typecheck:platform
 node scripts/dev/faux-nexus.mjs   # faux Nexus local (comptes fictifs), puis NEXUS_API_URL=http://127.0.0.1:4555
 node scripts/verifier-firestore.mjs   # lecture seule du vrai Firestore
