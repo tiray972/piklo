@@ -43,7 +43,7 @@ export function LeadForm({ kind, siteSlug, propertyId, withPhone = true, buttonL
     const res = await fetch('/api/platform/lead', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
     if (res && res.ok) return setState('done');
     const data = res ? await res.json().catch(() => null) : null;
-    setError(data?.error || 'Envoi impossible pour le moment. Réessayez dans un instant.');
+    setError(data?.error || data?.data?.error || 'Envoi impossible pour le moment. Réessayez dans un instant.');
     setState('error');
   }
 
