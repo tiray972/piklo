@@ -4,8 +4,7 @@ import { adminSession, workspacesOf } from '@/platform/auth/session';
 import { getStore } from '@/platform/server';
 import { listSites } from '@/platform/core/sites';
 import { listGrants } from '@/platform/auth/oauth';
-import { PRESETS } from '@/platform/presets';
-import { AssistantsList, CopyButton, CreateSiteForm, LogoutButton, WorkspacePicker, btnGhost } from '@/platform/admin/client';
+import { AssistantsList, CopyButton, LogoutButton, WorkspacePicker, btnGhost, btnPrimary } from '@/platform/admin/client';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,9 +27,9 @@ export default async function Admin() {
       <div className="flex gap-2"><a className={btnGhost} href="/admin/connexion?suite=/admin">Changer de workspace</a><LogoutButton /></div>
     </header>
 
-    <section className="space-y-4 rounded-xl border border-neutral-200 bg-white p-5">
-      <h2 className="text-lg font-semibold">Nouveau site</h2>
-      <CreateSiteForm presets={Object.values(PRESETS).map((p) => ({ id: p.id, label: p.label }))} canCreate={op.capabilities.includes('edit')} />
+    <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-neutral-900 p-6 text-white">
+      <div><h2 className="text-xl font-bold">Nouveau site</h2><p className="text-sm text-neutral-300">8 métiers, 23 types de section, en ligne en moins d&apos;une minute.</p></div>
+      {op.capabilities.includes('edit') && <a className={`${btnPrimary} bg-white !text-neutral-900 hover:bg-neutral-200`} href="/admin/nouveau">+ Créer un site</a>}
     </section>
 
     <section className="space-y-3">
@@ -41,9 +40,10 @@ export default async function Admin() {
             <div className="min-w-0">
               <a className="font-semibold hover:underline" href={`/admin/sites/${s.siteId}`}>{s.name}</a>
               <p className="text-xs text-neutral-500">{STATUS[s.status]}{s.demo ? ` · ${s.demo.expired ? 'expirée' : `jusqu'au ${new Date(s.demo.expiresAt).toLocaleDateString('fr-FR')}`}` : ''} · {s.preset} · version {s.publishedVersion ?? '—'}{s.unpublishedChanges ? ' · brouillon non publié' : ''}</p>
-              {s.url && <a className="break-all text-sm text-blue-700 hover:underline" href={s.url} target="_blank" rel="noreferrer">{s.url}</a>}
+              {s.status !== 'archived' && <a className="block break-all text-sm text-blue-700 hover:underline" href={`/s/${s.slug}`} target="_blank" rel="noreferrer">/s/{s.slug}</a>}
+              {s.url && <span className="block break-all text-xs text-neutral-500">{s.url}</span>}
             </div>
-            <div className="flex gap-2">{s.url && <CopyButton text={s.url} />}<a className={btnGhost} href={`/admin/sites/${s.siteId}`}>Modifier</a></div>
+            <div className="flex gap-2">{s.url && <CopyButton text={s.url}>Copier le sous-domaine</CopyButton>}<a className={btnGhost} href={`/s/${s.slug}`} target="_blank" rel="noreferrer">Voir</a><a className={btnGhost} href={`/admin/sites/${s.siteId}`}>Modifier</a></div>
           </li>)}
         </ul>}
     </section>

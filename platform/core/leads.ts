@@ -18,7 +18,7 @@ import { PlatformError, siteCol, type PlatformStore, type StoreReader, type Stor
 import type { Domain, PlatformEvent, Site } from './types';
 
 export type LeadStatus = 'pending' | 'sent' | 'simulated';
-export type LeadForm = 'contact' | 'annonce';
+export type LeadForm = 'contact' | 'annonce' | 'newsletter';
 
 const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'] as const;
 type Utm = Partial<Record<(typeof UTM_KEYS)[number], string>>;
@@ -118,6 +118,8 @@ export async function crmStatus(reader: StoreReader, workspaceId: string, siteId
 export interface LeadInput {
   name?: unknown; email?: unknown; phone?: unknown; message?: unknown;
   propertyId?: unknown; page?: unknown; utm?: unknown;
+  /** « newsletter » : inscription (e-mail seul) ; sinon contact ou demande sur un bien. */
+  kind?: unknown;
 }
 
 /** Enregistre la demande (transaction). L'envoi au CRM se fait ensuite, hors transaction (`deliverLead`). */
@@ -146,7 +148,7 @@ export async function recordLead(store: PlatformStore, siteId: string, input: Le
       property = JSON.parse(JSON.stringify({ id: p.id, slug: p.slug, title: p.title, reference: p.reference }));
     }
     const lead: Lead = JSON.parse(JSON.stringify({
-      id: newId('dem_'), siteId, form: property ? 'annonce' : 'contact', createdAt: nowIso(now),
+      id: newId('dem_'), siteId, form: property ? 'annonce' : input.kind === 'newsletter' ? 'newsletter' : 'contact', createdAt: nowIso(now),
       name, email, phone, message, property, page: page && page.startsWith('/') ? page.split('?')[0] : undefined, utm,
       status: site.status === 'demo' ? 'simulated' : 'pending', attempts: 0, lastError: null, contactId: null, sentAt: null,
     }));

@@ -74,8 +74,17 @@ async function call(config: NexusConfig, path: string, init: RequestInit): Promi
 }
 
 /** Vérifie un jeton Nexus pour un workspace donné ; null si refusé (jeton invalide, pas membre, autre workspace). */
+/**
+ * Mode agence : si `PIKLO_ALLOWED_WORKSPACES` est posé (ids Nexus séparés par des virgules), seuls ces workspaces ouvrent
+ * le back-office et l'API (les autres membres Nexus sont refusés, même avec un compte valide). Vide = tous les workspaces.
+ */
+export function workspaceAllowed(workspaceId: string, env: string | undefined = process.env.PIKLO_ALLOWED_WORKSPACES): boolean {
+  const list = String(env || '').split(',').map((x) => x.trim()).filter(Boolean);
+  return list.length === 0 || list.includes(workspaceId);
+}
+
 export async function nexusOperator(token: string, workspaceId: string, config: NexusConfig): Promise<Operator | null> {
-  if (!isNexusToken(token) || !WORKSPACE_ID.test(workspaceId)) return null;
+  if (!isNexusToken(token) || !WORKSPACE_ID.test(workspaceId) || !workspaceAllowed(workspaceId)) return null;
   const key = `${sha(token)}|${workspaceId}`;
   const hit = cache.get(key);
   if (hit && hit.expiresAt > Date.now()) return hit.operator;
@@ -118,7 +127,7 @@ export async function nexusWorkspaces(token: string, config: NexusConfig): Promi
   const { status, body } = await call(config, '/api/workspaces', { headers: { Authorization: `Bearer ${token}` } });
   if (status !== 200 || !body?.success || !Array.isArray(body.data)) return null;
   return body.data
-    .filter((w: any) => w && WORKSPACE_ID.test(String(w.id || '')))
+    .filter((w: any) => w && WORKSPACE_ID.test(String(w.id || '')) && workspaceAllowed(String(w.id)))
     .map((w: any) => ({ id: String(w.id), name: String(w.name || w.id).slice(0, 100) }));
 }
 

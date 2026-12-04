@@ -132,3 +132,13 @@ describe('OAuth (assistants IA)', () => {
     expect(await verifyAccessToken(store, 'pko_at_inconnu')).toBeNull();
   });
 });
+
+import { workspaceAllowed } from './nexus';
+describe('mode agence (PIKLO_ALLOWED_WORKSPACES)', () => {
+  it('vide = tous les workspaces ; sinon seulement ceux de la liste', () => {
+    expect(workspaceAllowed('ws_a', '')).toBe(true);
+    expect(workspaceAllowed('ws_a', undefined)).toBe(true);
+    expect(workspaceAllowed('ws_a', 'ws_a, ws_b')).toBe(true);
+    expect(workspaceAllowed('ws_c', 'ws_a,ws_b')).toBe(false);
+  });
+});

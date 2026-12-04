@@ -14,7 +14,7 @@ export function middleware(request: NextRequest) {
   if (!host) return new NextResponse('Not found', { status: 404 });
   // Sur un site : seules les routes publiques du noyau sont ouvertes côté API.
   if (pathname.startsWith('/api/')) {
-    return pathname === '/api/platform/interest' ? NextResponse.next() : new NextResponse('Not found', { status: 404 });
+    return pathname === '/api/platform/interest' || pathname === '/api/platform/lead' ? NextResponse.next() : new NextResponse('Not found', { status: 404 });
   }
   const url = request.nextUrl.clone();
   url.pathname = `/sites/${encodeURIComponent(host)}${pathname === '/' ? '' : pathname}`;

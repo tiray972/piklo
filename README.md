@@ -10,18 +10,24 @@ Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE
 
 - `middleware.ts` : hôte de l'application (`PLATFORM_APP_HOSTS`, + adresses `*.vercel.app`) → back-office et API ;
   tout autre hôte → rendu public `/sites/<hôte>/…` (404 si l'hôte n'est rattaché à aucun site). Sur un site, seule
-  l'API `/api/platform/interest` est ouverte.
+  les API `/api/platform/interest` et `/api/platform/lead` sont ouvertes. Chaque site est aussi servi sur
+  `/s/<slug>` de l'application (en ligne sans domaine, non indexé).
 - `platform/core` : types, registre des sections et modules, opérations (`sites.ts`, `editing.ts`), magasin
   (`store.ts` mémoire / fichier, `firestore.ts`).
 - `platform/auth` : opérateurs Nexus (`nexus.ts`, `request.ts`, `session.ts`), serveur OAuth pour les assistants IA.
 - `platform/mcp` : serveur MCP (13 outils annotés `readOnlyHint`).
-- `platform/render` : rendu public (composants serveur, thème en variables CSS).
+- `platform/render` : rendu public (composants serveur, feuille de style `pk-…` pilotée par le thème, 23 types de
+  section, formulaires reliés au CRM). Détail : [docs/LOT3-STUDIO.md](docs/LOT3-STUDIO.md).
+- `platform/presets` : 8 métiers (vitrine, salon, immobilier, restaurant, coach, artisan, santé, agence).
+- Mode agence : `PIKLO_ALLOWED_WORKSPACES` limite le back-office et l'API à ces workspaces Nexus.
 
 ## Routes
 
 | Route | Rôle |
 |---|---|
-| `/admin`, `/admin/connexion` | Back-office : connexion Nexus, workspace, création en un clic, liste des sites, assistants IA |
+| `/admin`, `/admin/connexion` | Back-office : connexion Nexus, workspace, liste des sites, assistants IA |
+| `/admin/nouveau` | Création en 3 étapes : métier → identité → mise en ligne (site actif ou démo) |
+| `/s/<slug>/…` | Site servi sur l'application, tout de suite (non indexé) |
 | `/admin/sites/<id>`, `/admin/sites/<id>/apercu/…` | Éditeur du brouillon, aperçu, publication, activation, archivage |
 | `/admin/oauth/authorize` | Consentement OAuth d'un assistant IA |
 | `GET/POST /api/platform/sites` | Lister / créer (`preset`, `name`, `kind` demo|site, `colors`, `expiresInDays`, `accessCode`, `prospectRef`) |
@@ -32,6 +38,7 @@ Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE
 | `/api/mcp` | Serveur MCP (jeton OAuth, ou JWT Nexus + `x-workspace-id`) |
 | `/api/oauth/{register,token,authorize}`, `/.well-known/oauth-*` | Serveur d'autorisation OAuth 2.1 |
 | `POST /api/platform/interest` | « Je veux ce site » (hôte d'une démo) |
+| `POST /api/platform/lead` | Contact, newsletter, demande sur un bien (site actif) → demande du site → CRM Nexus du workspace |
 
 Droits (rôle Nexus du workspace) : `viewer` lecture ; `member` + création et brouillons ; `admin`/`owner` + publication,
 modules, activation, archivage, révocation. Les écritures par cookie exigent la même origine.

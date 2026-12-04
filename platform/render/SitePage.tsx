@@ -1,112 +1,339 @@
 /**
- * Rendu public d'une page de site (composants serveur). Le thème passe par des variables CSS : un design sur mesure =
- * un autre thème ou d'autres sections, pas une réécriture des services.
+ * Rendu public d'une page de site (composants serveur). Le thème passe par des variables CSS et une feuille de style
+ * commune (`pk-…`) : un design sur mesure = un autre thème, d'autres variantes ou d'autres sections, jamais une
+ * réécriture des services. Aucun identifiant interne (site, workspace) n'est écrit dans le HTML.
  */
 import React from 'react';
 import type { CSSProperties } from 'react';
 import type { PageDef, SectionInstance } from '../core/types';
 import type { PublicSite } from '../core/sites';
 import type { ArticleSummary } from '../modules/blog';
+import { formatPrice, type PublicProperty } from '../core/properties';
 import { DemoInterestForm } from './DemoInterestForm';
+import { LeadForm } from './LeadForm';
 
 type S = Record<string, any>;
+
+/** Contexte de rendu : préfixe des liens internes quand le site est servi sous /s/<slug> de l'application. */
+export interface RenderCtx { base?: string; siteSlug?: string }
+
+const CSS = `
+.pk{--wrap:1120px;background:var(--c-bg);color:var(--c-text);font-family:var(--f-body);line-height:1.6;min-height:100vh;-webkit-font-smoothing:antialiased}
+.pk *{box-sizing:border-box}.pk img{max-width:100%;display:block}
+.pk a{color:inherit}.pk h1,.pk h2,.pk h3{font-family:var(--f-head);line-height:1.15;margin:0;overflow-wrap:anywhere}
+.pk-wrap{max-width:var(--wrap);margin:0 auto;padding:0 22px}
+.pk-sec{padding:84px 0}.pk-sec.alt{background:color-mix(in srgb,var(--c-primary) 5%,var(--c-bg))}
+.pk-head{text-align:center;max-width:720px;margin:0 auto 44px}.pk-head h2{font-size:clamp(28px,4vw,40px);color:var(--c-primary)}
+.pk-head p{margin:12px 0 0;opacity:.75;font-size:18px}
+.pk-btn{display:inline-flex;align-items:center;gap:8px;background:var(--c-accent);color:#fff;border:0;padding:14px 26px;border-radius:var(--radius);font-weight:700;text-decoration:none;cursor:pointer;font-size:16px;transition:transform .15s,box-shadow .15s}
+.pk-btn:hover{transform:translateY(-1px);box-shadow:0 8px 24px -10px var(--c-accent)}.pk-btn[disabled]{opacity:.6}
+.pk-btn.ghost{background:transparent;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
+.pk-grid{display:grid;gap:24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,var(--min,260px)),1fr))}
+.pk-card{background:var(--c-bg);border:1px solid color-mix(in srgb,var(--c-text) 10%,transparent);border-radius:var(--radius);padding:28px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.pk-card h3{font-size:20px;color:var(--c-primary);margin-bottom:8px}.pk-card p{margin:0;opacity:.85}
+.pk-icon{font-size:30px;line-height:1;margin-bottom:14px}
+.pk-banner{background:var(--c-accent);color:#fff;text-align:center;padding:10px 16px;font-size:15px}.pk-banner a{font-weight:700;margin-left:10px}
+.pk-header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--c-bg) 92%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid color-mix(in srgb,var(--c-text) 8%,transparent)}
+.pk-header .pk-wrap{display:flex;align-items:center;justify-content:space-between;gap:20px;height:72px}
+.pk-logo{font-family:var(--f-head);font-weight:800;font-size:22px;color:var(--c-primary);text-decoration:none}
+.pk-nav{display:flex;gap:26px;align-items:center}.pk-nav a{text-decoration:none;font-weight:500;opacity:.85}.pk-nav a:hover{opacity:1;color:var(--c-accent)}
+.pk-burger{display:none}.pk-burger summary{list-style:none;cursor:pointer;font-size:26px}.pk-burger summary::-webkit-details-marker{display:none}
+.pk-burger nav{position:absolute;right:16px;top:64px;background:var(--c-bg);border-radius:var(--radius);box-shadow:0 12px 40px rgba(0,0,0,.15);padding:14px 20px;display:grid;gap:12px;min-width:200px}
+@media(max-width:760px){.pk-nav{display:none}.pk-burger{display:block}.pk-sec{padding:60px 0}}
+.pk-hero{position:relative;overflow:hidden}.pk-hero .eyebrow{display:inline-block;text-transform:uppercase;letter-spacing:.14em;font-size:13px;font-weight:700;opacity:.85;margin-bottom:16px}
+.pk-hero h1{font-size:clamp(38px,6.5vw,68px);margin-bottom:20px}.pk-hero p.sub{font-size:clamp(18px,2.2vw,22px);opacity:.9;max-width:640px;margin:0 0 32px}
+.pk-hero .ctas{display:flex;gap:14px;flex-wrap:wrap}
+.pk-hero.plein{background:var(--c-primary);color:#fff;padding:120px 0}
+.pk-hero.centre{padding:120px 0;text-align:center}.pk-hero.centre p.sub{margin-left:auto;margin-right:auto}.pk-hero.centre .ctas{justify-content:center}.pk-hero.centre h1{color:var(--c-primary)}
+.pk-hero.image{color:#fff;padding:160px 0;background-size:cover;background-position:center}.pk-hero.image::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.65),rgba(0,0,0,.25))}.pk-hero.image .pk-wrap{position:relative}
+.pk-hero.split{padding:96px 0}.pk-hero.split .pk-wrap{display:grid;grid-template-columns:1.1fr 1fr;gap:56px;align-items:center}.pk-hero.split h1{color:var(--c-primary)}
+.pk-hero.split img{border-radius:calc(var(--radius) * 1.5);aspect-ratio:4/3;object-fit:cover;width:100%;box-shadow:0 30px 60px -30px rgba(0,0,0,.4)}
+@media(max-width:860px){.pk-hero.split .pk-wrap{grid-template-columns:1fr}}
+.pk-ti{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}.pk-ti.left .pk-ti-img{order:-1}
+.pk-ti h2{font-size:clamp(26px,3.5vw,36px);color:var(--c-primary);margin-bottom:16px}.pk-ti img{border-radius:var(--radius);width:100%;aspect-ratio:4/3;object-fit:cover}
+@media(max-width:860px){.pk-ti{grid-template-columns:1fr}.pk-ti.left .pk-ti-img{order:0}}
+.pk-logos{display:flex;flex-wrap:wrap;justify-content:center;gap:40px;align-items:center;opacity:.75}.pk-logos img{height:40px;width:auto;filter:grayscale(1)}.pk-logos span{font-weight:800;font-size:20px;letter-spacing:.04em}
+.pk-stats{display:grid;gap:24px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));text-align:center}.pk-stats strong{display:block;font-family:var(--f-head);font-size:clamp(34px,5vw,52px);color:var(--c-accent);line-height:1.1}.pk-stats span{opacity:.75}
+.pk-svc img{border-radius:calc(var(--radius) * .7);aspect-ratio:16/10;object-fit:cover;width:100%;margin-bottom:16px}.pk-price{margin-top:14px;font-weight:700;color:var(--c-accent)}
+.pk-steps{counter-reset:s}.pk-steps .pk-card{position:relative;padding-top:56px}.pk-steps .pk-card::before{counter-increment:s;content:counter(s);position:absolute;top:20px;left:28px;width:30px;height:30px;border-radius:50%;background:var(--c-accent);color:#fff;font-weight:800;display:grid;place-items:center;font-size:15px}
+.pk-quote-card blockquote{margin:0 0 18px;font-size:17px}.pk-quote-card .who{font-weight:700}.pk-quote-card .role{opacity:.65;font-size:14px}.pk-stars{color:#f5b301;letter-spacing:2px;margin-bottom:10px}
+.pk-pricing .pk-card{display:flex;flex-direction:column}.pk-pricing .hl{border:2px solid var(--c-accent);transform:scale(1.03);box-shadow:0 24px 50px -28px var(--c-accent)}
+.pk-pricing .amount{font-family:var(--f-head);font-size:42px;color:var(--c-primary);margin:8px 0}.pk-pricing .amount small{font-size:16px;opacity:.6}
+.pk-pricing ul{list-style:none;padding:0;margin:16px 0 24px;flex:1}.pk-pricing li{padding:6px 0 6px 26px;position:relative}.pk-pricing li::before{content:"✓";position:absolute;left:0;color:var(--c-accent);font-weight:800}
+.pk-team{text-align:center}.pk-team img,.pk-team .ph{width:140px;height:140px;border-radius:50%;object-fit:cover;margin:0 auto 14px;background:color-mix(in srgb,var(--c-primary) 15%,var(--c-bg))}
+.pk-gallery{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr))}.pk-gallery figure{margin:0}.pk-gallery img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:calc(var(--radius) * .6)}.pk-gallery figcaption{font-size:14px;opacity:.7;margin-top:6px}
+.pk-bigquote{text-align:center;max-width:820px;margin:0 auto}.pk-bigquote p{font-family:var(--f-head);font-size:clamp(24px,3.4vw,36px);line-height:1.3;color:var(--c-primary);margin:0}.pk-bigquote cite{display:block;margin-top:18px;font-style:normal;opacity:.7}
+.pk-rich{max-width:760px;margin:0 auto}.pk-rich h2{font-size:clamp(26px,3.5vw,36px);color:var(--c-primary);margin-bottom:18px}.pk-rich p,.pk-rich ul{margin:0 0 16px;font-size:17px}
+.pk-video{position:relative;aspect-ratio:16/9;border-radius:var(--radius);overflow:hidden;background:#000}.pk-video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.pk-loc{display:grid;grid-template-columns:1fr 1.3fr;gap:40px;align-items:stretch}.pk-loc iframe{width:100%;min-height:340px;height:100%;border:0;border-radius:var(--radius)}.pk-loc dl{margin:0}.pk-loc dt{font-weight:700;margin-top:16px}.pk-loc dd{margin:4px 0 0;white-space:pre-line}
+@media(max-width:860px){.pk-loc{grid-template-columns:1fr}}
+.pk-imgfull img{width:100%;object-fit:cover;height:420px}.pk-imgfull.grande img{height:620px}.pk-imgfull figure{margin:0}.pk-imgfull figcaption{text-align:center;opacity:.7;padding:12px}
+.pk-cta{background:var(--c-primary);color:#fff;border-radius:calc(var(--radius) * 1.5);padding:64px 32px;text-align:center}.pk-cta h2{font-size:clamp(28px,4vw,40px);margin-bottom:12px}.pk-cta p{opacity:.85;margin:0 0 28px;font-size:18px}
+.pk-faq details{border-bottom:1px solid color-mix(in srgb,var(--c-text) 12%,transparent);padding:18px 0}.pk-faq summary{font-weight:700;cursor:pointer;font-size:18px}.pk-faq details p{margin:12px 0 0;opacity:.85}
+.pk-form{display:grid;gap:16px;max-width:640px;width:100%}.pk-form-row{display:grid;gap:16px;grid-template-columns:1fr 1fr}@media(max-width:620px){.pk-form-row{grid-template-columns:1fr}}
+.pk-field{display:grid;gap:6px;font-weight:600;font-size:14px}.pk-input{font:inherit;padding:12px 14px;border-radius:calc(var(--radius) * .6);border:1px solid color-mix(in srgb,var(--c-text) 20%,transparent);background:var(--c-bg);color:var(--c-text);width:100%}
+.pk-input:focus{outline:2px solid var(--c-accent);outline-offset:1px}.pk-trap{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.pk-form-done{padding:18px;border-radius:var(--radius);background:color-mix(in srgb,var(--c-accent) 12%,var(--c-bg));font-weight:600}.pk-form-error{color:#b42318;margin:0}
+.pk-newsletter{text-align:center}.pk-newsletter-form{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;max-width:520px;margin:0 auto}.pk-newsletter-form .pk-input{flex:1 1 240px}
+.pk-note{padding:16px;border-radius:var(--radius);background:color-mix(in srgb,var(--c-text) 6%,transparent)}
+.pk-prop img{aspect-ratio:4/3;object-fit:cover;width:100%;border-radius:calc(var(--radius) * .7);margin-bottom:14px}.pk-prop .meta{font-size:14px;opacity:.7}.pk-prop a{text-decoration:none}
+.pk-search{display:flex;gap:10px;max-width:520px;margin:0 auto 32px}
+.pk-footer{background:color-mix(in srgb,var(--c-primary) 94%,#000);color:#fff;padding:56px 0 32px;margin-top:0}.pk-footer .cols{display:grid;gap:32px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.pk-footer a{opacity:.85;text-decoration:none}.pk-footer .legal{margin-top:40px;padding-top:20px;border-top:1px solid rgba(255,255,255,.15);font-size:14px;opacity:.7}
+.pk-demo{background:#111;color:#fff;padding:10px 20px;font-size:14px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+`;
 
 function themeStyle(site: PublicSite): CSSProperties {
   const t = site.content.theme;
   return {
     ['--c-primary' as string]: t.primary, ['--c-bg' as string]: t.background, ['--c-text' as string]: t.text,
     ['--c-accent' as string]: t.accent, ['--radius' as string]: `${t.radius}px`,
-    background: t.background, color: t.text, fontFamily: t.bodyFont, minHeight: '100vh',
+    ['--f-head' as string]: t.headingFont, ['--f-body' as string]: t.bodyFont,
   };
 }
 
-const wrap: CSSProperties = { maxWidth: 1080, margin: '0 auto', padding: '56px 20px' };
-const h2 = (font: string): CSSProperties => ({ fontFamily: font, fontSize: 30, margin: '0 0 20px', color: 'var(--c-primary)' });
-const button: CSSProperties = { display: 'inline-block', background: 'var(--c-accent)', color: '#fff', padding: '12px 22px', borderRadius: 'var(--radius)', textDecoration: 'none', fontWeight: 700 };
+/** Lien interne préfixé (site servi sous /s/<slug>) ; liens externes, mailto: et tel: inchangés. */
+function to(href: string | undefined, ctx: RenderCtx): string {
+  if (!href) return '#';
+  return href.startsWith('/') && ctx.base ? `${ctx.base}${href === '/' ? '' : href}` || '/' : href;
+}
 
-function Section({ s, site, articles }: { s: SectionInstance; site: PublicSite; articles: ArticleSummary[] }) {
+function Head({ title, subtitle }: { title?: string; subtitle?: string }) {
+  if (!title && !subtitle) return null;
+  return <div className="pk-head">{title && <h2>{title}</h2>}{subtitle && <p>{subtitle}</p>}</div>;
+}
+
+/** Texte libre : paragraphes (ligne vide), listes (« - »), **gras**. Jamais de HTML brut. */
+function Rich({ text }: { text: string }) {
+  const inline = (line: string) => line.split(/(\*\*[^*]+\*\*)/g).map((part, i) => (part.startsWith('**') && part.endsWith('**') ? <strong key={i}>{part.slice(2, -2)}</strong> : <React.Fragment key={i}>{part}</React.Fragment>));
+  return <>{text.split(/\n\s*\n/).map((block, i) => {
+    const lines = block.split('\n');
+    if (lines.every((l) => /^\s*[-•]\s+/.test(l))) return <ul key={i}>{lines.map((l, j) => <li key={j}>{inline(l.replace(/^\s*[-•]\s+/, ''))}</li>)}</ul>;
+    return <p key={i}>{lines.map((l, j) => <React.Fragment key={j}>{j > 0 && <br />}{inline(l)}</React.Fragment>)}</p>;
+  })}</>;
+}
+
+function embedUrl(url: string): string | null {
+  const yt = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,20})/);
+  if (yt) return `https://www.youtube-nocookie.com/embed/${yt[1]}`;
+  const vm = url.match(/vimeo\.com\/(?:video\/)?(\d{5,12})/);
+  return vm ? `https://player.vimeo.com/video/${vm[1]}` : null;
+}
+
+function PropertyCard({ p, ctx }: { p: PublicProperty; ctx: RenderCtx }) {
+  const img = p.images?.[0];
+  const where = [p.location?.area, p.location?.city].filter(Boolean).join(', ');
+  return <a className="pk-card pk-prop" href={to(`/biens/${p.slug}`, ctx)} data-bien={p.slug}>
+    {img?.url && <img src={img.url} alt={img.alt || p.title} loading="lazy" />}
+    <h3>{p.title}</h3>
+    <p className="meta">{[where, p.bedrooms != null ? `${p.bedrooms} ch.` : '', p.size ? `${p.size} ${p.sizeUnit}` : ''].filter(Boolean).join(' · ')}</p>
+    <p className="pk-price">{formatPrice(p)}</p>
+  </a>;
+}
+
+export interface SectionData { articles: ArticleSummary[]; properties?: PublicProperty[]; query?: string }
+
+function Section({ s, site, data, ctx, index }: { s: SectionInstance; site: PublicSite; data: SectionData; ctx: RenderCtx; index: number }) {
   const st = s.settings as S;
-  const hf = site.content.theme.headingFont;
+  const alt = index % 2 === 1 ? ' alt' : '';
   switch (s.type) {
-    case 'hero':
-      return <section data-section="hero" style={{ background: 'var(--c-primary)', color: '#fff' }}>
-        <div style={{ ...wrap, padding: '96px 20px' }}>
-          <h1 style={{ fontFamily: hf, fontSize: 'clamp(32px, 7vw, 48px)', lineHeight: 1.1, margin: '0 0 16px', overflowWrap: 'anywhere' }}>{st.title}</h1>
-          {st.subtitle && <p style={{ fontSize: 20, maxWidth: 640, opacity: .9 }}>{st.subtitle}</p>}
-          {st.ctaLabel && st.ctaHref && <a href={st.ctaHref} style={{ ...button, marginTop: 20 }}>{st.ctaLabel}</a>}
-        </div>
+    case 'hero': {
+      const variant = ['plein', 'centre', 'image', 'split'].includes(st.variant) ? st.variant : 'plein';
+      const useImage = variant === 'image' && st.image;
+      const body = <div>
+        {st.eyebrow && <span className="eyebrow">{st.eyebrow}</span>}
+        <h1>{st.title}</h1>
+        {st.subtitle && <p className="sub">{st.subtitle}</p>}
+        {(st.ctaLabel || st.secondaryLabel) && <div className="ctas">
+          {st.ctaLabel && st.ctaHref && <a className="pk-btn" href={to(st.ctaHref, ctx)}>{st.ctaLabel}</a>}
+          {st.secondaryLabel && st.secondaryHref && <a className="pk-btn ghost" href={to(st.secondaryHref, ctx)}>{st.secondaryLabel}</a>}
+        </div>}
+      </div>;
+      return <section data-section="hero" className={`pk-hero ${useImage ? 'image' : variant === 'image' ? 'plein' : variant}`} style={useImage ? { backgroundImage: `url("${String(st.image).replace(/"/g, '')}")` } : undefined}>
+        <div className="pk-wrap">{body}{variant === 'split' && st.image && <img src={st.image} alt="" />}</div>
       </section>;
+    }
+    case 'banner':
+      return <div data-section="banner" className="pk-banner">{st.text}{st.linkLabel && st.href && <a href={to(st.href, ctx)}>{st.linkLabel} →</a>}</div>;
     case 'text-image':
-      return <section data-section="text-image"><div style={{ ...wrap, display: 'flex', gap: 32, flexWrap: 'wrap', flexDirection: st.imageSide === 'left' ? 'row-reverse' : 'row' }}>
-        <div style={{ flex: '1 1 320px' }}><h2 style={h2(hf)}>{st.title}</h2><p style={{ whiteSpace: 'pre-line', lineHeight: 1.6 }}>{st.text}</p></div>
-        {st.image && <img src={st.image} alt="" style={{ flex: '1 1 320px', maxWidth: '100%', borderRadius: 'var(--radius)', objectFit: 'cover' }} />}
+      return <section data-section="text-image" className={`pk-sec${alt}`}><div className={`pk-wrap pk-ti ${st.imageSide === 'left' ? 'left' : ''}`}>
+        <div><h2>{st.title}</h2><div className="pk-rich" style={{ margin: 0 }}><Rich text={String(st.text)} /></div></div>
+        {st.image && <div className="pk-ti-img"><img src={st.image} alt="" loading="lazy" /></div>}
       </div></section>;
     case 'features':
-      return <section data-section="features"><div style={wrap}>
-        {st.title && <h2 style={h2(hf)}>{st.title}</h2>}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 20 }}>
-          {(st.items as S[]).map((it, i) => <div key={i} style={{ border: '1px solid rgba(0,0,0,.08)', borderRadius: 'var(--radius)', padding: 20 }}>
-            <h3 style={{ margin: '0 0 8px', fontFamily: hf, color: 'var(--c-primary)' }}>{it.title}</h3><p style={{ margin: 0, lineHeight: 1.5 }}>{it.text}</p>
-          </div>)}
+      return <section data-section="features" className={`pk-sec${alt}`}><div className="pk-wrap">
+        <Head title={st.title} subtitle={st.subtitle} />
+        <div className="pk-grid">{(st.items as S[]).map((it, i) => <div key={i} className="pk-card">{it.icon && <div className="pk-icon">{it.icon}</div>}<h3>{it.title}</h3><p>{it.text}</p></div>)}</div>
+      </div></section>;
+    case 'services':
+      return <section data-section="services" className={`pk-sec${alt}`}><div className="pk-wrap">
+        <Head title={st.title} subtitle={st.subtitle} />
+        <div className="pk-grid">{(st.items as S[]).map((it, i) => <div key={i} className="pk-card pk-svc">
+          {it.image ? <img src={it.image} alt="" loading="lazy" /> : it.icon && <div className="pk-icon">{it.icon}</div>}
+          <h3>{it.title}</h3>{it.text && <p>{it.text}</p>}{it.price && <div className="pk-price">{it.price}</div>}
+        </div>)}</div>
+      </div></section>;
+    case 'logos':
+      return <section data-section="logos" className="pk-sec" style={{ padding: '48px 0' }}><div className="pk-wrap">
+        {st.title && <p style={{ textAlign: 'center', opacity: .6, marginTop: 0, marginBottom: 24, textTransform: 'uppercase', letterSpacing: '.12em', fontSize: 13 }}>{st.title}</p>}
+        <div className="pk-logos">{(st.items as S[]).map((it, i) => (it.image ? <img key={i} src={it.image} alt={it.name} loading="lazy" /> : <span key={i}>{it.name}</span>))}</div>
+      </div></section>;
+    case 'stats':
+      return <section data-section="stats" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} />
+        <div className="pk-stats">{(st.items as S[]).map((it, i) => <div key={i}><strong>{it.value}</strong><span>{it.label}</span></div>)}</div>
+      </div></section>;
+    case 'steps':
+      return <section data-section="steps" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} />
+        <div className="pk-grid pk-steps">{(st.items as S[]).map((it, i) => <div key={i} className="pk-card"><h3>{it.title}</h3><p>{it.text}</p></div>)}</div>
+      </div></section>;
+    case 'testimonials':
+      return <section data-section="testimonials" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} />
+        <div className="pk-grid" style={{ ['--min' as string]: '300px' }}>{(st.items as S[]).map((it, i) => <figure key={i} className="pk-card pk-quote-card" style={{ margin: 0 }}>
+          {it.rating && <div className="pk-stars" aria-label={`${it.rating} sur 5`}>{'★'.repeat(it.rating)}{'☆'.repeat(5 - it.rating)}</div>}
+          <blockquote>« {it.quote} »</blockquote><figcaption><div className="who">{it.author}</div>{it.role && <div className="role">{it.role}</div>}</figcaption>
+        </figure>)}</div>
+      </div></section>;
+    case 'pricing':
+      return <section data-section="pricing" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} subtitle={st.subtitle} />
+        <div className="pk-grid pk-pricing" style={{ ['--min' as string]: '250px', alignItems: 'center' }}>{(st.items as S[]).map((it, i) => <div key={i} className={`pk-card${it.highlighted ? ' hl' : ''}`}>
+          <h3>{it.name}</h3><div className="amount">{it.price}{it.period && <small> {it.period}</small>}</div>
+          {it.features && <ul>{String(it.features).split('\n').filter((l: string) => l.trim()).map((l: string, j: number) => <li key={j}>{l.replace(/^\s*[-•]\s*/, '')}</li>)}</ul>}
+          {it.ctaLabel && it.ctaHref && <a className={`pk-btn${it.highlighted ? '' : ' ghost'}`} href={to(it.ctaHref, ctx)} style={{ justifyContent: 'center' }}>{it.ctaLabel}</a>}
+        </div>)}</div>
+      </div></section>;
+    case 'team':
+      return <section data-section="team" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} />
+        <div className="pk-grid pk-team" style={{ ['--min' as string]: '200px' }}>{(st.items as S[]).map((it, i) => <div key={i}>
+          {it.image ? <img src={it.image} alt={it.name} loading="lazy" /> : <div className="ph" />}<h3 style={{ fontSize: 19 }}>{it.name}</h3>{it.role && <p style={{ margin: 0, opacity: .7 }}>{it.role}</p>}
+        </div>)}</div>
+      </div></section>;
+    case 'gallery':
+      return <section data-section="gallery" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} />
+        <div className="pk-gallery">{(st.items as S[]).map((it, i) => <figure key={i}><img src={it.image} alt={it.caption || ''} loading="lazy" />{it.caption && <figcaption>{it.caption}</figcaption>}</figure>)}</div>
+      </div></section>;
+    case 'quote':
+      return <section data-section="quote" className={`pk-sec${alt}`}><div className="pk-wrap"><figure className="pk-bigquote" style={{ margin: '0 auto' }}><p>« {st.text} »</p>{st.author && <cite>— {st.author}</cite>}</figure></div></section>;
+    case 'rich-text':
+      return <section data-section="rich-text" className={`pk-sec${alt}`}><div className="pk-wrap"><div className="pk-rich">{st.title && <h2>{st.title}</h2>}<Rich text={String(st.text)} /></div></div></section>;
+    case 'video': {
+      const src = embedUrl(String(st.url || ''));
+      return <section data-section="video" className={`pk-sec${alt}`}><div className="pk-wrap" style={{ maxWidth: 960 }}><Head title={st.title} subtitle={st.text} />
+        {src ? <div className="pk-video"><iframe src={src} title={st.title || 'Vidéo'} loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" /></div> : <p className="pk-note">Vidéo indisponible.</p>}
+      </div></section>;
+    }
+    case 'location':
+      return <section data-section="location" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} />
+        <div className="pk-loc" style={st.map === false ? { gridTemplateColumns: '1fr' } : undefined}>
+          <dl>
+            <dt>Adresse</dt><dd>{st.address}</dd>
+            {st.hours && <><dt>Horaires</dt><dd>{st.hours}</dd></>}
+            {st.phone && <><dt>Téléphone</dt><dd><a href={`tel:${String(st.phone).replace(/[^+\d]/g, '')}`}>{st.phone}</a></dd></>}
+            {st.email && <><dt>E-mail</dt><dd><a href={`mailto:${st.email}`}>{st.email}</a></dd></>}
+          </dl>
+          {st.map !== false && <iframe title={`Carte : ${st.address}`} loading="lazy" referrerPolicy="no-referrer" src={`https://maps.google.com/maps?q=${encodeURIComponent(String(st.address))}&z=15&output=embed`} />}
         </div>
       </div></section>;
+    case 'image-full':
+      return <section data-section="image-full" className={`pk-imgfull${st.height === 'grande' ? ' grande' : ''}`}><figure><img src={st.image} alt={st.caption || ''} loading="lazy" />{st.caption && <figcaption>{st.caption}</figcaption>}</figure></section>;
     case 'faq':
-      return <section data-section="faq"><div style={wrap}>
-        {st.title && <h2 style={h2(hf)}>{st.title}</h2>}
-        {(st.items as S[]).map((it, i) => <details key={i} style={{ borderBottom: '1px solid rgba(0,0,0,.1)', padding: '12px 0' }}><summary style={{ fontWeight: 700, cursor: 'pointer' }}>{it.q}</summary><p style={{ lineHeight: 1.6 }}>{it.a}</p></details>)}
+      return <section data-section="faq" className={`pk-sec${alt}`}><div className="pk-wrap pk-faq" style={{ maxWidth: 820 }}><Head title={st.title} />
+        {(st.items as S[]).map((it, i) => <details key={i}><summary>{it.q}</summary><p>{it.a}</p></details>)}
       </div></section>;
     case 'cta':
-      return <section data-section="cta" style={{ background: 'rgba(0,0,0,.04)' }}><div style={{ ...wrap, textAlign: 'center' }}>
-        <h2 style={h2(hf)}>{st.title}</h2>{st.text && <p>{st.text}</p>}<a href={st.href} style={button}>{st.label}</a>
+      return <section data-section="cta" className="pk-sec"><div className="pk-wrap"><div className="pk-cta">
+        <h2>{st.title}</h2>{st.text && <p>{st.text}</p>}<a className="pk-btn" href={to(st.href, ctx)}>{st.label}</a>
+      </div></div></section>;
+    case 'newsletter':
+      return <section data-section="newsletter" className={`pk-sec pk-newsletter${alt}`}><div className="pk-wrap"><Head title={st.title} subtitle={st.text} />
+        {site.status === 'demo'
+          ? <p data-simule="formulaire" className="pk-note" style={{ maxWidth: 520, margin: '0 auto' }}>Inscription de démonstration : désactivée sur ce site d&apos;exemple.</p>
+          : <LeadForm kind="newsletter" siteSlug={ctx.siteSlug} buttonLabel={st.buttonLabel} />}
       </div></section>;
     case 'contact':
-      return <section data-section="contact"><div style={wrap}>
-        <h2 style={h2(hf)}>{st.title}</h2>{st.text && <p>{st.text}</p>}
+      return <section data-section="contact" className={`pk-sec${alt}`}><div className="pk-wrap" style={{ maxWidth: 760 }}><Head title={st.title} subtitle={st.text} />
         {site.status === 'demo'
-          ? <p data-simule="formulaire" style={{ padding: 16, borderRadius: 'var(--radius)', background: 'rgba(0,0,0,.05)' }}>Formulaire de démonstration : les envois sont désactivés sur ce site d&apos;exemple.</p>
-          : <p data-a-venir="formulaire" style={{ padding: 16, borderRadius: 'var(--radius)', background: 'rgba(0,0,0,.05)' }}>Formulaire en cours de raccordement.</p>}
+          ? <p data-simule="formulaire" className="pk-note">Formulaire de démonstration : les envois sont désactivés sur ce site d&apos;exemple.</p>
+          : <div style={{ display: 'flex', justifyContent: 'center' }}><LeadForm kind="contact" siteSlug={ctx.siteSlug} withPhone={st.phone !== false} buttonLabel={st.buttonLabel} /></div>}
       </div></section>;
     case 'blog-list':
-      return <section data-section="blog-list"><div style={wrap}>
-        {st.title && <h2 style={h2(hf)}>{st.title}</h2>}
-        {articles.length === 0 ? <p>Aucun article pour le moment.</p> :
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 20 }}>
-            {articles.slice(0, Number(st.limit) || 3).map((a) => <a key={a.slug} href={`/blog/${a.slug}`} style={{ color: 'inherit', textDecoration: 'none', border: '1px solid rgba(0,0,0,.08)', borderRadius: 'var(--radius)', padding: 20 }}>
-              <small style={{ opacity: .6 }}>{a.date}</small><h3 style={{ fontFamily: hf, margin: '6px 0' }}>{a.title}</h3><p style={{ margin: 0 }}>{a.excerpt}</p>
-            </a>)}
-          </div>}
+      return <section data-section="blog-list" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} />
+        {data.articles.length === 0 ? <p style={{ textAlign: 'center' }}>Aucun article pour le moment.</p> :
+          <div className="pk-grid">{data.articles.slice(0, Number(st.limit) || 3).map((a) => <a key={a.slug} href={to(`/blog/${a.slug}`, ctx)} className="pk-card" style={{ textDecoration: 'none' }}>
+            <small style={{ opacity: .6 }}>{a.date}</small><h3 style={{ margin: '6px 0' }}>{a.title}</h3><p>{a.excerpt}</p>
+          </a>)}</div>}
       </div></section>;
+    case 'property-list': {
+      const list = (data.properties || []).filter((p) => !st.transaction || p.transaction === st.transaction).slice(0, Number(st.limit) || 6);
+      return <section data-section="property-list" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} />
+        {st.search && <form className="pk-search" method="get"><input className="pk-input" name="q" defaultValue={data.query || ''} placeholder="Quartier, type de bien, référence…" aria-label="Rechercher un bien" /><button className="pk-btn">Rechercher</button></form>}
+        {list.length === 0 ? <p style={{ textAlign: 'center' }}>{data.query ? 'Aucun bien ne correspond à cette recherche.' : 'Aucun bien publié pour le moment.'}</p>
+          : <div className="pk-grid" style={{ ['--min' as string]: '280px' }}>{list.map((p) => <PropertyCard key={p.id} p={p} ctx={ctx} />)}</div>}
+      </div></section>;
+    }
     default:
       return null;
   }
 }
 
-function Shell({ site, children }: { site: PublicSite; children: React.ReactNode }) {
-  const nav = site.content.pages.filter((p) => !p.path.includes('/'));
-  return <div style={themeStyle(site)}>
-    {site.status === 'demo' && <div data-bandeau="demo" style={{ background: '#111', color: '#fff', padding: '10px 20px', fontSize: 14, display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+function Shell({ site, ctx, children }: { site: PublicSite; ctx: RenderCtx; children: React.ReactNode }) {
+  const nav = site.content.pages.filter((p) => p.path && !p.path.includes('/'));
+  const links = nav.map((p) => <a key={p.path} href={to(`/${p.path}`, ctx)}>{p.title}</a>);
+  const f = site.content.footer;
+  return <div className="pk" style={themeStyle(site)}>
+    <style dangerouslySetInnerHTML={{ __html: CSS }} />
+    {site.status === 'demo' && <div data-bandeau="demo" className="pk-demo">
       <span>Site de démonstration : contenus d&apos;exemple, formulaires désactivés.</span>
       <DemoInterestForm />
     </div>}
-    <header style={{ borderBottom: '1px solid rgba(0,0,0,.08)' }}><div style={{ ...wrap, padding: '18px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
-      <a href="/" style={{ fontFamily: site.content.theme.headingFont, fontWeight: 800, fontSize: 22, color: 'var(--c-primary)', textDecoration: 'none' }}>{site.content.name}</a>
-      <nav style={{ display: 'flex', gap: 18 }}>{nav.filter((p) => p.path).map((p) => <a key={p.path} href={`/${p.path}`} style={{ color: 'inherit' }}>{p.title}</a>)}</nav>
+    <header className="pk-header"><div className="pk-wrap">
+      <a href={to('/', ctx)} className="pk-logo">{site.content.name}</a>
+      <nav className="pk-nav">{links}</nav>
+      {links.length > 0 && <details className="pk-burger"><summary aria-label="Menu">☰</summary><nav>{links}</nav></details>}
     </div></header>
     <main>{children}</main>
-    <footer style={{ borderTop: '1px solid rgba(0,0,0,.08)' }}><div style={{ ...wrap, padding: '28px 20px', fontSize: 14, opacity: .75 }}>
-      {site.content.footer?.text}{site.content.footer?.email && <> · <a href={`mailto:${site.content.footer.email}`}>{site.content.footer.email}</a></>}
+    <footer className="pk-footer"><div className="pk-wrap">
+      <div className="cols">
+        <div><div className="pk-logo" style={{ color: '#fff' }}>{site.content.name}</div>{f?.text && <p style={{ opacity: .8 }}>{f.text}</p>}</div>
+        {nav.length > 0 && <div><strong>Pages</strong><div style={{ display: 'grid', gap: 8, marginTop: 12 }}>{links}</div></div>}
+        {f?.email && <div><strong>Contact</strong><p><a href={`mailto:${f.email}`}>{f.email}</a></p></div>}
+      </div>
+      <div className="legal">© {new Date().getFullYear()} {site.content.name}</div>
     </div></footer>
   </div>;
 }
 
-export function SitePage({ site, page, articles }: { site: PublicSite; page: PageDef; articles: ArticleSummary[] }) {
-  return <Shell site={site}>{page.sections.map((s) => <Section key={s.id} s={s} site={site} articles={articles} />)}</Shell>;
+export function SitePage({ site, page, articles, properties, query, ctx = {} }: { site: PublicSite; page: PageDef; articles: ArticleSummary[]; properties?: PublicProperty[]; query?: string; ctx?: RenderCtx }) {
+  const data: SectionData = { articles, properties, query };
+  return <Shell site={site} ctx={ctx}>{page.sections.map((s, i) => <Section key={s.id} s={s} site={site} data={data} ctx={ctx} index={i} />)}</Shell>;
 }
 
-export function ArticlePage({ site, article }: { site: PublicSite; article: { title: string; date: string; body: string } }) {
-  return <Shell site={site}><article style={{ ...wrap, maxWidth: 760 }}>
+export function ArticlePage({ site, article, ctx = {} }: { site: PublicSite; article: { title: string; date: string; body: string }; ctx?: RenderCtx }) {
+  return <Shell site={site} ctx={ctx}><article className="pk-sec"><div className="pk-wrap pk-rich">
     <small style={{ opacity: .6 }}>{article.date}</small>
-    <h1 style={{ fontFamily: site.content.theme.headingFont, color: 'var(--c-primary)' }}>{article.title}</h1>
-    <div style={{ whiteSpace: 'pre-line', lineHeight: 1.7 }}>{article.body}</div>
-  </article></Shell>;
+    <h1 style={{ color: 'var(--c-primary)', fontSize: 'clamp(30px,5vw,46px)', margin: '8px 0 24px' }}>{article.title}</h1>
+    <Rich text={article.body} />
+  </div></article></Shell>;
+}
+
+export function PropertyPage({ site, property: p, ctx = {} }: { site: PublicSite; property: PublicProperty; ctx?: RenderCtx }) {
+  const where = [p.location?.area, p.location?.city].filter(Boolean).join(', ');
+  return <Shell site={site} ctx={ctx}><article className="pk-sec" data-bien={p.slug}><div className="pk-wrap">
+    <a href={to('/biens', ctx)} style={{ opacity: .7 }}>← Tous les biens</a>
+    <h1 style={{ color: 'var(--c-primary)', fontSize: 'clamp(30px,5vw,46px)', margin: '12px 0 8px' }}>{p.title}</h1>
+    <p style={{ opacity: .75, margin: 0 }}>{[where, p.reference ? `Réf. ${p.reference}` : ''].filter(Boolean).join(' · ')}</p>
+    <p className="pk-price" style={{ fontSize: 26 }}>{formatPrice(p)}</p>
+    {p.images?.length > 0 && <div className="pk-gallery" style={{ margin: '24px 0' }}>{p.images.slice(0, 12).map((img, i) => <figure key={i}><img src={img.url} alt={img.alt || p.title} loading="lazy" /></figure>)}</div>}
+    <div style={{ display: 'grid', gap: 40, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,320px),1fr))', alignItems: 'start' }}>
+      <div className="pk-rich" style={{ margin: 0 }}>
+        <p style={{ fontWeight: 600 }}>{[p.bedrooms != null ? `${p.bedrooms} chambre(s)` : '', p.bathrooms != null ? `${p.bathrooms} salle(s) de bain` : '', p.size ? `${p.size} ${p.sizeUnit}` : ''].filter(Boolean).join(' · ')}</p>
+        {p.summary && <p>{p.summary}</p>}
+        {p.description && <Rich text={p.description} />}
+      </div>
+      <div className="pk-card"><h3>Ce bien vous intéresse ?</h3>
+        {site.status === 'demo'
+          ? <p data-simule="formulaire">Demande de démonstration : désactivée sur ce site d&apos;exemple.</p>
+          : <LeadForm kind="property" siteSlug={ctx.siteSlug} propertyId={p.id} buttonLabel="Demander une visite" />}
+      </div>
+    </div>
+  </div></article></Shell>;
 }

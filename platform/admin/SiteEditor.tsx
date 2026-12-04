@@ -12,14 +12,27 @@ export interface EditorSite {
   unpublishedChanges: boolean; draft: SiteContent; demo: { expiresAt: string; expired: boolean } | null;
 }
 
-const LONG = new Set(['text', 'subtitle', 'a']);
+const LONG = new Set(['text', 'subtitle', 'a', 'quote', 'features', 'hours']);
+/** Champs à choix : valeur → libellé. */
+const CHOICES: Record<string, Record<string, string>> = {
+  variant: { plein: 'Fond de couleur', centre: 'Centré, fond clair', image: 'Photo en fond', split: 'Texte + photo' },
+  imageSide: { right: 'droite', left: 'gauche' },
+  height: { moyenne: 'moyenne', grande: 'grande' },
+  transaction: { '': 'toutes', rent: 'location', sale: 'vente' },
+};
+const BOOLEANS = new Set(['map', 'phone', 'highlighted', 'search']);
 const FONTS: Record<string, string> = {
   'Serif classique': "Georgia, 'Times New Roman', serif", 'Didot (élégant)': "'Didot', Georgia, serif",
   'Sans moderne': "'Helvetica Neue', Arial, sans-serif", 'Avenir': "'Avenir Next', 'Helvetica Neue', Arial, sans-serif", 'Système': 'system-ui, sans-serif',
 };
 const FIELD_LABELS: Record<string, string> = {
   title: 'Titre', subtitle: 'Sous-titre', ctaLabel: 'Texte du bouton', ctaHref: 'Lien du bouton', image: 'Image (https://…)', text: 'Texte',
-  imageSide: 'Image à', items: 'Éléments', q: 'Question', a: 'Réponse', label: 'Texte du bouton', href: 'Lien', limit: 'Nombre d\'articles',
+  imageSide: 'Image à', items: 'Éléments', q: 'Question', a: 'Réponse', label: 'Texte du bouton', href: 'Lien', limit: 'Nombre maximum',
+  variant: 'Style', eyebrow: 'Petite ligne au-dessus du titre', secondaryLabel: 'Texte du 2e bouton', secondaryHref: 'Lien du 2e bouton',
+  icon: 'Icône (emoji)', price: 'Prix', name: 'Nom', role: 'Fonction', caption: 'Légende', value: 'Chiffre', quote: 'Avis',
+  author: 'Auteur', rating: 'Note (1 à 5)', period: 'Période (ex. / mois)', features: 'Avantages (un par ligne)', highlighted: 'Mettre en avant',
+  url: 'Adresse de la vidéo (YouTube, Vimeo)', address: 'Adresse', hours: 'Horaires (une ligne par jour)', phone: 'Téléphone', email: 'E-mail',
+  map: 'Afficher la carte', buttonLabel: 'Texte du bouton', linkLabel: 'Texte du lien', height: 'Hauteur', transaction: 'Type', search: 'Recherche',
 };
 
 /** Retire les champs facultatifs laissés vides (un lien vide serait refusé par la validation). */
@@ -30,8 +43,9 @@ function clean(draft: SiteContent): SiteContent {
 function Field({ name, value, onChange }: { name: string; value: unknown; onChange: (v: unknown) => void }) {
   const id = `f-${name}-${Math.random().toString(36).slice(2, 7)}`;
   const text = FIELD_LABELS[name] || name;
-  if (name === 'imageSide') return <div><label className={label} htmlFor={id}>{text}</label><select id={id} className={input} value={String(value || 'right')} onChange={(e) => onChange(e.target.value)}><option value="right">droite</option><option value="left">gauche</option></select></div>;
-  if (typeof value === 'number') return <div><label className={label} htmlFor={id}>{text}</label><input id={id} className={input} type="number" min={1} max={12} value={value} onChange={(e) => onChange(Number(e.target.value))} /></div>;
+  if (CHOICES[name]) return <div><label className={label} htmlFor={id}>{text}</label><select id={id} className={input} value={String(value ?? '')} onChange={(e) => onChange(e.target.value)}>{Object.entries(CHOICES[name]).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>;
+  if (BOOLEANS.has(name) || typeof value === 'boolean') return <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} />{text}</label>;
+  if (typeof value === 'number' || name === 'rating') return <div><label className={label} htmlFor={id}>{text}</label><input id={id} className={input} type="number" min={1} max={name === 'rating' ? 5 : 48} value={value === '' || value == null ? '' : Number(value)} onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))} /></div>;
   const v = String(value ?? '');
   return <div><label className={label} htmlFor={id}>{text}</label>{LONG.has(name) || v.length > 90
     ? <textarea id={id} className={input} rows={3} value={v} onChange={(e) => onChange(e.target.value)} />

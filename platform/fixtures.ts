@@ -33,7 +33,7 @@ export async function buildFixtures(now = new Date(), base = 'localhost:3000'): 
     preset: { id: 'immobilier', version: 1 }, status: 'active', locale: 'fr',
     modules: [{ id: 'blog', version: 1, enabled: true, settings: { source: 'exemple', sample: [
       { slug: 'acheter-a-dubai-etapes', title: 'Acheter à Dubaï : les étapes', excerpt: 'Article fictif de test.', body: 'Contenu fictif.', date: '2026-11-28' },
-    ] } }],
+    ] } }, { id: 'property', version: 1, enabled: true, settings: {} }],
     draft: content, published: { version: 1, publishedAt: at, content }, createdAt: at, updatedAt: at,
   };
   await store.transaction(async (tx) => {

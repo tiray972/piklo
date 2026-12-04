@@ -40,16 +40,16 @@ describe('serveur MCP', () => {
     expect(created.data.url).toBe('https://salon-iris.piklo.test');
     const siteId = created.data.siteId;
     const site = await call('get_site', { siteId });
-    const hero = site.data.draft.pages[0].sections[0];
+    const hero = site.data.draft.pages[0].sections.find((x: { type: string }) => x.type === 'hero');
     await call('update_section', { siteId, page: '', sectionId: hero.id, settings: { title: 'Bienvenue chez Iris' } });
     const added = await call('add_section', { siteId, page: '', type: 'cta', settings: { title: 'Réserver', label: 'Appeler', href: 'tel:+33100000000' }, position: 1 });
     expect(added.data.sectionId).toBeTruthy();
     expect((await call('update_theme', { siteId, accent: '#aa0000', radius: 4 })).data.theme.accent).toBe('#aa0000');
     let pub = await resolveHost(store, 'salon-iris.piklo.test');
-    expect(pub.kind === 'site' && pub.site.content.pages[0].sections[0].settings.title).toBe('Salon Iris');
+    expect(pub.kind === 'site' && pub.site.content.pages[0].sections.find((x) => x.type === 'hero')?.settings.title).toBe('Salon Iris');
     expect((await call('publish_site', { siteId })).data.version).toBe(2);
     pub = await resolveHost(store, 'salon-iris.piklo.test');
-    expect(pub.kind === 'site' && pub.site.content.pages[0].sections[0].settings.title).toBe('Bienvenue chez Iris');
+    expect(pub.kind === 'site' && pub.site.content.pages[0].sections.find((x) => x.type === 'hero')?.settings.title).toBe('Bienvenue chez Iris');
     expect(pub.kind === 'site' && pub.site.content.pages[0].sections[1].type).toBe('cta');
   });
 

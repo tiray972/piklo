@@ -4,6 +4,13 @@ Le projet Vercel `e-com-maker` est relié au dépôt `tiray972/piklo`. Le back-o
 `https://e-com-maker.vercel.app/admin/connexion` lorsque Vercel déploie le lot 2 depuis `main`.
 Les variables `PLATFORM_STORE=firestore` et `NEXUS_API_URL` sont configurées pour la production.
 
+## Un seul dépôt, un seul projet Vercel
+
+Le back-office, l'API, le serveur MCP et le rendu public des sites sont la même application Next.js : le rendu choisit le
+site d'après le nom d'hôte (`middleware.ts`). Pas de second dépôt : il dupliquerait le registre des sections, le thème et
+le modèle de données, qui divergeraient. En attendant le domaine, chaque site est en ligne sur `/s/<slug>` de
+l'application.
+
 ## Domaine des sites publics
 
 Chaque site reçoit `<slug>.<domaine>` (ex. `salon-iris.<domaine>`). Le domaine joker pour les sites générés reste à
@@ -30,6 +37,7 @@ Les domaines propres d'un client (`www.boulangerie-martin.fr`) viendront ensuite
 | `NEXUS_API_URL` | adresse de nexus-core en production (ex. `https://nexus-core-ecru.vercel.app`) | non |
 | `PLATFORM_APP_HOSTS` | `app.<domaine>` (les adresses `*.vercel.app` du déploiement sont ajoutées d'office) | non |
 | `PLATFORM_SITES_BASE_HOST` | `<domaine>` | non |
+| `PIKLO_ALLOWED_WORKSPACES` | ids des workspaces Nexus autorisés (mode agence), séparés par des virgules ; vide = tous | non |
 | `NEXT_PUBLIC_FIREBASE_*` | ancien prototype boutique (pages `/`, `/auth`, `/dashboard`) : piklo-3edb2 | non |
 
 Ne jamais mettre `builder-next-97206` : `next.config.js` et le noyau refusent de démarrer.

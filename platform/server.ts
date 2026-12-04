@@ -45,3 +45,14 @@ export async function resolvePublic(host: string, accessCode: string | null) {
   const { resolveHost } = await import('./core/sites');
   return JSON.parse(JSON.stringify(await resolveHost(getStore(), host, { accessCode }))) as Awaited<ReturnType<typeof resolveHost>>;
 }
+
+/** Adresse /s/<slug> de l'application : nom d'hôte principal (vérifié) du site qui porte ce slug, sinon null. */
+export async function hostForSlug(slug: string): Promise<string | null> {
+  if (!/^[a-z0-9-]{1,40}$/.test(slug)) return null;
+  const reader = getStore();
+  const [site] = await reader.find<{ siteId: string; slug: string }>('sites', 'slug', slug, 1);
+  if (!site || site.slug !== slug) return null;
+  const domains = await reader.find<{ hostname: string; siteId: string; status: string; canonical?: boolean }>('domains', 'siteId', site.siteId, 20);
+  const ok = domains.filter((d) => d.siteId === site.siteId && d.status === 'verified');
+  return (ok.find((d) => d.canonical) ?? ok[0])?.hostname ?? null;
+}

@@ -11,23 +11,55 @@ const image = z.string().trim().max(500).regex(/^(\/[^\s]*|https:\/\/[^\s]+)$/, 
 
 export const SECTION_SCHEMAS = {
   hero: z.object({
-    title: text(120).min(1), subtitle: text(300).optional(),
-    ctaLabel: text(40).optional(), ctaHref: href.optional(), image: image.optional(),
+    variant: z.enum(['plein', 'centre', 'image', 'split']).default('plein'),
+    eyebrow: text(60).optional(), title: text(120).min(1), subtitle: text(300).optional(),
+    ctaLabel: text(40).optional(), ctaHref: href.optional(),
+    secondaryLabel: text(40).optional(), secondaryHref: href.optional(), image: image.optional(),
   }),
   'text-image': z.object({
     title: text(120).min(1), text: text(2000).min(1), image: image.optional(),
     imageSide: z.enum(['left', 'right']).default('right'),
   }),
   features: z.object({
-    title: text(120).optional(),
-    items: z.array(z.object({ title: text(80).min(1), text: text(400).min(1) })).min(1).max(6),
+    title: text(120).optional(), subtitle: text(300).optional(),
+    items: z.array(z.object({ icon: text(4).optional(), title: text(80).min(1), text: text(400).min(1) })).min(1).max(9),
   }),
   faq: z.object({
     title: text(120).optional(),
     items: z.array(z.object({ q: text(200).min(1), a: text(1200).min(1) })).min(1).max(12),
   }),
   cta: z.object({ title: text(120).min(1), text: text(400).optional(), label: text(40).min(1), href }),
-  contact: z.object({ title: text(120).min(1), text: text(400).optional() }),
+  contact: z.object({ title: text(120).min(1), text: text(400).optional(), phone: z.boolean().default(true), buttonLabel: text(30).default('Envoyer') }),
+  banner: z.object({ text: text(160).min(1), linkLabel: text(40).optional(), href: href.optional() }),
+  logos: z.object({ title: text(120).optional(), items: z.array(z.object({ name: text(60).min(1), image: image.optional() })).min(1).max(12) }),
+  stats: z.object({ title: text(120).optional(), items: z.array(z.object({ value: text(20).min(1), label: text(80).min(1) })).min(1).max(6) }),
+  services: z.object({
+    title: text(120).optional(), subtitle: text(300).optional(),
+    items: z.array(z.object({ icon: text(4).optional(), title: text(80).min(1), text: text(400).optional(), price: text(40).optional(), image: image.optional() })).min(1).max(12),
+  }),
+  steps: z.object({ title: text(120).optional(), items: z.array(z.object({ title: text(80).min(1), text: text(400).min(1) })).min(1).max(6) }),
+  testimonials: z.object({
+    title: text(120).optional(),
+    items: z.array(z.object({ quote: text(600).min(1), author: text(80).min(1), role: text(80).optional(), rating: z.number().int().min(1).max(5).optional() })).min(1).max(9),
+  }),
+  pricing: z.object({
+    title: text(120).optional(), subtitle: text(300).optional(),
+    items: z.array(z.object({
+      name: text(60).min(1), price: text(30).min(1), period: text(30).optional(), features: text(1000).optional(),
+      ctaLabel: text(40).optional(), ctaHref: href.optional(), highlighted: z.boolean().default(false),
+    })).min(1).max(4),
+  }),
+  team: z.object({ title: text(120).optional(), items: z.array(z.object({ name: text(80).min(1), role: text(80).optional(), image: image.optional() })).min(1).max(12) }),
+  gallery: z.object({ title: text(120).optional(), items: z.array(z.object({ image, caption: text(120).optional() })).min(1).max(24) }),
+  quote: z.object({ text: text(500).min(1), author: text(80).optional() }),
+  'rich-text': z.object({ title: text(120).optional(), text: text(8000).min(1) }),
+  video: z.object({ title: text(120).optional(), url: z.string().trim().max(300).regex(/^https:\/\/(www\.)?(youtube\.com|youtu\.be|vimeo\.com|player\.vimeo\.com)\/[^\s]+$/, 'Vidéo YouTube ou Vimeo'), text: text(400).optional() }),
+  location: z.object({
+    title: text(120).optional(), address: text(200).min(1), hours: text(600).optional(),
+    phone: text(40).optional(), email: text(200).optional(), map: z.boolean().default(true),
+  }),
+  newsletter: z.object({ title: text(120).min(1), text: text(300).optional(), buttonLabel: text(30).default('Je m\'inscris') }),
+  'image-full': z.object({ image, caption: text(200).optional(), height: z.enum(['moyenne', 'grande']).default('moyenne') }),
   /** Fournie par le module « blog ». */
   'blog-list': z.object({ title: text(120).optional(), limit: z.number().int().min(1).max(12).default(3) }),
   /** Fournie par le module « biens » : annonces publiées du site, avec recherche facultative. */
@@ -42,24 +74,54 @@ export const isSectionType = (t: string): t is SectionType => t in SECTION_SCHEM
 
 /** Réglages d'une section ajoutée vide (back-office, MCP) : valides tels quels, à personnaliser ensuite. */
 export const SECTION_DEFAULTS: Record<SectionType, Record<string, unknown>> = {
-  hero: { title: 'Titre principal', subtitle: 'Une phrase qui dit ce que vous faites et pour qui.', ctaLabel: 'Nous contacter', ctaHref: '/contact' },
+  hero: { variant: 'plein', eyebrow: '', title: 'Titre principal', subtitle: 'Une phrase qui dit ce que vous faites et pour qui.', ctaLabel: 'Nous contacter', ctaHref: '/contact', secondaryLabel: '', secondaryHref: '', image: '' },
   'text-image': { title: 'Titre', text: 'Votre texte.', imageSide: 'right' },
-  features: { title: 'Nos atouts', items: [{ title: 'Atout', text: 'Description courte.' }] },
+  features: { title: 'Nos atouts', subtitle: '', items: [{ icon: '✨', title: 'Atout', text: 'Description courte.' }] },
+  banner: { text: 'Nouveau : prenez rendez-vous en ligne.', linkLabel: 'Réserver', href: '/contact' },
+  logos: { title: 'Ils nous font confiance', items: [{ name: 'Partenaire', image: '' }] },
+  stats: { title: '', items: [{ value: '15 ans', label: 'd\'expérience' }, { value: '1 200', label: 'clients' }, { value: '4,9/5', label: 'note moyenne' }] },
+  services: { title: 'Nos services', subtitle: '', items: [{ icon: '✂️', title: 'Service', text: 'Description courte.', price: 'dès 30 €', image: '' }] },
+  steps: { title: 'Comment ça marche', items: [{ title: 'Vous nous contactez', text: 'Par téléphone ou par le formulaire.' }, { title: 'Nous faisons le point', text: 'Un échange pour comprendre votre besoin.' }, { title: 'C\'est parti', text: 'Nous nous occupons de tout.' }] },
+  testimonials: { title: 'Ils en parlent', items: [{ quote: 'Un accueil et un travail impeccables.', author: 'Camille', role: 'Cliente', rating: 5 }] },
+  pricing: { title: 'Tarifs', subtitle: '', items: [{ name: 'Essentiel', price: '49 €', period: '/ mois', features: 'Premier avantage\nDeuxième avantage', ctaLabel: 'Choisir', ctaHref: '/contact', highlighted: false }] },
+  team: { title: 'L\'équipe', items: [{ name: 'Prénom Nom', role: 'Fonction', image: '' }] },
+  gallery: { title: 'Galerie', items: [{ image: 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=1200', caption: '' }] },
+  quote: { text: 'Une phrase forte qui résume votre engagement.', author: '' },
+  'rich-text': { title: 'Titre', text: 'Votre texte. Les lignes vides séparent les paragraphes ; **gras** possible.' },
+  video: { title: 'En vidéo', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', text: '' },
+  location: { title: 'Nous trouver', address: '1 rue de l\'Exemple, 75000 Paris', hours: 'Lun–Ven : 9 h – 18 h\nSam : 10 h – 16 h', phone: '', email: '', map: true },
+  newsletter: { title: 'Restez informé', text: 'Nos nouveautés, une fois par mois.', buttonLabel: 'Je m\'inscris' },
+  'image-full': { image: 'https://images.unsplash.com/photo-1497366811353-6870744d04b2?w=1600', caption: '', height: 'moyenne' },
   faq: { title: 'Questions fréquentes', items: [{ q: 'Question ?', a: 'Réponse.' }] },
   cta: { title: 'Un projet ?', text: 'Parlons-en.', label: 'Écrire', href: '/contact' },
-  contact: { title: 'Nous écrire' },
+  contact: { title: 'Nous écrire', text: '', phone: true, buttonLabel: 'Envoyer' },
   'blog-list': { title: 'Actualités', limit: 3 },
   'property-list': { title: 'Nos biens', limit: 6, search: false },
 };
 
 /** Description des sections pour les humains et les IA (libellé + champs). */
 export const SECTION_DOCS: Record<SectionType, { label: string; fields: string }> = {
-  hero: { label: 'Bandeau d\'accueil', fields: 'title (≤120, obligatoire), subtitle (≤300), ctaLabel (≤40), ctaHref (lien /chemin, https://, mailto:, tel:), image (/chemin ou https://)' },
+  hero: { label: 'Bandeau d\'accueil', fields: 'variant (plein | centre | image : photo en fond | split : texte + photo), eyebrow (≤60, petite ligne au-dessus du titre), title (≤120, obligatoire), subtitle (≤300), ctaLabel (≤40), ctaHref (lien /chemin, https://, mailto:, tel:), secondaryLabel / secondaryHref (2e bouton), image (/chemin ou https://)' },
   'text-image': { label: 'Texte et image', fields: 'title (≤120, obligatoire), text (≤2000, obligatoire), image, imageSide (left | right)' },
-  features: { label: 'Atouts / prestations', fields: 'title (≤120), items : 1 à 6 × { title (≤80), text (≤400) }' },
+  features: { label: 'Atouts', fields: 'title (≤120), subtitle (≤300), items : 1 à 9 × { icon (emoji), title (≤80), text (≤400) }' },
+  banner: { label: 'Bandeau d\'annonce', fields: 'text (≤160, obligatoire), linkLabel (≤40), href (lien)' },
+  logos: { label: 'Logos (clients, partenaires)', fields: 'title (≤120), items : 1 à 12 × { name (≤60), image (logo) }' },
+  stats: { label: 'Chiffres clés', fields: 'title (≤120), items : 1 à 6 × { value (≤20, ex. « 15 ans »), label (≤80) }' },
+  services: { label: 'Services / prestations (cartes)', fields: 'title (≤120), subtitle (≤300), items : 1 à 12 × { icon (emoji), title (≤80), text (≤400), price (≤40, ex. « dès 30 € »), image }' },
+  steps: { label: 'Étapes (comment ça marche)', fields: 'title (≤120), items : 1 à 6 × { title (≤80), text (≤400) } (numérotées)' },
+  testimonials: { label: 'Avis clients', fields: 'title (≤120), items : 1 à 9 × { quote (≤600), author (≤80), role (≤80), rating (1 à 5) }' },
+  pricing: { label: 'Tarifs / formules', fields: 'title (≤120), subtitle (≤300), items : 1 à 4 × { name, price (ex. « 49 € »), period (ex. « / mois »), features (une ligne par avantage), ctaLabel, ctaHref, highlighted (booléen : formule mise en avant) }' },
+  team: { label: 'Équipe', fields: 'title (≤120), items : 1 à 12 × { name (≤80), role (≤80), image (portrait) }' },
+  gallery: { label: 'Galerie photos', fields: 'title (≤120), items : 1 à 24 × { image (obligatoire), caption (≤120) }' },
+  quote: { label: 'Citation', fields: 'text (≤500, obligatoire), author (≤80)' },
+  'rich-text': { label: 'Texte libre', fields: 'title (≤120), text (≤8000, obligatoire ; ligne vide = nouveau paragraphe, **gras**, lignes « - » = liste)' },
+  video: { label: 'Vidéo', fields: 'title (≤120), url (YouTube ou Vimeo, obligatoire), text (≤400)' },
+  location: { label: 'Adresse, horaires et carte', fields: 'title (≤120), address (≤200, obligatoire), hours (≤600, une ligne par jour), phone, email, map (booléen : carte)' },
+  newsletter: { label: 'Inscription newsletter (→ CRM)', fields: 'title (≤120, obligatoire), text (≤300), buttonLabel (≤30)' },
+  'image-full': { label: 'Grande image', fields: 'image (obligatoire), caption (≤200), height (moyenne | grande)' },
   faq: { label: 'Questions fréquentes', fields: 'title (≤120), items : 1 à 12 × { q (≤200), a (≤1200) }' },
   cta: { label: 'Appel à l\'action', fields: 'title (≤120, obligatoire), text (≤400), label (≤40, obligatoire), href (lien, obligatoire)' },
-  contact: { label: 'Contact', fields: 'title (≤120, obligatoire), text (≤400). Formulaire simulé sur une démo.' },
+  contact: { label: 'Formulaire de contact (→ CRM)', fields: 'title (≤120, obligatoire), text (≤400), phone (booléen : champ téléphone), buttonLabel (≤30). Simulé sur une démo ; sur un site actif, la demande va au CRM du workspace.' },
   'blog-list': { label: 'Derniers articles (module blog)', fields: 'title (≤120), limit (1 à 12)' },
   'property-list': { label: 'Biens publiés (module biens)', fields: 'title (≤120), limit (1 à 24), transaction (rent | sale, facultatif), search (booléen : champ de recherche)' },
 };
@@ -67,9 +129,16 @@ export const SECTION_DOCS: Record<SectionType, { label: string; fields: string }
 /** Section → module requis (une section d'un module désactivé n'est pas rendue). */
 export const SECTION_MODULE: Partial<Record<SectionType, string>> = { 'blog-list': 'blog', 'property-list': 'property' };
 
+/** Un champ facultatif laissé vide (« ») vaut « absent » : formulaires et réglages par défaut restent valides. */
+function dropEmpty(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(dropEmpty);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([, x]) => x !== '' && x !== undefined && x !== null).map(([k, x]) => [k, dropEmpty(x)]));
+  return v;
+}
+
 export function validateSection(type: string, settings: unknown): { ok: true; settings: Record<string, unknown> } | { ok: false; error: string } {
   if (!isSectionType(type)) return { ok: false, error: `Type de section inconnu : ${type}` };
-  const parsed = SECTION_SCHEMAS[type].safeParse(settings);
+  const parsed = SECTION_SCHEMAS[type].safeParse(dropEmpty(settings));
   if (!parsed.success) return { ok: false, error: `${type} : ${parsed.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join(' ; ')}` };
   return { ok: true, settings: parsed.data as Record<string, unknown> };
 }
