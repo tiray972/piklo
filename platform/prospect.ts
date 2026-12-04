@@ -26,6 +26,10 @@ export interface ProspectInput {
   phone?: string;
   address?: string;
   colors?: { primary?: string; accent?: string; background?: string; text?: string };
+  /** Visuel d'accueil (https) : photo de l'agence, de la vitrine, d'un bien… fournie ou trouvée pour le prospect. */
+  heroImage?: string;
+  /** Présentation courte du prospect (page « L'agence » / « Notre histoire ») : faits connus, jamais inventés. */
+  about?: string;
   accessCode?: string;
   expiresInDays?: number;
 }
@@ -76,6 +80,17 @@ export function personalize(content: SiteContent, p: ProspectInput): SiteContent
   const home = content.pages.find((page) => page.path === '');
 
   const hero = home?.sections.find((s) => s.type === 'hero');
+  const heroImage = cut(p.heroImage, 500);
+  if (hero && heroImage && /^https:\/\/[^\s]+$/.test(heroImage)) {
+    hero.settings.image = heroImage;
+    if (hero.settings.variant !== 'image' && hero.settings.variant !== 'split') hero.settings.variant = 'image';
+  }
+  const about = cut(p.about, 600);
+  if (about) {
+    const story = all.find((s) => s.type === 'text-image' && /histoire|agence|propos/i.test(String(s.settings.title || '')))
+      ?? all.find((s) => s.type === 'text-image');
+    if (story) story.settings.text = about;
+  }
   if (hero) {
     if (p.headline) hero.settings.title = cut(p.headline, 120);
     if (p.subtitle) hero.settings.subtitle = cut(p.subtitle, 300);

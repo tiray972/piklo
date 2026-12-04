@@ -22,6 +22,6 @@ export default async function Apercu(props: { params: Promise<{ siteId: string; 
   const page = pageFor(view, path.join('/'));
   if (!page) notFound();
   const blog = view.modules.find((m: { id: string }) => m.id === 'blog');
-  const articles = blog && page.sections.some((s) => s.type === 'blog-list') ? await blogSource(blog.settings).list(12) : [];
+  const articles = blog && page.sections.some((s) => s.type === 'blog-list') ? await blogSource(blog.settings, fetch, process.env, { reader: getStore(), siteId: site.siteId }).list(12) : [];
   return <SitePage site={view} page={page} articles={articles} ctx={{ preview: true }} />;
 }

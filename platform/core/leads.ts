@@ -18,7 +18,11 @@ import { PlatformError, siteCol, type PlatformStore, type StoreReader, type Stor
 import type { Domain, PlatformEvent, Site } from './types';
 
 export type LeadStatus = 'pending' | 'sent' | 'simulated';
-export type LeadForm = 'contact' | 'annonce' | 'newsletter';
+export type LeadForm = 'contact' | 'annonce' | 'newsletter' | 'rendez-vous';
+
+/** Créneau demandé (section « Prise de rendez-vous ») : une DEMANDE à confirmer par l'équipe, pas une réservation ferme. */
+export interface Appointment { motif?: string; date: string; slot?: 'matin' | 'midi' | 'apres-midi' | 'soir' }
+const SLOT_LABELS: Record<string, string> = { matin: 'Matin', midi: 'Midi', 'apres-midi': 'Après-midi', soir: 'Soir' };
 
 const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'] as const;
 type Utm = Partial<Record<(typeof UTM_KEYS)[number], string>>;
@@ -34,6 +38,8 @@ export interface Lead {
   message?: string;
   /** Bien concerné (copie au moment de la demande). */
   property?: { id: string; slug: string; title: string; reference?: string };
+  /** Rendez-vous demandé (formulaire « rendez-vous »). */
+  appointment?: Appointment;
   /** Chemin de la page d'origine sur le site (sans domaine ni paramètres). */
   page?: string;
   utm: Utm;
@@ -118,8 +124,23 @@ export async function crmStatus(reader: StoreReader, workspaceId: string, siteId
 export interface LeadInput {
   name?: unknown; email?: unknown; phone?: unknown; message?: unknown;
   propertyId?: unknown; page?: unknown; utm?: unknown;
-  /** « newsletter » : inscription (e-mail seul) ; sinon contact ou demande sur un bien. */
+  /** « newsletter » : inscription (e-mail seul) ; « rendez-vous » : demande de créneau ; sinon contact ou demande sur un bien. */
   kind?: unknown;
+  appointment?: unknown;
+}
+
+/** Valide un créneau demandé : date AAAA-MM-JJ entre aujourd'hui et +180 jours, créneau et motif fermés/courts. */
+export function parseAppointment(raw: unknown, now = new Date()): Appointment {
+  const a = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const date = String(a.date || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T12:00:00Z`))) throw new PlatformError('INVALID', 'Date du rendez-vous invalide');
+  const today = now.toISOString().slice(0, 10);
+  const max = new Date(now.getTime() + 180 * 86_400_000).toISOString().slice(0, 10);
+  if (date < today || date > max) throw new PlatformError('INVALID', 'Date du rendez-vous hors période (aujourd\'hui à 6 mois)');
+  const slot = a.slot == null || a.slot === '' ? undefined : String(a.slot);
+  if (slot && !SLOT_LABELS[slot]) throw new PlatformError('INVALID', 'Créneau inconnu');
+  const motif = clip(a.motif, 80);
+  return JSON.parse(JSON.stringify({ motif, date, slot }));
 }
 
 /** Enregistre la demande (transaction). L'envoi au CRM se fait ensuite, hors transaction (`deliverLead`). */
@@ -136,6 +157,7 @@ export async function recordLead(store: PlatformStore, siteId: string, input: Le
   const utmIn = (input.utm && typeof input.utm === 'object' ? input.utm : {}) as Record<string, unknown>;
   const utm: Utm = {};
   for (const k of UTM_KEYS) { const v = clip(utmIn[k], 120); if (v && /^[\w .:/@+-]+$/.test(v)) utm[k] = v; }
+  const appointment = input.kind === 'rendez-vous' ? parseAppointment(input.appointment, now) : undefined;
 
   return store.transaction(async (tx) => {
     const site = await tx.get<Site>('sites', siteId);
@@ -148,8 +170,8 @@ export async function recordLead(store: PlatformStore, siteId: string, input: Le
       property = JSON.parse(JSON.stringify({ id: p.id, slug: p.slug, title: p.title, reference: p.reference }));
     }
     const lead: Lead = JSON.parse(JSON.stringify({
-      id: newId('dem_'), siteId, form: property ? 'annonce' : input.kind === 'newsletter' ? 'newsletter' : 'contact', createdAt: nowIso(now),
-      name, email, phone, message, property, page: page && page.startsWith('/') ? page.split('?')[0] : undefined, utm,
+      id: newId('dem_'), siteId, form: property ? 'annonce' : input.kind === 'newsletter' ? 'newsletter' : appointment ? 'rendez-vous' : 'contact', createdAt: nowIso(now),
+      name, email, phone, message, property, appointment, page: page && page.startsWith('/') ? page.split('?')[0] : undefined, utm,
       status: site.status === 'demo' ? 'simulated' : 'pending', attempts: 0, lastError: null, contactId: null, sentAt: null,
     }));
     tx.set(LEADS(siteId), lead.id, lead as unknown as Record<string, unknown>);
@@ -171,6 +193,11 @@ export function inboundPayload(lead: Lead, connection: CrmConnection) {
     answers['Bien'] = lead.property.title;
     answers['Identifiant du bien'] = lead.property.id;
     if (lead.property.reference) answers['Référence du bien'] = lead.property.reference;
+  }
+  if (lead.appointment) {
+    answers['Rendez-vous demandé le'] = lead.appointment.date;
+    if (lead.appointment.slot) answers['Créneau'] = SLOT_LABELS[lead.appointment.slot] || lead.appointment.slot;
+    if (lead.appointment.motif) answers['Motif'] = lead.appointment.motif;
   }
   for (const [k, v] of Object.entries(lead.utm)) if (v) answers[k] = v;
   return {

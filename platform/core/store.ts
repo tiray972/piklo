@@ -25,7 +25,7 @@ export type RootCollection = (typeof COLLECTIONS)[number];
  * Le cloisonnement vient du chemin : une requête sur un site ne peut pas renvoyer les données d'un autre, même avec le
  * SDK Admin et même si un filtre est oublié.
  */
-export const SITE_COLLECTIONS = ['properties', 'leads', 'private'] as const;
+export const SITE_COLLECTIONS = ['properties', 'articles', 'leads', 'private'] as const;
 export type SiteCollection = (typeof SITE_COLLECTIONS)[number];
 export type ScopedCollection = `sites/${string}/${SiteCollection}`;
 export type Collection = RootCollection | ScopedCollection;

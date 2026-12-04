@@ -231,6 +231,36 @@ export async function setModuleEnabled(store: PlatformStore, workspaceId: string
   });
 }
 
+/** Réglages initiaux d'un module ajouté après la création du site. */
+const MODULE_DEFAULTS: Record<string, Record<string, unknown>> = { blog: { source: 'piklo' }, property: {} };
+
+/**
+ * Ajoute (ou réactive) un module sur un site existant : blog natif ou biens. Pour le blog, ajoute aussi au BROUILLON une
+ * page « blog » avec la liste des articles si le site n'en a pas (visible après publication).
+ */
+export async function enableModule(store: PlatformStore, workspaceId: string, siteId: string, moduleId: string, now = new Date()) {
+  if (!MODULE_DEFAULTS[moduleId]) throw new PlatformError('INVALID', `Module inconnu : ${moduleId}`);
+  return store.transaction(async (tx) => {
+    const site = await siteOf(tx, workspaceId, siteId);
+    const mod = site.modules.find((m) => m.id === moduleId);
+    if (mod) mod.enabled = true;
+    else site.modules = [...site.modules, { id: moduleId, version: 1, enabled: true, settings: { ...MODULE_DEFAULTS[moduleId] } }];
+    let pageAdded = false;
+    const listType = moduleId === 'blog' ? 'blog-list' : 'property-list';
+    const path = moduleId === 'blog' ? 'blog' : 'biens';
+    if (!site.draft.pages.some((p) => p.sections.some((x) => x.type === listType)) && !site.draft.pages.some((p) => p.path === path)) {
+      site.draft.pages = [...site.draft.pages, { path, title: moduleId === 'blog' ? 'Actualités' : 'Biens', sections: [{
+        id: `${path}-liste`, type: listType, settings: moduleId === 'blog' ? { title: 'Actualités', limit: 12 } : { title: 'Nos biens', limit: 24, search: true },
+      }] }];
+      pageAdded = true;
+      site.draftRev = (site.draftRev ?? 0) + 1; // l'éditeur ouvert ailleurs rechargera avant d'écraser
+    }
+    site.updatedAt = nowIso(now);
+    tx.set('sites', siteId, site as unknown as Record<string, unknown>);
+    return { modules: site.modules.map((m) => ({ id: m.id, enabled: m.enabled })), pageAdded: pageAdded ? `/${path} (brouillon : à publier)` : null };
+  });
+}
+
 /** Démo → site actif (même siteId, même adresse) : la démo n'expire plus, les formulaires ne sont plus simulés. */
 export async function activateSite(store: PlatformStore, workspaceId: string, siteId: string, now = new Date()) {
   return store.transaction(async (tx) => {

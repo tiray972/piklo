@@ -1,10 +1,14 @@
 /**
  * Adaptateur du module blog (contrat v1). Le Builder lit, il n'écrit jamais dans les collections du Blog Engine.
- *  - « exemple » : articles d'exemple stockés dans les réglages du module (démos, données isolées) ;
+ *  - « piklo » : articles du site (`sites/<siteId>/articles`), écrits dans le back-office ou par le MCP ;
+ *  - « exemple » : les mêmes articles du site, puis les articles d'exemple des réglages du module (démos) ;
  *  - « blog-engine » : API publique de lecture du Blog Engine (GET /api/v1/articles, clé `articles:read` lue dans la
  *    variable d'environnement nommée par `keyEnv` ; la clé n'est jamais stockée dans le site).
  */
-export interface ArticleSummary { slug: string; title: string; excerpt: string; date: string }
+import { publicArticleBySlug, publicArticles } from '../core/articles';
+import type { StoreReader } from '../core/store';
+
+export interface ArticleSummary { slug: string; title: string; excerpt: string; date: string; image?: string; imageAlt?: string }
 export interface Article extends ArticleSummary { body: string }
 
 export interface BlogSource {
@@ -14,7 +18,10 @@ export interface BlogSource {
 
 type Settings = { source?: string; baseUrl?: string; keyEnv?: string; sample?: Article[] };
 
-export function blogSource(settings: Record<string, unknown>, fetcher: typeof fetch = fetch, env: NodeJS.ProcessEnv = process.env): BlogSource {
+/** Site courant (lecture des articles natifs) : siteId établi côté serveur, jamais fourni par le visiteur. */
+export interface BlogSite { reader: StoreReader; siteId: string }
+
+export function blogSource(settings: Record<string, unknown>, fetcher: typeof fetch = fetch, env: NodeJS.ProcessEnv = process.env, site?: BlogSite): BlogSource {
   const s = settings as Settings;
   if (s.source === 'blog-engine') {
     const base = String(s.baseUrl || '').replace(/\/$/, '');
@@ -41,9 +48,15 @@ export function blogSource(settings: Record<string, unknown>, fetcher: typeof fe
       },
     };
   }
-  const sample = Array.isArray(s.sample) ? s.sample : [];
+  const sample = s.source === 'exemple' && Array.isArray(s.sample) ? s.sample : [];
   return {
-    async list(limit) { return sample.slice(0, limit).map(({ body: _b, ...rest }) => rest); },
-    async get(slug) { return sample.find((a) => a.slug === slug) ?? null; },
+    async list(limit) {
+      const own = site ? await publicArticles(site.reader, site.siteId, limit) : [];
+      return [...own.map(({ body: _b, ...rest }) => rest), ...sample.map(({ body: _b, ...rest }) => rest)].slice(0, limit);
+    },
+    async get(slug) {
+      const own = site ? await publicArticleBySlug(site.reader, site.siteId, slug) : null;
+      return own ?? sample.find((a) => a.slug === slug) ?? null;
+    },
   };
 }

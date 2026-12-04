@@ -1,4 +1,4 @@
-// POST /api/platform/lead — formulaires publics d'un site actif (contact, newsletter, demande sur un bien).
+// POST /api/platform/lead — formulaires publics d'un site actif (contact, newsletter, demande sur un bien, rendez-vous).
 // Le site est retrouvé par le nom d'hôte (sous-domaine ou domaine propre) ou, sur l'application, par l'adresse
 // /s/<slug> : jamais par un identifiant envoyé par le navigateur. La demande est enregistrée sous son site puis envoyée
 // au CRM Nexus du workspace du site, après la réponse (le visiteur n'attend pas Nexus).
@@ -39,7 +39,7 @@ export async function POST(request: Request) {
     const store = getStore();
     const lead = await recordLead(store, siteId, {
       name: body.name, email: body.email, phone: body.phone, message: body.message,
-      propertyId: body.propertyId, page: body.page, utm: body.utm, kind: body.kind,
+      propertyId: body.propertyId, page: body.page, utm: body.utm, kind: body.kind, appointment: body.appointment,
     });
     const nexusBaseUrl = process.env.NEXUS_API_URL;
     if (nexusBaseUrl) after(() => deliverLead(store, siteId, lead.id, { nexusBaseUrl }).catch((e) => console.error('[lead] envoi CRM', e)));

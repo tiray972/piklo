@@ -7,7 +7,8 @@ import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { can, type Capability, type Operator } from '../auth/nexus';
 import { PlatformError, type PlatformStore } from '../core/store';
-import { createSite, editDraft, editDraftRev, getSiteDetail, listInterests, listSites, publish, siteOf } from '../core/sites';
+import { createSite, editDraft, editDraftRev, enableModule, getSiteDetail, listInterests, listSites, publish, siteOf } from '../core/sites';
+import { getArticle, listArticles, saveArticle, setArticleStatus } from '../core/articles';
 import { addPage, addSection, diffSettings, duplicateSection, moveSection, removePage, removeSection, setSectionStyle, setSiteInfo, setTheme, updateSection } from '../core/editing';
 import { applyLibraryEntry, insertFromLibrary, instancesOf, listLibrary, saveToLibrary, updateLibraryEntry } from '../core/library';
 import { ADVANCED_KEYS, patchStyle, QUICK_KEYS, resolveStyle, STYLE_DOCS, STYLE_SCHEMA, VARIANT_STYLE } from '../core/style';
@@ -46,14 +47,22 @@ separateur) ; saveAs l'enregistre dans la bibliothèque DU SITE (id stable lib_�
 mode "version" (même modèle, version + 1, pages inchangées) ou "copie" (nouveau modèle) ; apply_library_update
 recopie la dernière version dans les instances du brouillon. Aucun HTML, CSS ou script libre n'existe.
 Prospection : create_prospect_landings crée en un appel une landing page de démonstration PAR PROSPECT (nom, ville,
-accroche, services, téléphone), en ligne aussitôt, et renvoie pour chacun liveUrl et une phrase prête à coller dans
+accroche, services, téléphone, adresse, visuel d'accueil heroImage, présentation about), en ligne aussitôt, et renvoie pour chacun liveUrl et une phrase prête à coller dans
 l'e-mail. Accroche courte et concrète tirée de ce que l'on sait du prospect (métier, ville, points forts) ; jamais de
 chiffre, d'avis ou de référence inventés présentés comme réels. L'e-mail du prospect reste privé (jamais affiché).
+Agences immobilières (preset « immobilier ») : la démo contient accueil, biens, page « L'agence » (histoire, équipe,
+coordonnées, plan), page « Rendez-vous » (estimation, visite…), contact et blog ; les biens et les articles d'exemple
+sont signalés comme tels. Démarchage type : « Voici le site que vous pourriez avoir avec nous » + liveUrl.
 list_interests : qui a cliqué « Je veux ce site » sur une démo.
+Blog : enable_blog active le blog natif d'un site (et ajoute une page « blog » au brouillon s'il n'en a pas) ;
+save_article écrit un article en BROUILLON (texte simple : paragraphes séparés par une ligne vide, **gras**,
+listes « - » ; aucune balise) ; publish_article le met en ligne, seulement avec l'accord de l'utilisateur.
+Rendez-vous : la section « booking » (add_section) affiche une demande de créneau (motif, jour, moment) envoyée au CRM ;
+externalUrl ajoute un lien vers un agenda en ligne existant. Sur une démo, l'envoi est simulé.
 Textes en français, concrets, sans promesse invérifiable ni mention « conseil en investissement ».`;
 
 export function buildMcpServer(operator: Operator, deps: McpDeps) {
-  const server = new McpServer({ name: 'piklo', version: '0.4.0' }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: 'piklo', version: '0.5.0' }, { instructions: INSTRUCTIONS });
   const ws = operator.workspaceId;
   const need = (c: Capability) => { if (!can(operator, c)) throw new PermissionError(`Accès insuffisant : « ${c} » n'est pas accordé (rôle ${operator.role}${operator.via === 'oauth' ? ', portées de l\'autorisation' : ''}).`); };
   const run = async (c: Capability, fn: () => Promise<unknown>): Promise<ToolResult> => {
@@ -376,6 +385,8 @@ export function buildMcpServer(operator: Operator, deps: McpDeps) {
     phone: z.string().max(40).optional().describe('Téléphone public du prospect'),
     address: z.string().max(200).optional(),
     colors: z.object({ primary: color.optional(), accent: color.optional(), background: color.optional(), text: color.optional() }).optional(),
+    heroImage: z.string().max(500).optional().describe('Visuel d\'accueil https (photo de l\'agence, d\'un bien, de la vitrine) : remplace la photo du modèle'),
+    about: z.string().max(600).optional().describe('Présentation du prospect (page « L\'agence » / « Notre histoire ») : uniquement des faits connus'),
     accessCode: z.string().max(64).optional(),
     expiresInDays: z.number().int().min(1).max(90).optional().describe('30 jours par défaut'),
   });
@@ -395,6 +406,56 @@ export function buildMcpServer(operator: Operator, deps: McpDeps) {
     inputSchema: { siteId },
     annotations: READ,
   }, ({ siteId: id }) => run('read', () => listInterests(deps.store, ws, id)));
+
+  // ─── Blog natif ───────────────────────────────────────────────────────────
+
+  server.registerTool('enable_blog', {
+    title: 'Activer le blog',
+    description: 'Active le blog natif du site (articles écrits dans Piklo). Ajoute au BROUILLON une page /blog avec la liste des articles si le site n\'en a pas (à publier ensuite).',
+    inputSchema: { siteId },
+    annotations: WRITE,
+  }, ({ siteId: id }) => run('publish', () => enableModule(deps.store, ws, id, 'blog')));
+
+  server.registerTool('list_articles', {
+    title: 'Articles du blog',
+    description: 'Articles du site (brouillons, publiés, archivés) : id, titre, adresse, statut, dates.',
+    inputSchema: { siteId, status: z.enum(['draft', 'published', 'archived']).optional() },
+    annotations: READ,
+  }, ({ siteId: id, status }) => run('read', async () => (await listArticles(deps.store, ws, id, { status })).map(({ body: _b, createdBy: _c, ...a }) => a)));
+
+  server.registerTool('get_article', {
+    title: 'Lire un article',
+    description: 'Article complet (texte compris).',
+    inputSchema: { siteId, articleId: z.string().min(3).max(64) },
+    annotations: READ,
+  }, ({ siteId: id, articleId }) => run('read', () => getArticle(deps.store, ws, id, articleId)));
+
+  server.registerTool('save_article', {
+    title: 'Écrire un article',
+    description: 'Crée (sans articleId) ou modifie un article en BROUILLON. body : texte simple (paragraphes séparés par une ligne vide, **gras**, listes « - »), 20 à 20 000 caractères. image : https (facultatif). Renvoie previewUrl après publication de l\'article.',
+    inputSchema: {
+      siteId, articleId: z.string().min(3).max(64).optional(),
+      title: z.string().min(3).max(140), excerpt: z.string().max(300).optional().describe('Résumé (sinon début du texte)'),
+      body: z.string().min(20).max(20_000), slug: z.string().max(80).optional(),
+      image: z.string().max(500).optional(), imageAlt: z.string().max(160).optional(),
+    },
+    annotations: WRITE,
+  }, ({ siteId: id, articleId, ...input }) => run('edit', async () => {
+    const a = await saveArticle(deps.store, ws, id, input, { articleId, by: operator.userId });
+    const d = await getSiteDetail(deps.store, ws, id);
+    return { id: a.id, slug: a.slug, status: a.status, liveUrlOncePublished: `${origin}/s/${d.slug}/blog/${a.slug}`, note: a.status === 'published' ? 'Article déjà publié : la modification est en ligne.' : 'Brouillon : publish_article pour le mettre en ligne.' };
+  }));
+
+  server.registerTool('publish_article', {
+    title: 'Publier / retirer un article',
+    description: 'status "published" : met l\'article en ligne (accord de l\'utilisateur requis) ; "draft" : le retire ; "archived" : l\'archive.',
+    inputSchema: { siteId, articleId: z.string().min(3).max(64), status: z.enum(['published', 'draft', 'archived']).default('published') },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  }, ({ siteId: id, articleId, status }) => run('publish', async () => {
+    const out = await setArticleStatus(deps.store, ws, id, articleId, status);
+    const d = await getSiteDetail(deps.store, ws, id);
+    return { ...out, liveUrl: `${origin}/s/${d.slug}/blog/${out.slug}` };
+  }));
 
   // ─── Publication ──────────────────────────────────────────────────────────
 

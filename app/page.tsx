@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 const OFFRE = [
   { i: '✦', t: 'Un site par métier', d: 'Vitrine, salon, immobilier, restaurant, coach, artisan, santé, agence : un modèle prêt, à vos couleurs, en ligne en quelques minutes.' },
   { i: '✉', t: 'Landings de prospection', d: "Une page de démonstration au nom de chaque prospect (ville, services, accroche), prête à glisser dans l'e-mail." },
-  { i: '▦', t: 'Édition par sections', d: '35 sections (cartes, avis, tarifs, FAQ, contact…), réglages simples ordinateur et mobile, sections enregistrées et réutilisables.' },
+  { i: '▦', t: 'Édition par sections', d: '36 sections (cartes, avis, tarifs, FAQ, prise de rendez-vous…), réglages simples ordinateur et mobile, blog intégré.' },
   { i: '✧', t: 'Assistants IA', d: 'Claude ou ChatGPT modifient le site en brouillon par connecteur MCP ; rien ne part en ligne sans publication.' },
   { i: '↗', t: 'Demandes vers le CRM', d: 'Formulaires de contact, newsletter et demandes arrivent directement dans le CRM Nexus.' },
   { i: '◎', t: 'Démo puis site actif', d: "Une démo devient le vrai site sans changer d'adresse ni de contenu : on active, c'est en ligne." },

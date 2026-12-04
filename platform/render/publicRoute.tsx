@@ -44,7 +44,7 @@ export async function PublicRoute(req: PublicRequest) {
   // Article : /blog/<slug> (module blog activé seulement)
   if (parts[0] === 'blog' && parts.length === 2) {
     if (!blog) notFound();
-    const article = await blogSource(blog.settings).get(parts[1]);
+    const article = await blogSource(blog.settings, fetch, process.env, { reader: getStore(), siteId: site.siteId }).get(parts[1]);
     if (!article) notFound();
     return <ArticlePage site={site} article={article} ctx={ctx} />;
   }
@@ -57,7 +57,7 @@ export async function PublicRoute(req: PublicRequest) {
   }
   const page = pageFor(site, path);
   if (!page) notFound();
-  const articles = blog && page.sections.some((s) => s.type === 'blog-list') ? await blogSource(blog.settings).list(12) : [];
+  const articles = blog && page.sections.some((s) => s.type === 'blog-list') ? await blogSource(blog.settings, fetch, process.env, { reader: getStore(), siteId: site.siteId }).list(12) : [];
   const q = req.q ? String(req.q).slice(0, 80) : undefined;
   const properties = hasProperties && page.sections.some((s) => s.type === 'property-list') ? await publicProperties(getStore(), site.siteId, { q, limit: 48 }) : undefined;
   return <SitePage site={site} page={page} articles={articles} properties={properties} query={q} ctx={ctx} />;

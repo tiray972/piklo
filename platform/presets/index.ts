@@ -31,8 +31,8 @@ const blogModule = (demo: boolean): ModuleConfig =>
 const img = (id: string, w = 1600) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=70`;
 type Sec = { id: string; type: string; settings: Record<string, unknown> };
 const sec = (id: string, type: string, settings: Record<string, unknown>): Sec => ({ id, type, settings });
-const contactPage = (title: string, text: string, address?: string) => ({ path: 'contact', title, sections: [
-  sec('contact', 'contact', { title, text, phone: true, buttonLabel: 'Envoyer' }),
+const contactPage = (title: string, text: string, address?: string, booking?: Record<string, unknown>) => ({ path: 'contact', title, sections: [
+  booking ? sec('rendez-vous', 'booking', { title, text, phone: true, ...booking }) : sec('contact', 'contact', { title, text, phone: true, buttonLabel: 'Envoyer' }),
   ...(address ? [sec('acces', 'location', { title: 'Nous trouver', address, hours: 'Lun–Ven : 9 h – 19 h\nSam : 9 h – 17 h', map: true })] : []),
 ] });
 
@@ -89,7 +89,7 @@ export const PRESETS: Record<string, Preset> = {
 
   /** Même moteur, autre métier : aucune ligne de code dédiée, seulement des pages et des sections. */
   salon: {
-    id: 'salon', version: 3, label: 'Salon (coiffure, esthétique, bien-être)',
+    id: 'salon', version: 4, label: 'Salon (coiffure, esthétique, bien-être)',
     build: (name, theme) => ({
       name, theme: { ...baseTheme, primary: '#3d2a3a', accent: '#d4a373', headingFont: "'Didot', Georgia, serif", radius: 22, ...theme },
       footer: { text: `${name} — sur rendez-vous` },
@@ -124,7 +124,7 @@ export const PRESETS: Record<string, Preset> = {
             { name: 'Soin', price: '25 €', period: 'dès', features: 'Diagnostic\nSoin profond\nConseils maison', ctaLabel: 'Réserver', ctaHref: '/contact' },
           ] }),
         ] },
-        { path: 'contact', title: 'Rendez-vous', sections: [sec('contact', 'contact', { title: 'Demander un rendez-vous', text: 'Indiquez la prestation et vos disponibilités.', phone: true, buttonLabel: 'Demander' })] },
+        { path: 'contact', title: 'Rendez-vous', sections: [sec('rendez-vous', 'booking', { title: 'Prendre rendez-vous', text: 'Choisissez la prestation, le jour et le moment : nous confirmons le créneau rapidement.', motifs: ['Coupe', 'Couleur', 'Soin', 'Autre'], slots: ['matin', 'apres-midi', 'soir'], daysAhead: 30, phone: true, buttonLabel: 'Demander ce créneau' })] },
       ],
     }),
     modules: () => [],
@@ -132,13 +132,13 @@ export const PRESETS: Record<string, Preset> = {
 
   /** Pilote immobilier Gustave : catalogue de biens (module « biens »), demandes → CRM Nexus, blog. */
   immobilier: {
-    id: 'immobilier', version: 4, label: 'Agence immobilière',
+    id: 'immobilier', version: 5, label: 'Agence immobilière',
     build: (name, theme) => ({
       name, theme: { ...baseTheme, primary: '#000000', background: '#ffffff', accent: '#ff66b2', headingFont: "'Avenir Next', 'Helvetica Neue', Arial, sans-serif", radius: 14, ...theme },
       footer: { text: name },
       pages: [
         { path: '', title: name, sections: [
-          sec('hero', 'hero', { variant: 'image', eyebrow: 'Achat · Vente · Location', title: name, subtitle: 'Acheter, vendre ou louer, avec un interlocuteur qui connaît le marché.', ctaLabel: 'Voir les biens', ctaHref: '/biens', secondaryLabel: 'Estimer mon bien', secondaryHref: '/contact', image: img('photo-1512453979798-5ea266f8880c') }),
+          sec('hero', 'hero', { variant: 'image', eyebrow: 'Achat · Vente · Location', title: name, subtitle: 'Acheter, vendre ou louer, avec un interlocuteur qui connaît le marché.', ctaLabel: 'Voir les biens', ctaHref: '/biens', secondaryLabel: 'Prendre rendez-vous', secondaryHref: '/rendez-vous', image: img('photo-1512453979798-5ea266f8880c') }),
           sec('biens', 'property-list', { title: 'Biens à la une', limit: 3, search: false }),
           sec('chiffres', 'stats', { items: [{ value: '250+', label: 'biens vendus ou loués' }, { value: '48 h', label: 'pour une première sélection' }, { value: '100 %', label: 'accompagnement jusqu\'aux clés' }] }),
           sec('methode', 'steps', { title: 'Notre méthode', items: [
@@ -150,11 +150,28 @@ export const PRESETS: Record<string, Preset> = {
             { quote: 'Une sélection pertinente dès la première semaine.', author: 'Thomas et Léa', role: 'Acquéreurs', rating: 5 },
             { quote: 'Vendu au bon prix, sans stress.', author: 'Nadia', role: 'Vendeuse', rating: 5 },
           ] }),
-          sec('estimation', 'cta-image', { title: 'Combien vaut votre bien ?', text: 'Une estimation gratuite et argumentée, à partir des ventes récentes du quartier.', label: 'Demander une estimation', href: '/contact', image: img('photo-1560518883-ce09059eeffa', 1200), imageSide: 'left' }),
+          sec('estimation', 'cta-image', { title: 'Combien vaut votre bien ?', text: 'Une estimation gratuite et argumentée, à partir des ventes récentes du quartier.', label: 'Demander une estimation', href: '/rendez-vous', image: img('photo-1560518883-ce09059eeffa', 1200), imageSide: 'left' }),
           sec('blog', 'blog-list', { title: 'Guides et marché', limit: 3 }),
           sec('cta', 'cta', { title: 'Un projet immobilier ?', text: 'Parlons-en, sans engagement.', label: 'Nous écrire', href: '/contact' }),
         ] },
         { path: 'biens', title: 'Biens', sections: [sec('biens-liste', 'property-list', { title: 'Tous nos biens', limit: 24, search: true })] },
+        { path: 'agence', title: 'L\'agence', sections: [
+          sec('agence-hero', 'hero', { variant: 'centre', eyebrow: 'L\'agence', title: `${name}, votre agence de quartier`, subtitle: 'Une équipe locale, disponible, qui connaît chaque rue et chaque prix.', ctaLabel: 'Prendre rendez-vous', ctaHref: '/rendez-vous' }),
+          sec('agence-histoire', 'text-image', { title: 'Notre histoire', text: `${name} accompagne les propriétaires, acquéreurs et locataires du secteur.\n\nNotre métier : estimer juste, présenter les biens avec soin et suivre chaque dossier jusqu'aux clés.`, image: img('photo-1556761175-b413da4baf72', 1200), imageSide: 'right' }),
+          sec('agence-engagements', 'features', { title: 'Nos engagements', items: [
+            { icon: '📍', title: 'Expertise locale', text: 'Prix récents, quartiers, écoles, transports : des réponses précises.' },
+            { icon: '🤝', title: 'Un interlocuteur unique', text: 'La même personne du premier appel à la signature.' },
+            { icon: '📸', title: 'Des annonces soignées', text: 'Photos, descriptions et diffusion sur les bons portails.' },
+          ] }),
+          sec('agence-equipe', 'team', { title: 'L\'équipe', items: [
+            { name: 'Prénom Nom', role: 'Directeur·rice d\'agence', image: img('photo-1560250097-0b93528c311a', 600) },
+            { name: 'Prénom Nom', role: 'Conseiller·ère transaction', image: img('photo-1573496359142-b8d87734a5a2', 600) },
+            { name: 'Prénom Nom', role: 'Gestion locative', image: img('photo-1519085360753-af0119f7cbe7', 600) },
+          ] }),
+          sec('agence-joindre', 'contact-cards', { title: 'Nous joindre', phone: '04 00 00 00 00', email: 'contact@agence-exemple.fr', hours: 'Lun–Sam : 9 h – 19 h' }),
+          sec('agence-acces', 'location', { title: 'Nous trouver', address: 'Adresse de l\'agence', hours: 'Lun–Sam : 9 h – 19 h', map: true }),
+        ] },
+        { path: 'rendez-vous', title: 'Rendez-vous', sections: [sec('rendez-vous', 'booking', { title: 'Prendre rendez-vous', text: 'Estimation, visite, projet d\'achat ou de location : choisissez le jour et le moment, nous confirmons rapidement.', motifs: ['Estimation de mon bien', 'Visite d\'un bien', 'Projet d\'achat', 'Mise en location'], slots: ['matin', 'apres-midi', 'soir'], daysAhead: 30, phone: true, buttonLabel: 'Demander ce créneau' })] },
         { path: 'contact', title: 'Contact', sections: [sec('contact', 'contact', { title: 'Votre projet', text: 'Décrivez votre recherche ou votre bien.', phone: true, buttonLabel: 'Envoyer' })] },
         { path: 'blog', title: 'Guides', sections: [sec('blog-liste', 'blog-list', { title: 'Guides et marché', limit: 12 })] },
       ],
@@ -163,7 +180,7 @@ export const PRESETS: Record<string, Preset> = {
   },
 
   restaurant: {
-    id: 'restaurant', version: 2, label: 'Restaurant, café, traiteur',
+    id: 'restaurant', version: 3, label: 'Restaurant, café, traiteur',
     build: (name, theme) => ({
       name, theme: { ...baseTheme, primary: '#2b2118', background: '#fbf7f1', text: '#2b2118', accent: '#b5542c', headingFont: "Georgia, 'Times New Roman', serif", radius: 6, ...theme },
       footer: { text: `${name} — cuisine maison` },
@@ -184,7 +201,7 @@ export const PRESETS: Record<string, Preset> = {
         { path: 'carte', title: 'La carte', sections: [
           sec('carte', 'rich-text', { title: 'La carte', text: '**Entrées**\n- Velouté de saison — 8 €\n- Burrata, tomates anciennes — 12 €\n\n**Plats**\n- Volaille fermière, jus corsé — 21 €\n- Poisson du jour — 24 €\n\n**Desserts**\n- Tarte du moment — 8 €\n- Mousse au chocolat — 7 €' }),
         ] },
-        { path: 'contact', title: 'Réserver', sections: [sec('contact', 'contact', { title: 'Réserver une table', text: 'Indiquez la date, l\'heure et le nombre de couverts.', phone: true, buttonLabel: 'Demander une réservation' })] },
+        { path: 'contact', title: 'Réserver', sections: [sec('reservation', 'booking', { title: 'Réserver une table', text: 'Indiquez le jour et le service, et le nombre de couverts en précision : nous confirmons votre table.', motifs: ['Déjeuner', 'Dîner', 'Groupe / événement'], slots: ['midi', 'soir'], daysAhead: 60, phone: true, buttonLabel: 'Demander une réservation' })] },
       ],
     }),
     modules: () => [],
@@ -253,7 +270,7 @@ export const PRESETS: Record<string, Preset> = {
   },
 
   sante: {
-    id: 'sante', version: 2, label: 'Cabinet (santé, paramédical, bien-être)',
+    id: 'sante', version: 3, label: 'Cabinet (santé, paramédical, bien-être)',
     build: (name, theme) => ({
       name, theme: { ...baseTheme, primary: '#0f4c5c', accent: '#5fa8d3', headingFont: "'Avenir Next', 'Helvetica Neue', Arial, sans-serif", radius: 18, ...theme },
       footer: { text: `${name} — sur rendez-vous` },
@@ -270,7 +287,7 @@ export const PRESETS: Record<string, Preset> = {
           sec('joindre', 'contact-cards', { title: 'Nous joindre', phone: '05 61 00 00 00', email: 'contact@cabinet-exemple.fr', hours: 'Lun–Ven : 8 h 30 – 19 h' }),
           sec('acces', 'location', { title: 'Accès', address: '5 avenue de la Gare, 31000 Toulouse', hours: 'Lun–Ven : 8 h 30 – 19 h', map: true }),
         ] },
-        contactPage('Rendez-vous', 'Indiquez vos disponibilités ; nous confirmons par téléphone.'),
+        contactPage('Rendez-vous', 'Choisissez le motif, le jour et le moment ; nous confirmons par téléphone.', undefined, { motifs: ['Première consultation', 'Suivi', 'Urgence'], slots: ['matin', 'apres-midi'], daysAhead: 30, buttonLabel: 'Demander ce créneau' }),
       ],
     }),
     modules: () => [],

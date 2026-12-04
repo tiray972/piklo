@@ -29,6 +29,16 @@ export const SECTION_SCHEMAS = {
     items: z.array(z.object({ q: text(200).min(1), a: text(1200).min(1) })).min(1).max(12),
   }),
   cta: z.object({ title: text(120).min(1), text: text(400).optional(), label: text(40).min(1), href }),
+  /** Prise de rendez-vous : une DEMANDE de créneau (motif, date, moment) qui va au CRM ; lien facultatif vers un agenda en ligne. */
+  booking: z.object({
+    title: text(120).min(1), text: text(400).optional(),
+    motifs: z.array(text(80).min(1)).max(8).default([]),
+    slots: z.array(z.enum(['matin', 'midi', 'apres-midi', 'soir'])).min(1).max(4).default(['matin', 'apres-midi']),
+    daysAhead: z.number().int().min(1).max(180).default(30),
+    phone: z.boolean().default(true), buttonLabel: text(30).default('Demander ce créneau'),
+    /** Agenda en ligne déjà existant (Nexus Booking, Calendly…) : simple lien https, jamais intégré dans la page. */
+    externalUrl: z.string().trim().max(300).regex(/^https:\/\/[^\s]+$/, 'Agenda : adresse https').optional(), externalLabel: text(40).optional(),
+  }),
   contact: z.object({ title: text(120).min(1), text: text(400).optional(), phone: z.boolean().default(true), buttonLabel: text(30).default('Envoyer') }),
   banner: z.object({ text: text(160).min(1), linkLabel: text(40).optional(), href: href.optional() }),
   logos: z.object({ title: text(120).optional(), items: z.array(z.object({ name: text(60).min(1), image: image.optional() })).min(1).max(12) }),
@@ -149,6 +159,7 @@ export const SECTION_DEFAULTS: Record<SectionType, Record<string, unknown>> = {
   'image-full': { image: 'https://images.unsplash.com/photo-1497366811353-6870744d04b2?w=1600', caption: '', height: 'moyenne' },
   faq: { title: 'Questions fréquentes', items: [{ q: 'Question ?', a: 'Réponse.' }] },
   cta: { title: 'Un projet ?', text: 'Parlons-en.', label: 'Écrire', href: '/contact' },
+  booking: { title: 'Prendre rendez-vous', text: 'Choisissez un jour et un moment : nous confirmons le créneau rapidement.', motifs: ['Premier rendez-vous', 'Estimation', 'Visite'], slots: ['matin', 'apres-midi'], daysAhead: 30, phone: true, buttonLabel: 'Demander ce créneau', externalLabel: 'Réserver en ligne' },
   contact: { title: 'Nous écrire', text: '', phone: true, buttonLabel: 'Envoyer' },
   comparison: { title: 'Pourquoi nous plutôt qu\'ailleurs', subtitle: '', usLabel: 'Avec nous', themLabel: 'Ailleurs', items: [{ point: 'Devis gratuit sous 48 h', us: 'oui', them: 'non' }, { point: 'Interlocuteur unique', us: 'oui', them: 'rarement' }, { point: 'Garantie', us: '2 ans', them: '1 an' }] },
   timeline: { title: 'Notre histoire', items: [{ date: '2012', title: 'Les débuts', text: 'Ouverture du premier atelier.' }, { date: '2018', title: 'Nouvelle adresse', text: 'Un lieu plus grand pour mieux vous accueillir.' }, { date: 'Aujourd\'hui', title: 'Une équipe de 8', text: 'Toujours la même exigence.' }] },
@@ -196,6 +207,7 @@ export const SECTION_DOCS: Record<SectionType, { label: string; fields: string }
   'image-full': { label: 'Grande image', fields: 'image (obligatoire), caption (≤200), height (moyenne | grande)' },
   faq: { label: 'Questions fréquentes', fields: 'title (≤120), items : 1 à 12 × { q (≤200), a (≤1200) }' },
   cta: { label: 'Appel à l\'action', fields: 'title (≤120, obligatoire), text (≤400), label (≤40, obligatoire), href (lien, obligatoire)' },
+  booking: { label: 'Prise de rendez-vous (→ CRM)', fields: 'title (obligatoire), text (≤400), motifs : 0 à 8 libellés (ex. « Estimation »), slots : 1 à 4 parmi matin | midi | apres-midi | soir, daysAhead (1–180 : jours proposés), phone (booléen), buttonLabel, externalUrl (https, agenda en ligne existant : lien, jamais intégré), externalLabel. Demande de créneau à confirmer par l\'équipe (formulaire « rendez-vous » dans le CRM). Démo : formulaire visible, envoi simulé.' },
   contact: { label: 'Formulaire de contact (→ CRM)', fields: 'title (≤120, obligatoire), text (≤400), phone (booléen : champ téléphone), buttonLabel (≤30). Simulé sur une démo ; sur un site actif, la demande va au CRM du workspace.' },
   comparison: { label: 'Comparatif (nous / ailleurs)', fields: 'title, subtitle, usLabel (≤40), themLabel (≤40), items : 1 à 12 × { point (≤120), us (≤60), them (≤60) } — « oui » / « non » deviennent ✓ / ✗' },
   timeline: { label: 'Frise chronologique', fields: 'title, items : 1 à 12 × { date (≤40, ex. « 2018 »), title (≤80), text (≤400) }' },
@@ -220,7 +232,7 @@ export const SECTION_CATEGORIES: Record<string, SectionType[]> = {
   Conversion: ['cta', 'cta-image', 'countdown', 'newsletter', 'pricing', 'comparison'],
   Preuves: ['testimonials', 'logos', 'stats', 'team', 'steps', 'features'],
   'Catalogue et offres': ['cards', 'services', 'property-list', 'blog-list', 'faq'],
-  Contact: ['contact', 'contact-cards', 'location', 'social'],
+  Contact: ['booking', 'contact', 'contact-cards', 'location', 'social'],
 };
 export const categoryOf = (type: string) => Object.entries(SECTION_CATEGORIES).find(([, list]) => (list as string[]).includes(type))?.[0] ?? 'Contenu';
 
@@ -261,8 +273,12 @@ export const MODULES: Record<string, ModuleDescriptor> = {
   blog: {
     id: 'blog', version: 1, label: 'Blog',
     settingsSchema: z.object({
-      /** « exemple » : articles d'exemple stockés avec le site (démos) ; « blog-engine » : API du Blog Engine. */
-      source: z.enum(['exemple', 'blog-engine']),
+      /**
+       * « piklo » : articles écrits dans Piklo (back-office, MCP), rangés sous le site ;
+       * « exemple » : articles du site + articles d'exemple stockés avec le site (démos) ;
+       * « blog-engine » : API du Blog Engine (sites qui ont déjà un blog ailleurs).
+       */
+      source: z.enum(['piklo', 'exemple', 'blog-engine']),
       baseUrl: z.string().url().optional(),
       /** Nom de la variable d'environnement qui contient la clé de lecture (la clé n'est jamais stockée ici). */
       keyEnv: z.string().regex(/^[A-Z0-9_]+$/).optional(),

@@ -11,6 +11,7 @@ import type { ArticleSummary } from '../modules/blog';
 import { formatPrice, type PublicProperty } from '../core/properties';
 import { DemoInterestForm } from './DemoInterestForm';
 import { LeadForm } from './LeadForm';
+import { BookingForm } from './BookingForm';
 import { Countdown } from './Countdown';
 import { BeforeAfter } from './BeforeAfter';
 import { CardFilter } from './CardFilter';
@@ -82,6 +83,7 @@ const CSS = `
 .pk-input:focus{outline:2px solid var(--c-accent);outline-offset:1px}.pk-trap{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
 .pk-form-done{padding:18px;border-radius:var(--radius);background:color-mix(in srgb,var(--c-accent) 12%,var(--c-bg));font-weight:600}.pk-form-error{color:#b42318;margin:0}
 .pk-newsletter{text-align:center}.pk-newsletter-form{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;max-width:520px;margin:0 auto}.pk-newsletter-form .pk-input{flex:1 1 240px}
+.pk-booking fieldset{border:0;padding:0;margin:0;min-width:0}.pk-booking legend{font-weight:600;font-size:14px;margin-bottom:6px}.pk-chips{display:flex;flex-wrap:wrap;gap:8px}.pk-chip{font:inherit;font-size:14px;font-weight:600;padding:9px 14px;border-radius:999px;border:1px solid color-mix(in srgb,var(--c-text) 20%,transparent);background:var(--c-bg);color:var(--c-text);cursor:pointer}.pk-chip[aria-pressed=true]{background:var(--c-accent);border-color:var(--c-accent);color:#fff}.pk-chip:focus-visible{outline:2px solid var(--c-accent);outline-offset:2px}.pk-booking-other{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px}.pk-booking-other .pk-input{max-width:220px}
 .pk-note{padding:16px;border-radius:var(--radius);background:color-mix(in srgb,var(--c-text) 6%,transparent)}
 .pk-prop img{aspect-ratio:4/3;object-fit:cover;width:100%;border-radius:calc(var(--radius) * .7);margin-bottom:14px}.pk-prop .meta{font-size:14px;opacity:.7}.pk-prop a{text-decoration:none}
 .pk-search{display:flex;gap:10px;max-width:520px;margin:0 auto 32px}
@@ -338,6 +340,11 @@ function SectionBody({ s, site, data, ctx, index, alternate }: { s: SectionInsta
           ? <p data-simule="formulaire" className="pk-note" style={{ maxWidth: 520, margin: '0 auto' }}>Inscription de démonstration : désactivée sur ce site d&apos;exemple.</p>
           : <LeadForm kind="newsletter" siteSlug={ctx.siteSlug} buttonLabel={st.buttonLabel} />}
       </div></section>;
+    case 'booking':
+      return <section data-section="booking" className={`pk-sec${alt}`}><div className="pk-wrap" style={{ maxWidth: 760 }}><Head title={st.title} subtitle={st.text} />
+        <div style={{ display: 'flex', justifyContent: 'center' }}><BookingForm siteSlug={ctx.siteSlug} demo={site.status === 'demo'} motifs={st.motifs as string[]} slots={st.slots as string[]} daysAhead={Number(st.daysAhead) || 30} withPhone={st.phone !== false} buttonLabel={st.buttonLabel as string} /></div>
+        {st.externalUrl ? <p style={{ textAlign: 'center', marginTop: 18 }}><a className="pk-btn ghost" href={String(st.externalUrl)} target="_blank" rel="noopener noreferrer">{String(st.externalLabel || 'Réserver en ligne')} ↗</a></p> : null}
+      </div></section>;
     case 'contact':
       return <section data-section="contact" className={`pk-sec${alt}`}><div className="pk-wrap" style={{ maxWidth: 760 }}><Head title={st.title} subtitle={st.text} />
         {site.status === 'demo'
@@ -348,6 +355,7 @@ function SectionBody({ s, site, data, ctx, index, alternate }: { s: SectionInsta
       return <section data-section="blog-list" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} />
         {data.articles.length === 0 ? <p style={{ textAlign: 'center' }}>Aucun article pour le moment.</p> :
           <div className="pk-grid">{data.articles.slice(0, Number(st.limit) || 3).map((a) => <a key={a.slug} href={to(`/blog/${a.slug}`, ctx)} className="pk-card" style={{ textDecoration: 'none' }}>
+            {a.image && <img src={a.image} alt={a.imageAlt || ''} loading="lazy" style={{ width: '100%', aspectRatio: '16/10', objectFit: 'cover', borderRadius: 'calc(var(--radius) * .7)', marginBottom: 12 }} />}
             <small style={{ opacity: .6 }}>{a.date}</small><h3 style={{ margin: '6px 0' }}>{a.title}</h3><p>{a.excerpt}</p>
           </a>)}</div>}
       </div></section>;
@@ -500,10 +508,12 @@ export function SectionOnly({ site, section, data }: { site: PublicSite; section
   </div>;
 }
 
-export function ArticlePage({ site, article, ctx = {} }: { site: PublicSite; article: { title: string; date: string; body: string }; ctx?: RenderCtx }) {
+export function ArticlePage({ site, article, ctx = {} }: { site: PublicSite; article: { title: string; date: string; body: string; image?: string; imageAlt?: string }; ctx?: RenderCtx }) {
   return <Shell site={site} ctx={ctx}><article className="pk-sec"><div className="pk-wrap pk-rich">
+    <a href={to('/blog', ctx)} style={{ opacity: .7 }}>← Tous les articles</a><br />
     <small style={{ opacity: .6 }}>{article.date}</small>
     <h1 style={{ color: 'var(--c-primary)', fontSize: 'clamp(30px,5vw,46px)', margin: '8px 0 24px' }}>{article.title}</h1>
+    {article.image && <img src={article.image} alt={article.imageAlt || ''} style={{ width: '100%', borderRadius: 'var(--radius)', margin: '0 0 28px', aspectRatio: '16/9', objectFit: 'cover' }} />}
     <Rich text={article.body} />
   </div></article></Shell>;
 }

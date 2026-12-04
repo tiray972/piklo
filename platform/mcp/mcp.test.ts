@@ -29,7 +29,7 @@ describe('serveur MCP', () => {
     expect(tools.length).toBeGreaterThanOrEqual(12);
     for (const t of tools) expect(typeof t.annotations?.readOnlyHint, t.name).toBe('boolean');
     const ro = tools.filter((t) => t.annotations!.readOnlyHint).map((t) => t.name).sort();
-    expect(ro).toEqual(['describe_section', 'get_context', 'get_preview_link', 'get_site', 'list_interests', 'list_library', 'list_sections', 'list_sites']);
+    expect(ro).toEqual(['describe_section', 'get_article', 'get_context', 'get_preview_link', 'get_site', 'list_articles', 'list_interests', 'list_library', 'list_sections', 'list_sites']);
   });
 
   it('créer, modifier le brouillon, publier : le public ne voit la modification qu\'après publication', async () => {

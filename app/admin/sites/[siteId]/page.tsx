@@ -18,7 +18,8 @@ export default async function SitePage(props: { params: Promise<{ siteId: string
   try { detail = await getSiteDetail(getStore(), op.workspaceId, siteId); } catch (e) { if (e instanceof PlatformError) notFound(); throw e; }
   const interests = detail.status === 'demo' ? await listInterests(getStore(), op.workspaceId, siteId) : [];
   return <><AdminBar /><main className="mx-auto max-w-[1400px] space-y-4 px-4 py-6">
-    <nav className="text-sm"><a className="text-neutral-600 hover:underline" href="/admin">← Tous les sites</a></nav>
+    <nav className="flex flex-wrap items-center justify-between gap-2 text-sm"><a className="text-neutral-600 hover:underline" href="/admin">← Tous les sites</a>
+      <a className="rounded-md border border-neutral-300 bg-white px-3 py-1.5 font-semibold hover:border-ugm-violet" href={`/admin/sites/${siteId}/articles`}>✎ Blog (articles)</a></nav>
     <h1 className="text-2xl font-bold">{detail.name}</h1>
     {interests.length > 0 && <section className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm">
       <h2 className="font-semibold">« Je veux ce site » ({interests.length})</h2>
