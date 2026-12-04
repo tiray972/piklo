@@ -84,7 +84,11 @@ sur Vercel.
 
 ---
 
-# 🛒 Architecture E-commerce BtoBtoC (Type Shopify)
+> **Archive** : la suite décrit l'ancienne application e-commerce du dépôt (avant Piklo). Ses routes
+> (`/dashboard`, `/editor`, `/gotoshop`, `/onboarding`, `/pricing`, `/stripe`…) ne font pas partie de la plateforme
+> Piklo décrite plus haut et ne sont pas maintenues. Feuille de route Piklo : [AMELIORATIONS.md](AMELIORATIONS.md).
+
+# 🛒 Ancienne architecture e-commerce BtoBtoC (archive)
 
 ## 🔧 Tech Stack
 
