@@ -1,6 +1,6 @@
 # Piklo — feuille de route
 
-État au 4 décembre 2026. L'existant est décrit dans le [README](README.md) et les comptes rendus `docs/LOT*.md`.
+État au 5 décembre 2026. L'existant est décrit dans le [README](README.md) et les comptes rendus `docs/LOT*.md`.
 Statuts : proposé → accepté → en cours → à vérifier → terminé, ou différé avec motif.
 
 ## Fait (en production sur https://e-com-maker.vercel.app)
@@ -14,6 +14,7 @@ Statuts : proposé → accepté → en cours → à vérifier → terminé, ou d
 | Accueil | Maquette animée de l'éditeur (glisser-déposer) à cheval sur l'offre, en rose | `platform/brand/EditeurDemo.tsx` |
 | 6 | Blog natif, prise de rendez-vous, page agence, visuel et présentation des landings | `docs/LOT6-BLOG-RDV-AGENCE.md`, `52fcf63` |
 | 8 | Suite branchée : rendez-vous fermes SimplyMeet, suivi des landings vers le CRM, biens dans l'admin, pack métier ; correctif « Je veux ce site » sur `/s/` | `docs/LOT8-SUITE-BRANCHEE.md` |
+| 9 | Éditeur visuel : canevas instantané (rendu dans le navigateur), textes modifiés dans la page, sélection au clic, glisser-déposer depuis le catalogue, 3 colonnes | `docs/LOT9-EDITEUR.md` |
 | 7 | Site builder : domaines propres, images téléversées, demandes reçues, CRM en un clic, identité, pages légales, SEO, dupliquer, changer l'adresse, WhatsApp | `docs/LOT7-SITE-BUILDER.md` |
 
 Inventaire complet des fonctions manquantes, offre UGM et ordre des lots 7 à 9 : [docs/OFFRE-ET-FONCTIONS.md](docs/OFFRE-ET-FONCTIONS.md)
@@ -34,5 +35,8 @@ Inventaire complet des fonctions manquantes, offre UGM et ordre des lots 7 à 9 
 | PIK-10 | Lot 8 : E1 rendez-vous SimplyMeet, D3 suivi des landings, C4 biens, F1 pack métier | à vérifier | 04/12/2026, local + tests ; recette prod dans `docs/LOT8-SUITE-BRANCHEE.md` |
 | PIK-11 | Limite de Nexus : 8 réservations publiques par IP et par 10 min, partagées par tous les sites Piklo (appels serveur) | proposé | Faire accepter par Nexus l'IP du visiteur transmise par Piklo (clé de confiance) si le volume grandit |
 | PIK-12 | Fuseau horaire par site (aujourd'hui heure de Paris) | proposé | Pour les clients hors de France (Dubaï) |
-| PIK-13 | Lot 9 : F2 espace client, F3 formules et paiement, D2 statistiques, E3 newsletter, E4 boutique | proposé | Voir `docs/OFFRE-ET-FONCTIONS.md` |
+| PIK-13 | F2 espace client, F3 formules et paiement, D2 statistiques, E3 newsletter, E4 boutique | proposé | Voir `docs/OFFRE-ET-FONCTIONS.md` ; après les lots 10 et 11 |
+| PIK-14 | Lot 9 : éditeur visuel | à vérifier | 05/12/2026, local + tests (`lot9.test.tsx`) ; recette prod : modifier un titre dans la page, glisser une section, publier |
+| PIK-15 | Lot 10 : CI GitHub, mise à jour automatique des copies des moteurs dans les sites (build avant envoi, PR si échec) | proposé | Demande un jeton GitHub de l'utilisateur (deux comptes : tiray972, rayan972-ai) |
+| PIK-16 | Lot 11 : moteurs branchés dans Piklo (biens et produits des sites Gustave par leur API), property-engine PBE-03/04, boutique ecom-engine de test | proposé | Après le lot 10 |
 | PIK-06 | Retirer ou isoler l'ancienne application e-commerce du dépôt (routes héritées) | proposé | Vérifier qu'aucune route n'est utilisée avant suppression |

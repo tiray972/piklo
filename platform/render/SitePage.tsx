@@ -8,7 +8,8 @@ import type { CSSProperties } from 'react';
 import type { PageDef, SectionInstance } from '../core/types';
 import type { PublicSite } from '../core/sites';
 import type { ArticleSummary } from '../modules/blog';
-import { formatPrice, type PublicProperty } from '../core/properties';
+import type { PublicProperty } from '../core/properties';
+import { formatPrice } from '../core/view';
 import { DemoInterestForm } from './DemoInterestForm';
 import { DemoTracker } from './DemoTracker';
 import { SimplyMeetBooking } from './SimplyMeetBooking';
@@ -23,7 +24,14 @@ import { resolveStyle, styleAttributes } from '../core/style';
 type S = Record<string, any>;
 
 /** Contexte de rendu : préfixe des liens internes quand le site est servi sous /s/<slug> de l'application. */
-export interface RenderCtx { base?: string; siteSlug?: string; /** Aperçu de l'éditeur : repères de section (data-sid). */ preview?: boolean }
+export interface RenderCtx {
+  base?: string; siteSlug?: string;
+  /** Aperçu de l'éditeur : repères de section (data-sid). */ preview?: boolean;
+  /** Canevas de l'éditeur : textes marqués `data-edit="<chemin du réglage>"`, modifiables dans la page. */ edit?: boolean;
+}
+
+/** Marque un texte modifiable dans le canevas (chemin dans les réglages de la section : `title`, `items.2.text`…). */
+const ed = (ctx: RenderCtx, path: string) => (ctx.edit ? { 'data-edit': path } : {});
 
 const CSS = `
 .pk{--wrap:1120px;background:var(--c-bg);color:var(--c-text);font-family:var(--f-body);line-height:1.6;min-height:100vh;-webkit-font-smoothing:antialiased}
@@ -176,9 +184,9 @@ function to(href: string | undefined, ctx: RenderCtx): string {
   return href.startsWith('/') && ctx.base ? `${ctx.base}${href === '/' ? '' : href}` || '/' : href;
 }
 
-function Head({ title, subtitle }: { title?: string; subtitle?: string }) {
+function Head({ title, subtitle, ctx = {}, sk = 'subtitle' }: { title?: string; subtitle?: string; ctx?: RenderCtx; sk?: string }) {
   if (!title && !subtitle) return null;
-  return <div className="pk-head">{title && <h2>{title}</h2>}{subtitle && <p>{subtitle}</p>}</div>;
+  return <div className="pk-head">{title && <h2 {...ed(ctx, 'title')}>{title}</h2>}{subtitle && <p {...ed(ctx, sk)}>{subtitle}</p>}</div>;
 }
 
 /** Texte libre : paragraphes (ligne vide), listes (« - »), **gras**. Jamais de HTML brut. */
@@ -237,12 +245,12 @@ function SectionBody({ s, site, data, ctx, index, alternate }: { s: SectionInsta
       const variant = ['plein', 'centre', 'image', 'split', 'degrade'].includes(st.variant) ? st.variant : 'plein';
       const useImage = variant === 'image' && st.image;
       const body = <div>
-        {st.eyebrow && <span className="eyebrow">{st.eyebrow}</span>}
-        <h1>{st.title}</h1>
-        {st.subtitle && <p className="sub">{st.subtitle}</p>}
+        {st.eyebrow && <span className="eyebrow" {...ed(ctx, 'eyebrow')}>{st.eyebrow}</span>}
+        <h1 {...ed(ctx, 'title')}>{st.title}</h1>
+        {st.subtitle && <p className="sub" {...ed(ctx, 'subtitle')}>{st.subtitle}</p>}
         {(st.ctaLabel || st.secondaryLabel) && <div className="ctas">
-          {st.ctaLabel && st.ctaHref && <a className="pk-btn" href={to(st.ctaHref, ctx)}>{st.ctaLabel}</a>}
-          {st.secondaryLabel && st.secondaryHref && <a className="pk-btn ghost" href={to(st.secondaryHref, ctx)}>{st.secondaryLabel}</a>}
+          {st.ctaLabel && st.ctaHref && <a className="pk-btn" href={to(st.ctaHref, ctx)} {...ed(ctx, 'ctaLabel')}>{st.ctaLabel}</a>}
+          {st.secondaryLabel && st.secondaryHref && <a className="pk-btn ghost" href={to(st.secondaryHref, ctx)} {...ed(ctx, 'secondaryLabel')}>{st.secondaryLabel}</a>}
         </div>}
       </div>;
       return <section data-section="hero" className={`pk-hero ${useImage ? 'image' : variant === 'image' ? 'plein' : variant}`} style={useImage ? { backgroundImage: `url("${String(st.image).replace(/"/g, '')}")` } : undefined}>
@@ -250,75 +258,75 @@ function SectionBody({ s, site, data, ctx, index, alternate }: { s: SectionInsta
       </section>;
     }
     case 'banner':
-      return <div data-section="banner" className="pk-banner">{st.text}{st.linkLabel && st.href && <a href={to(st.href, ctx)}>{st.linkLabel} →</a>}</div>;
+      return <div data-section="banner" className="pk-banner"><span {...ed(ctx, 'text')}>{st.text}</span>{st.linkLabel && st.href && <a href={to(st.href, ctx)}>{st.linkLabel} →</a>}</div>;
     case 'text-image':
       return <section data-section="text-image" className={`pk-sec${alt}`}><div className={`pk-wrap pk-ti ${st.imageSide === 'left' ? 'left' : ''}`}>
-        <div><h2>{st.title}</h2><div className="pk-rich" style={{ margin: 0 }}><Rich text={String(st.text)} /></div></div>
+        <div><h2 {...ed(ctx, 'title')}>{st.title}</h2><div className="pk-rich" style={{ margin: 0 }}><Rich text={String(st.text)} /></div></div>
         {st.image && <div className="pk-ti-img"><img src={st.image} alt="" loading="lazy" /></div>}
       </div></section>;
     case 'features':
       return <section data-section="features" className={`pk-sec${alt}`}><div className="pk-wrap">
-        <Head title={st.title} subtitle={st.subtitle} />
-        <div className="pk-grid">{(st.items as S[]).map((it, i) => <div key={i} className="pk-card">{it.icon && <div className="pk-icon">{it.icon}</div>}<h3>{it.title}</h3><p>{it.text}</p></div>)}</div>
+        <Head title={st.title} subtitle={st.subtitle} ctx={ctx} />
+        <div className="pk-grid">{(st.items as S[]).map((it, i) => <div key={i} className="pk-card">{it.icon && <div className="pk-icon">{it.icon}</div>}<h3 {...ed(ctx, `items.${i}.title`)}>{it.title}</h3><p {...ed(ctx, `items.${i}.text`)}>{it.text}</p></div>)}</div>
       </div></section>;
     case 'services':
       return <section data-section="services" className={`pk-sec${alt}`}><div className="pk-wrap">
-        <Head title={st.title} subtitle={st.subtitle} />
+        <Head title={st.title} subtitle={st.subtitle} ctx={ctx} />
         <div className="pk-grid">{(st.items as S[]).map((it, i) => <div key={i} className="pk-card pk-svc">
           {it.image ? <img src={it.image} alt="" loading="lazy" /> : it.icon && <div className="pk-icon">{it.icon}</div>}
-          <h3>{it.title}</h3>{it.text && <p>{it.text}</p>}{it.price && <div className="pk-price">{it.price}</div>}
+          <h3 {...ed(ctx, `items.${i}.title`)}>{it.title}</h3>{it.text && <p {...ed(ctx, `items.${i}.text`)}>{it.text}</p>}{it.price && <div className="pk-price" {...ed(ctx, `items.${i}.price`)}>{it.price}</div>}
         </div>)}</div>
       </div></section>;
     case 'logos':
       return <section data-section="logos" className="pk-sec" style={{ padding: '48px 0' }}><div className="pk-wrap">
-        {st.title && <p style={{ textAlign: 'center', opacity: .6, marginTop: 0, marginBottom: 24, textTransform: 'uppercase', letterSpacing: '.12em', fontSize: 13 }}>{st.title}</p>}
+        {st.title && <p style={{ textAlign: 'center', opacity: .6, marginTop: 0, marginBottom: 24, textTransform: 'uppercase', letterSpacing: '.12em', fontSize: 13 }} {...ed(ctx, 'title')}>{st.title}</p>}
         <div className="pk-logos">{(st.items as S[]).map((it, i) => (it.image ? <img key={i} src={it.image} alt={it.name} loading="lazy" /> : <span key={i}>{it.name}</span>))}</div>
       </div></section>;
     case 'stats':
-      return <section data-section="stats" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} />
-        <div className="pk-stats">{(st.items as S[]).map((it, i) => <div key={i}><strong>{it.value}</strong><span>{it.label}</span></div>)}</div>
+      return <section data-section="stats" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} ctx={ctx} />
+        <div className="pk-stats">{(st.items as S[]).map((it, i) => <div key={i}><strong {...ed(ctx, `items.${i}.value`)}>{it.value}</strong><span {...ed(ctx, `items.${i}.label`)}>{it.label}</span></div>)}</div>
       </div></section>;
     case 'steps':
-      return <section data-section="steps" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} />
-        <div className="pk-grid pk-steps">{(st.items as S[]).map((it, i) => <div key={i} className="pk-card"><h3>{it.title}</h3><p>{it.text}</p></div>)}</div>
+      return <section data-section="steps" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} ctx={ctx} />
+        <div className="pk-grid pk-steps">{(st.items as S[]).map((it, i) => <div key={i} className="pk-card"><h3 {...ed(ctx, `items.${i}.title`)}>{it.title}</h3><p {...ed(ctx, `items.${i}.text`)}>{it.text}</p></div>)}</div>
       </div></section>;
     case 'testimonials':
-      return <section data-section="testimonials" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} />
+      return <section data-section="testimonials" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} ctx={ctx} />
         <div className="pk-grid" style={{ ['--min' as string]: '300px' }}>{(st.items as S[]).map((it, i) => <figure key={i} className="pk-card pk-quote-card" style={{ margin: 0 }}>
           {it.rating && <div className="pk-stars" aria-label={`${it.rating} sur 5`}>{'★'.repeat(it.rating)}{'☆'.repeat(5 - it.rating)}</div>}
-          <blockquote>« {it.quote} »</blockquote><figcaption><div className="who">{it.author}</div>{it.role && <div className="role">{it.role}</div>}</figcaption>
+          <blockquote>« <span {...ed(ctx, `items.${i}.quote`)}>{it.quote}</span> »</blockquote><figcaption><div className="who" {...ed(ctx, `items.${i}.author`)}>{it.author}</div>{it.role && <div className="role" {...ed(ctx, `items.${i}.role`)}>{it.role}</div>}</figcaption>
         </figure>)}</div>
       </div></section>;
     case 'pricing':
-      return <section data-section="pricing" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} subtitle={st.subtitle} />
+      return <section data-section="pricing" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} subtitle={st.subtitle} ctx={ctx} />
         <div className="pk-grid pk-pricing" style={{ ['--min' as string]: '250px', alignItems: 'center' }}>{(st.items as S[]).map((it, i) => <div key={i} className={`pk-card${it.highlighted ? ' hl' : ''}`}>
-          <h3>{it.name}</h3><div className="amount">{it.price}{it.period && <small> {it.period}</small>}</div>
+          <h3 {...ed(ctx, `items.${i}.name`)}>{it.name}</h3><div className="amount">{it.price}{it.period && <small> {it.period}</small>}</div>
           {it.features && <ul>{String(it.features).split('\n').filter((l: string) => l.trim()).map((l: string, j: number) => <li key={j}>{l.replace(/^\s*[-•]\s*/, '')}</li>)}</ul>}
-          {it.ctaLabel && it.ctaHref && <a className={`pk-btn${it.highlighted ? '' : ' ghost'}`} href={to(it.ctaHref, ctx)} style={{ justifyContent: 'center' }}>{it.ctaLabel}</a>}
+          {it.ctaLabel && it.ctaHref && <a className={`pk-btn${it.highlighted ? '' : ' ghost'}`} href={to(it.ctaHref, ctx)} style={{ justifyContent: 'center' }} {...ed(ctx, `items.${i}.ctaLabel`)}>{it.ctaLabel}</a>}
         </div>)}</div>
       </div></section>;
     case 'team':
-      return <section data-section="team" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} />
+      return <section data-section="team" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} ctx={ctx} />
         <div className="pk-grid pk-team" style={{ ['--min' as string]: '200px' }}>{(st.items as S[]).map((it, i) => <div key={i}>
-          {it.image ? <img src={it.image} alt={it.name} loading="lazy" /> : <div className="ph" />}<h3 style={{ fontSize: 19 }}>{it.name}</h3>{it.role && <p style={{ margin: 0, opacity: .7 }}>{it.role}</p>}
+          {it.image ? <img src={it.image} alt={it.name} loading="lazy" /> : <div className="ph" />}<h3 style={{ fontSize: 19 }} {...ed(ctx, `items.${i}.name`)}>{it.name}</h3>{it.role && <p style={{ margin: 0, opacity: .7 }} {...ed(ctx, `items.${i}.role`)}>{it.role}</p>}
         </div>)}</div>
       </div></section>;
     case 'gallery':
-      return <section data-section="gallery" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} />
-        <div className="pk-gallery">{(st.items as S[]).map((it, i) => <figure key={i}><img src={it.image} alt={it.caption || ''} loading="lazy" />{it.caption && <figcaption>{it.caption}</figcaption>}</figure>)}</div>
+      return <section data-section="gallery" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} ctx={ctx} />
+        <div className="pk-gallery">{(st.items as S[]).map((it, i) => <figure key={i}><img src={it.image} alt={it.caption || ''} loading="lazy" />{it.caption && <figcaption {...ed(ctx, `items.${i}.caption`)}>{it.caption}</figcaption>}</figure>)}</div>
       </div></section>;
     case 'quote':
-      return <section data-section="quote" className={`pk-sec${alt}`}><div className="pk-wrap"><figure className="pk-bigquote" style={{ margin: '0 auto' }}><p>« {st.text} »</p>{st.author && <cite>— {st.author}</cite>}</figure></div></section>;
+      return <section data-section="quote" className={`pk-sec${alt}`}><div className="pk-wrap"><figure className="pk-bigquote" style={{ margin: '0 auto' }}><p>« <span {...ed(ctx, 'text')}>{st.text}</span> »</p>{st.author && <cite>— <span {...ed(ctx, 'author')}>{st.author}</span></cite>}</figure></div></section>;
     case 'rich-text':
-      return <section data-section="rich-text" className={`pk-sec${alt}`}><div className="pk-wrap"><div className="pk-rich">{st.title && <h2>{st.title}</h2>}<Rich text={String(st.text)} /></div></div></section>;
+      return <section data-section="rich-text" className={`pk-sec${alt}`}><div className="pk-wrap"><div className="pk-rich">{st.title && <h2 {...ed(ctx, 'title')}>{st.title}</h2>}<Rich text={String(st.text)} /></div></div></section>;
     case 'video': {
       const src = embedUrl(String(st.url || ''));
-      return <section data-section="video" className={`pk-sec${alt}`}><div className="pk-wrap" style={{ maxWidth: 960 }}><Head title={st.title} subtitle={st.text} />
+      return <section data-section="video" className={`pk-sec${alt}`}><div className="pk-wrap" style={{ maxWidth: 960 }}><Head title={st.title} subtitle={st.text} ctx={ctx} sk="text" />
         {src ? <div className="pk-video"><iframe src={src} title={st.title || 'Vidéo'} loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" /></div> : <p className="pk-note">Vidéo indisponible.</p>}
       </div></section>;
     }
     case 'location':
-      return <section data-section="location" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} />
+      return <section data-section="location" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} ctx={ctx} />
         <div className="pk-loc" style={st.map === false ? { gridTemplateColumns: '1fr' } : undefined}>
           <dl>
             <dt>Adresse</dt><dd>{st.address}</dd>
@@ -330,23 +338,23 @@ function SectionBody({ s, site, data, ctx, index, alternate }: { s: SectionInsta
         </div>
       </div></section>;
     case 'image-full':
-      return <section data-section="image-full" className={`pk-imgfull${st.height === 'grande' ? ' grande' : ''}`}><figure><img src={st.image} alt={st.caption || ''} loading="lazy" />{st.caption && <figcaption>{st.caption}</figcaption>}</figure></section>;
+      return <section data-section="image-full" className={`pk-imgfull${st.height === 'grande' ? ' grande' : ''}`}><figure><img src={st.image} alt={st.caption || ''} loading="lazy" />{st.caption && <figcaption {...ed(ctx, 'caption')}>{st.caption}</figcaption>}</figure></section>;
     case 'faq':
-      return <section data-section="faq" className={`pk-sec${alt}`}><div className="pk-wrap pk-faq" style={{ maxWidth: 820 }}><Head title={st.title} />
-        {(st.items as S[]).map((it, i) => <details key={i}><summary>{it.q}</summary><p>{it.a}</p></details>)}
+      return <section data-section="faq" className={`pk-sec${alt}`}><div className="pk-wrap pk-faq" style={{ maxWidth: 820 }}><Head title={st.title} ctx={ctx} />
+        {(st.items as S[]).map((it, i) => <details key={i}><summary><span {...ed(ctx, `items.${i}.q`)}>{it.q}</span></summary><p {...ed(ctx, `items.${i}.a`)}>{it.a}</p></details>)}
       </div></section>;
     case 'cta':
       return <section data-section="cta" className="pk-sec"><div className="pk-wrap"><div className="pk-cta">
-        <h2>{st.title}</h2>{st.text && <p>{st.text}</p>}<a className="pk-btn" href={to(st.href, ctx)}>{st.label}</a>
+        <h2 {...ed(ctx, 'title')}>{st.title}</h2>{st.text && <p {...ed(ctx, 'text')}>{st.text}</p>}<a className="pk-btn" href={to(st.href, ctx)} {...ed(ctx, 'label')}>{st.label}</a>
       </div></div></section>;
     case 'newsletter':
-      return <section data-section="newsletter" className={`pk-sec pk-newsletter${alt}`}><div className="pk-wrap"><Head title={st.title} subtitle={st.text} />
+      return <section data-section="newsletter" className={`pk-sec pk-newsletter${alt}`}><div className="pk-wrap"><Head title={st.title} subtitle={st.text} ctx={ctx} sk="text" />
         {site.status === 'demo'
           ? <p data-simule="formulaire" className="pk-note" style={{ maxWidth: 520, margin: '0 auto' }}>Inscription de démonstration : désactivée sur ce site d&apos;exemple.</p>
           : <LeadForm kind="newsletter" siteSlug={ctx.siteSlug} buttonLabel={st.buttonLabel} />}
       </div></section>;
     case 'booking':
-      return <section data-section="booking" className={`pk-sec${alt}`}><div className="pk-wrap" style={{ maxWidth: 760 }}><Head title={st.title} subtitle={st.text} />
+      return <section data-section="booking" className={`pk-sec${alt}`}><div className="pk-wrap" style={{ maxWidth: 760 }}><Head title={st.title} subtitle={st.text} ctx={ctx} sk="text" />
         <div style={{ display: 'flex', justifyContent: 'center' }}>{(() => {
           const request = <BookingForm siteSlug={ctx.siteSlug} demo={site.status === 'demo'} motifs={st.motifs as string[]} slots={st.slots as string[]} daysAhead={Number(st.daysAhead) || 30} withPhone={st.phone !== false} buttonLabel={st.buttonLabel as string} />;
           // Agenda SimplyMeet choisi : vrais créneaux (la demande de créneau reste le repli si l'agenda est vide ou injoignable).
@@ -357,13 +365,13 @@ function SectionBody({ s, site, data, ctx, index, alternate }: { s: SectionInsta
         {st.externalUrl ? <p style={{ textAlign: 'center', marginTop: 18 }}><a className="pk-btn ghost" href={String(st.externalUrl)} target="_blank" rel="noopener noreferrer">{String(st.externalLabel || 'Réserver en ligne')} ↗</a></p> : null}
       </div></section>;
     case 'contact':
-      return <section data-section="contact" className={`pk-sec${alt}`}><div className="pk-wrap" style={{ maxWidth: 760 }}><Head title={st.title} subtitle={st.text} />
+      return <section data-section="contact" className={`pk-sec${alt}`}><div className="pk-wrap" style={{ maxWidth: 760 }}><Head title={st.title} subtitle={st.text} ctx={ctx} sk="text" />
         {site.status === 'demo'
           ? <p data-simule="formulaire" className="pk-note">Formulaire de démonstration : les envois sont désactivés sur ce site d&apos;exemple.</p>
           : <div style={{ display: 'flex', justifyContent: 'center' }}><LeadForm kind="contact" siteSlug={ctx.siteSlug} withPhone={st.phone !== false} buttonLabel={st.buttonLabel} /></div>}
       </div></section>;
     case 'blog-list':
-      return <section data-section="blog-list" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} />
+      return <section data-section="blog-list" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} ctx={ctx} />
         {data.articles.length === 0 ? <p style={{ textAlign: 'center' }}>Aucun article pour le moment.</p> :
           <div className="pk-grid">{data.articles.slice(0, Number(st.limit) || 3).map((a) => <a key={a.slug} href={to(`/blog/${a.slug}`, ctx)} className="pk-card" style={{ textDecoration: 'none' }}>
             {a.image && <img src={a.image} alt={a.imageAlt || ''} loading="lazy" style={{ width: '100%', aspectRatio: '16/10', objectFit: 'cover', borderRadius: 'calc(var(--radius) * .7)', marginBottom: 12 }} />}
@@ -372,7 +380,7 @@ function SectionBody({ s, site, data, ctx, index, alternate }: { s: SectionInsta
       </div></section>;
     case 'property-list': {
       const list = (data.properties || []).filter((p) => !st.transaction || p.transaction === st.transaction).slice(0, Number(st.limit) || 6);
-      return <section data-section="property-list" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} />
+      return <section data-section="property-list" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} ctx={ctx} />
         {st.search && <form className="pk-search" method="get"><input className="pk-input" name="q" defaultValue={data.query || ''} placeholder="Quartier, type de bien, référence…" aria-label="Rechercher un bien" /><button className="pk-btn">Rechercher</button></form>}
         {list.length === 0 ? <p style={{ textAlign: 'center' }}>{data.query ? 'Aucun bien ne correspond à cette recherche.' : 'Aucun bien publié pour le moment.'}</p>
           : <div className="pk-grid" style={{ ['--min' as string]: '280px' }}>{list.map((p) => <PropertyCard key={p.id} p={p} ctx={ctx} />)}</div>}
@@ -380,24 +388,24 @@ function SectionBody({ s, site, data, ctx, index, alternate }: { s: SectionInsta
     }
     case 'comparison': {
       const cell = (v: string, us: boolean) => /^(oui|yes|✓|✔)$/i.test(v.trim()) ? <span className="pk-yes" aria-label="oui">✓</span> : /^(non|no|✗|✕|×)$/i.test(v.trim()) ? <span className="pk-no" aria-label="non">✗</span> : <span style={us ? undefined : { opacity: .75 }}>{v}</span>;
-      return <section data-section="comparison" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} subtitle={st.subtitle} />
+      return <section data-section="comparison" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} subtitle={st.subtitle} ctx={ctx} />
         <div style={{ overflowX: 'auto' }}><table className="pk-cmp"><thead><tr><td /><th scope="col" className="us">{st.usLabel || 'Avec nous'}</th><th scope="col">{st.themLabel || 'Ailleurs'}</th></tr></thead>
-          <tbody>{(st.items as S[]).map((it, i) => <tr key={i}><th scope="row" style={{ fontWeight: 600 }}>{it.point}</th><td className="us">{cell(String(it.us), true)}</td><td>{cell(String(it.them), false)}</td></tr>)}</tbody></table></div>
+          <tbody>{(st.items as S[]).map((it, i) => <tr key={i}><th scope="row" style={{ fontWeight: 600 }} {...ed(ctx, `items.${i}.point`)}>{it.point}</th><td className="us">{cell(String(it.us), true)}</td><td>{cell(String(it.them), false)}</td></tr>)}</tbody></table></div>
       </div></section>;
     }
     case 'timeline':
-      return <section data-section="timeline" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} />
-        <ol className="pk-tl">{(st.items as S[]).map((it, i) => <li key={i}><div className="date">{it.date}</div><h3>{it.title}</h3>{it.text && <p>{it.text}</p>}</li>)}</ol>
+      return <section data-section="timeline" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} ctx={ctx} />
+        <ol className="pk-tl">{(st.items as S[]).map((it, i) => <li key={i}><div className="date" {...ed(ctx, `items.${i}.date`)}>{it.date}</div><h3 {...ed(ctx, `items.${i}.title`)}>{it.title}</h3>{it.text && <p {...ed(ctx, `items.${i}.text`)}>{it.text}</p>}</li>)}</ol>
       </div></section>;
     case 'countdown':
       return <section data-section="countdown" className="pk-sec pk-countdown"><div className="pk-wrap">
-        <h2>{st.title}</h2>{st.text && <p className="lead">{st.text}</p>}
+        <h2 {...ed(ctx, 'title')}>{st.title}</h2>{st.text && <p className="lead" {...ed(ctx, 'text')}>{st.text}</p>}
         <Countdown until={String(st.until)} endedText={st.endedText} />
-        {st.ctaLabel && st.ctaHref && <a className="pk-btn" href={to(st.ctaHref, ctx)}>{st.ctaLabel}</a>}
+        {st.ctaLabel && st.ctaHref && <a className="pk-btn" href={to(st.ctaHref, ctx)} {...ed(ctx, 'ctaLabel')}>{st.ctaLabel}</a>}
       </div></section>;
     case 'cta-image':
       return <section data-section="cta-image" className="pk-sec"><div className="pk-wrap"><div className={`pk-ctaimg${st.imageSide === 'left' ? ' left' : ''}`}>
-        <div className="txt"><h2>{st.title}</h2>{st.text && <p>{st.text}</p>}<div><a className="pk-btn" href={to(st.href, ctx)}>{st.label}</a></div></div>
+        <div className="txt"><h2 {...ed(ctx, 'title')}>{st.title}</h2>{st.text && <p {...ed(ctx, 'text')}>{st.text}</p>}<div><a className="pk-btn" href={to(st.href, ctx)} {...ed(ctx, 'label')}>{st.label}</a></div></div>
         <div className="pic"><img src={st.image} alt="" loading="lazy" /></div>
       </div></div></section>;
     case 'contact-cards': {
@@ -410,11 +418,11 @@ function SectionBody({ s, site, data, ctx, index, alternate }: { s: SectionInsta
         st.hours && <div key="h" className="c"><span className="ic">🕘</span><span className="k">Horaires</span><span className="v">{st.hours}</span></div>,
       ].filter(Boolean);
       if (cards.length === 0) return null;
-      return <section data-section="contact-cards" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} /><div className="pk-cc">{cards}</div></div></section>;
+      return <section data-section="contact-cards" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} ctx={ctx} /><div className="pk-cc">{cards}</div></div></section>;
     }
     case 'social': {
       const NAMES: Record<string, string> = { instagram: 'Instagram', facebook: 'Facebook', linkedin: 'LinkedIn', tiktok: 'TikTok', youtube: 'YouTube', x: 'X', pinterest: 'Pinterest', site: 'Site web' };
-      return <section data-section="social" className={`pk-sec${alt}`} style={{ padding: '56px 0' }}><div className="pk-wrap"><Head title={st.title} />
+      return <section data-section="social" className={`pk-sec${alt}`} style={{ padding: '56px 0' }}><div className="pk-wrap"><Head title={st.title} ctx={ctx} />
         <div className="pk-social">{(st.items as S[]).map((it, i) => <a key={i} href={it.url} target="_blank" rel="noreferrer">{NAMES[it.network] || it.network} ↗</a>)}</div>
       </div></section>;
     }
@@ -424,13 +432,13 @@ function SectionBody({ s, site, data, ctx, index, alternate }: { s: SectionInsta
       return <div data-section="marquee" className={`pk-marquee${st.style === 'contour' ? ' contour' : ''}`}><div className="track">{row('a')}{row('a2')}{row('b')}{row('b2')}</div></div>;
     }
     case 'before-after':
-      return <section data-section="before-after" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} subtitle={st.subtitle} />
+      return <section data-section="before-after" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} subtitle={st.subtitle} ctx={ctx} />
         <div className="pk-ba-wrap">{(st.items as S[]).map((it, i) => <BeforeAfter key={i} before={it.before} after={it.after} caption={it.caption} />)}</div>
       </div></section>;
     case 'bento':
-      return <section data-section="bento" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} subtitle={st.subtitle} />
+      return <section data-section="bento" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} subtitle={st.subtitle} ctx={ctx} />
         <div className="pk-bento">{(st.items as S[]).map((it, i) => <div key={i} className={[it.size === 'grande' ? 'grande' : '', it.image ? 'img' : ''].filter(Boolean).join(' ') || undefined}>
-          {it.image && <img src={it.image} alt="" loading="lazy" />}{!it.image && it.icon && <div className="pk-icon">{it.icon}</div>}<h3>{it.title}</h3>{it.text && <p>{it.text}</p>}
+          {it.image && <img src={it.image} alt="" loading="lazy" />}{!it.image && it.icon && <div className="pk-icon">{it.icon}</div>}<h3 {...ed(ctx, `items.${i}.title`)}>{it.title}</h3>{it.text && <p {...ed(ctx, `items.${i}.text`)}>{it.text}</p>}
         </div>)}</div>
       </div></section>;
     case 'whatsapp': {
@@ -442,11 +450,11 @@ function SectionBody({ s, site, data, ctx, index, alternate }: { s: SectionInsta
       const tags = st.filters ? [...new Set(items.map((it) => String(it.tag || '').trim()).filter(Boolean))].slice(0, 12) : [];
       const grid = <div className="pk-grid">{items.map((it, i) => <article key={i} className="pk-card" data-t={tags.length && it.tag ? String(tags.indexOf(String(it.tag).trim())) : undefined}>
         {it.image ? <img src={it.image} alt="" loading="lazy" /> : it.icon && <div className="pk-icon">{it.icon}</div>}
-        {it.tag && <span className="tag">{it.tag}</span>}
-        <h3>{it.title}</h3>{it.text && <p>{it.text}</p>}
+        {it.tag && <span className="tag" {...ed(ctx, `items.${i}.tag`)}>{it.tag}</span>}
+        <h3 {...ed(ctx, `items.${i}.title`)}>{it.title}</h3>{it.text && <p {...ed(ctx, `items.${i}.text`)}>{it.text}</p>}
         {it.href && <a className="more" href={to(it.href, ctx)}>{it.linkLabel || 'En savoir plus'} →</a>}
       </article>)}</div>;
-      return <section data-section="cards" className={`pk-sec pk-cards${alt}`}><div className="pk-wrap"><Head title={st.title} subtitle={st.subtitle} />
+      return <section data-section="cards" className={`pk-sec pk-cards${alt}`}><div className="pk-wrap"><Head title={st.title} subtitle={st.subtitle} ctx={ctx} />
         {tags.length > 1 ? <CardFilter tags={tags}>{grid}</CardFilter> : grid}
       </div></section>;
     }
@@ -454,12 +462,12 @@ function SectionBody({ s, site, data, ctx, index, alternate }: { s: SectionInsta
       const blocks = st.blocks as S[];
       const block = (b: S, i: number) => {
         switch (b.kind) {
-          case 'titre': return <h2 key={i} className={`t-${b.size || 'M'}`}>{b.text}</h2>;
+          case 'titre': return <h2 key={i} className={`t-${b.size || 'M'}`} {...ed(ctx, `blocks.${i}.text`)}>{b.text}</h2>;
           case 'texte': return <div key={i} className="txt"><Rich text={String(b.text)} /></div>;
           case 'image': return <img key={i} className="blk" src={b.src} alt={b.alt || ''} loading="lazy" />;
-          case 'bouton': return <div key={i}><a className={`pk-btn${b.variant === 'contour' ? ' ghost' : ''}`} style={b.variant === 'lien' ? { background: 'none', color: 'var(--c-accent)', padding: '4px 0', textDecoration: 'underline' } : undefined} href={to(b.href, ctx)}>{b.label}</a></div>;
+          case 'bouton': return <div key={i}><a className={`pk-btn${b.variant === 'contour' ? ' ghost' : ''}`} style={b.variant === 'lien' ? { background: 'none', color: 'var(--c-accent)', padding: '4px 0', textDecoration: 'underline' } : undefined} href={to(b.href, ctx)} {...ed(ctx, `blocks.${i}.label`)}>{b.label}</a></div>;
           case 'cartes': return <div key={i} className="pk-grid" style={{ width: '100%' }}>{(b.items as S[]).map((it, j) => {
-            const inner = <>{it.image ? <img src={it.image} alt="" loading="lazy" /> : it.icon && <div className="pk-icon">{it.icon}</div>}<h3>{it.title}</h3>{it.text && <p>{it.text}</p>}</>;
+            const inner = <>{it.image ? <img src={it.image} alt="" loading="lazy" /> : it.icon && <div className="pk-icon">{it.icon}</div>}<h3 {...ed(ctx, `blocks.${i}.items.${j}.title`)}>{it.title}</h3>{it.text && <p {...ed(ctx, `blocks.${i}.items.${j}.text`)}>{it.text}</p>}</>;
             return it.href ? <a key={j} className="pk-card" href={to(it.href, ctx)} style={{ textDecoration: 'none' }}>{inner}</a> : <div key={j} className="pk-card">{inner}</div>;
           })}</div>;
           case 'liste': return <ul key={i} className="lst">{String(b.text).split('\n').map((l) => l.trim().replace(/^[-•]\s*/, '')).filter(Boolean).map((l, j) => <li key={j}><span className="ic">{b.icon || '✓'}</span><span>{l}</span></li>)}</ul>;

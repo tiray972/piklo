@@ -571,14 +571,4 @@ export function toPublicSite(site: Site, content: SiteContent, version: number):
   };
 }
 
-/** Page publique d'un site : sections d'un module désactivé retirées ; route d'un module désactivé → null (404). */
-export function pageFor(site: PublicSite, rawPath: string): PageDef | null {
-  const p = rawPath.replace(/^\/+|\/+$/g, '');
-  const enabled = new Set(site.modules.map((m) => m.id));
-  const page = site.content.pages.find((pg) => pg.path === p);
-  if (!page) return null;
-  for (const [id, mod] of Object.entries(MODULES)) {
-    if (!enabled.has(id) && mod.routes.some((r) => r.split('/')[0] === p.split('/')[0] && p !== '')) return null;
-  }
-  return { ...page, sections: page.sections.filter((s) => { const m = SECTION_MODULE[s.type as SectionType]; return !m || enabled.has(m); }) };
-}
+export { pageFor } from './view';

@@ -226,10 +226,4 @@ export async function publishedPropertyOf(reader: StoreReader, siteId: string, p
   return p && p.siteId === siteId && p.status === 'published' ? p : null;
 }
 
-/** Prix lisible : « 95 000 AED / an », « Prix sur demande ». */
-export function formatPrice(p: Pick<PublicProperty, 'price' | 'currency' | 'priceOnRequest' | 'transaction' | 'rentPeriod'>) {
-  if (p.priceOnRequest) return 'Prix sur demande';
-  const amount = new Intl.NumberFormat('fr-FR').format(p.price).replace(/ | /g, ' ');
-  const period = p.transaction === 'rent' ? { daily: ' / nuit', weekly: ' / semaine', monthly: ' / mois', yearly: ' / an' }[p.rentPeriod || 'monthly'] : '';
-  return `${amount} ${p.currency}${period}`;
-}
+export { formatPrice } from './view';

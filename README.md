@@ -30,6 +30,9 @@ Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE
 - `platform/core/tracking.ts` : suivi des landings (visites, « Je veux ce site » → CRM d'UGM). `booking.ts` : vrais créneaux
   et réservation SimplyMeet. `pack.ts` : pack métier (CRM, automatisations, agenda). `nexus-client.ts` : appels à Nexus au
   nom de l'opérateur. Détail : [docs/LOT8-SUITE-BRANCHEE.md](docs/LOT8-SUITE-BRANCHEE.md).
+- `platform/admin/SiteEditor.tsx` + `platform/render/EditCanvas.tsx` : éditeur visuel (canevas instantané, textes `data-edit`
+  modifiés sur place, glisser-déposer, protocole `canvas-protocol.ts`). `platform/core/view.ts` : fonctions de rendu pures
+  (partagées serveur / navigateur). Détail : [docs/LOT9-EDITEUR.md](docs/LOT9-EDITEUR.md).
 - `platform/core/library.ts` : sections enregistrées du site (`lib_…` + version), instances liées, mises à jour
   dans le brouillon. Détail : [docs/LOT5-BUILDER.md](docs/LOT5-BUILDER.md).
 - `platform/presets` : 8 métiers (vitrine, salon, immobilier, restaurant, coach, artisan, santé, agence).
@@ -49,7 +52,9 @@ Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE
 | `/admin/nouveau` | Création en 3 étapes : métier → identité → mise en ligne (site actif ou démo) |
 | `/admin/prospection` | Prospection en lot : une ligne par prospect → une landing de démo personnalisée par ligne ; suivi des landings (visites, « Je veux ce site », liaison au CRM) |
 | `/s/<slug>/…` | Site servi sur l'application, tout de suite (non indexé) |
-| `/admin/sites/<id>`, `/admin/sites/<id>/apercu/…` | Éditeur du brouillon, aperçu, publication, activation, archivage |
+| `/admin/sites/<id>` | Éditeur visuel en 3 colonnes : pages et sections, canevas (textes modifiés dans la page, glisser-déposer), réglages ; publication, activation, archivage |
+| `/admin/sites/<id>/canevas?p=…` | Canevas de l'éditeur (iframe chargée une fois, pilotée par messages ; brouillon rendu dans le navigateur) |
+| `/admin/sites/<id>/apercu/…` | Aperçu serveur du brouillon enregistré, en plein écran |
 | `/admin/sites/<id>/section?type=…` ou `?lib=…` | Aperçu d'une section (exemple ou section enregistrée) avant insertion |
 | `/admin/sites/<id>/articles` | Blog du site : écrire, publier, retirer, archiver ; activer le blog |
 | `/admin/sites/<id>/reglages` | Adresse `/s/<slug>`, domaines propres (DNS, vérification), connexion au CRM en un clic, pack métier |
@@ -96,7 +101,7 @@ publics), `piklo_workspaces/{ws}` (clé du suivi des landings, automatisations i
 ## Développement
 
 ```bash
-npm test                       # 80 tests
+npm test                       # 85 tests
 npm run typecheck:platform
 node scripts/dev/faux-nexus.mjs   # faux Nexus local (comptes fictifs), puis NEXUS_API_URL=http://127.0.0.1:4555
 node scripts/verifier-firestore.mjs   # lecture seule du vrai Firestore
