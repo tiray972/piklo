@@ -9,19 +9,30 @@ import { getStore, resolvePublic } from '@/platform/server';
 import { pageFor } from '@/platform/core/sites';
 import { publicProperties, publicPropertyBySlug } from '@/platform/core/properties';
 import { blogSource } from '@/platform/modules/blog';
-import { SitePage, ArticlePage, PropertyPage, type RenderCtx } from './SitePage';
+import { SitePage, ArticlePage, PropertyPage, LegalPage, LEGAL_PATHS, type RenderCtx } from './SitePage';
 
 export interface PublicRequest { host: string; path: string; code?: string | null; q?: string; ctx?: RenderCtx }
+
+const legalKind = (site: { content: { pages: { path: string }[] } }, path: string) =>
+  (Object.keys(LEGAL_PATHS) as Array<keyof typeof LEGAL_PATHS>).find((k) => k === path && !site.content.pages.some((p) => p.path === k));
 
 export async function publicMetadata(req: PublicRequest): Promise<Metadata> {
   const resolution = await resolvePublic(req.host, req.code ?? null);
   if (resolution.kind !== 'site') return { robots: { index: false, follow: false } };
-  const page = pageFor(resolution.site, req.path);
+  const site = resolution.site, c = site.content;
+  const legal = legalKind(site, req.path);
+  const page = legal ? null : pageFor(site, req.path);
+  const title = legal ? `${LEGAL_PATHS[legal]} — ${c.name}` : page ? (page.path ? `${page.title} — ${c.name}` : page.title) : c.name;
+  const description = page?.description || c.seo?.description;
+  // Adresse /s/<slug> : copie de travail, jamais indexée ; sur le domaine du site : adresse canonique et images absolues.
+  const onHost = !req.ctx?.base;
+  const share = c.brand?.shareImage && (onHost || c.brand.shareImage.startsWith('https://')) ? c.brand.shareImage : undefined;
   return {
-    title: page ? (page.path ? `${page.title} — ${resolution.site.content.name}` : page.title) : resolution.site.content.name,
-    description: page?.description,
-    // Adresse /s/<slug> : copie de travail, jamais indexée (le site a son propre domaine pour le référencement).
-    robots: resolution.site.noindex || req.ctx?.base ? { index: false, follow: false } : undefined,
+    title, description,
+    ...(onHost ? { metadataBase: new URL(`https://${req.host}`), alternates: { canonical: `/${req.path}` } } : {}),
+    ...(c.brand?.favicon ? { icons: { icon: c.brand.favicon } } : {}),
+    openGraph: { title, ...(description ? { description } : {}), siteName: c.name, locale: 'fr_FR', type: 'website', ...(share ? { images: [share] } : {}) },
+    robots: site.noindex || !onHost ? { index: false, follow: false } : undefined,
   };
 }
 
@@ -55,6 +66,8 @@ export async function PublicRoute(req: PublicRequest) {
     if (!property) notFound();
     return <PropertyPage site={site} property={property} ctx={ctx} />;
   }
+  const legal = legalKind(site, path);
+  if (legal) return <LegalPage site={site} kind={legal} ctx={ctx} />;
   const page = pageFor(site, path);
   if (!page) notFound();
   const articles = blog && page.sections.some((s) => s.type === 'blog-list') ? await blogSource(blog.settings, fetch, process.env, { reader: getStore(), siteId: site.siteId }).list(12) : [];

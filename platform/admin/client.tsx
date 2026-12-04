@@ -129,26 +129,33 @@ export function AssistantsList({ grants, canRevoke }: { grants: Array<{ id: stri
   </ul>;
 }
 
-/** Actions d'un site depuis le tableau de bord : archiver (réversible), restaurer, supprimer définitivement (nom à taper). */
-export function SiteActions({ siteId, name, archived }: { siteId: string; name: string; archived: boolean }) {
+/** Actions d'un site depuis le tableau de bord : dupliquer, archiver (réversible), restaurer, supprimer définitivement (nom à taper). */
+export function SiteActions({ siteId, name, archived, canPublish = true }: { siteId: string; name: string; archived: boolean; canPublish?: boolean }) {
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
-  const call = async (method: string, body?: unknown) => {
+  const call = async (method: string, body?: unknown, then?: (data: any) => void) => {
     setBusy(true); setError('');
     const r = await api(`/api/platform/sites/${siteId}`, { method, body });
     setBusy(false);
-    if (r.ok) window.location.reload(); else setError(r.error);
+    if (!r.ok) return setError(r.error);
+    if (then) then(r.data); else window.location.reload();
   };
   const remove = () => {
     const typed = window.prompt(`Supprimer DÉFINITIVEMENT « ${name} » ?\n\nPages, articles, biens, demandes reçues et adresse /s/… seront effacés (les contacts déjà envoyés restent dans le CRM). Impossible à annuler.\n\nTapez le nom du site pour confirmer :`);
     if (typed === null) return;
     void call('POST', { action: 'delete', confirmName: typed });
   };
+  const duplicate = () => {
+    const copy = window.prompt('Nom de la copie (pages, thème et sections sont copiés ; articles, biens et demandes ne le sont pas) :', `${name} (copie)`);
+    if (!copy) return;
+    void call('POST', { action: 'duplicate', name: copy, kind: 'demo' }, (d: { siteId: string }) => window.location.assign(`/admin/sites/${d.siteId}`));
+  };
   return <span className="flex flex-wrap items-center gap-2">
-    {archived
+    {!archived && <button className={btnGhost} disabled={busy} onClick={duplicate}>Dupliquer</button>}
+    {canPublish && (archived
       ? <button className={btnGhost} disabled={busy} onClick={() => void call('POST', { action: 'restore' })}>Restaurer</button>
-      : <button className={btnGhost} disabled={busy} onClick={() => { if (window.confirm(`Archiver « ${name} » ? Il ne sera plus en ligne ; vous pourrez le restaurer.`)) void call('DELETE'); }}>Archiver</button>}
-    <button className={btnDanger} disabled={busy} onClick={remove}>Supprimer</button>
+      : <button className={btnGhost} disabled={busy} onClick={() => { if (window.confirm(`Archiver « ${name} » ? Il ne sera plus en ligne ; vous pourrez le restaurer.`)) void call('DELETE'); }}>Archiver</button>)}
+    {canPublish && <button className={btnDanger} disabled={busy} onClick={remove}>Supprimer</button>}
     {error && <span className="w-full text-xs text-red-700" role="alert">{error}</span>}
   </span>;
 }

@@ -10,6 +10,7 @@ import type { LibraryEntry, SiteContent, SectionInstance } from '../core/types';
 import { api, btnDanger, btnGhost, btnPrimary, CopyButton, Erreur, input, label } from './client';
 import { StylePanel } from './StylePanel';
 import { BlocksEditor } from './BlocksEditor';
+import { ImageField, MediaSite } from './ImageField';
 import { LibraryPicker, type Pick } from './LibraryPicker';
 
 type Cap = 'read' | 'edit' | 'publish';
@@ -68,6 +69,7 @@ function Field({ type, name, value, onChange }: { type: string; name: string; va
   if (BOOLEANS.has(name) || typeof value === 'boolean') return <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} />{text}</label>;
   if (typeof value === 'number' || name === 'rating') return <div><label className={label} htmlFor={id}>{text}</label><input id={id} className={input} type="number" min={1} max={name === 'rating' ? 5 : 48} value={value === '' || value == null ? '' : Number(value)} onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))} /></div>;
   const v = String(value ?? '');
+  if (name === 'image' || name === 'src') return <ImageField id={id} label={text} value={v} onChange={onChange} />;
   return <div><label className={label} htmlFor={id}>{text}</label>{LONG.has(name) || v.length > 90
     ? <textarea id={id} className={input} rows={3} value={v} onChange={(e) => onChange(e.target.value)} />
     : <input id={id} className={input} value={v} onChange={(e) => onChange(e.target.value)} />}</div>;
@@ -287,7 +289,7 @@ export function SiteEditor({ site, capabilities }: { site: EditorSite; capabilit
   const previewSrc = `/admin/sites/${site.siteId}/apercu/${page.path}${openId ? `#s=${openId}` : ''}`;
   const saveState = conflict ? 'Conflit : rechargez' : busy ? 'Enregistrement…' : dirty ? 'Modifications en cours…' : status.pending ? 'Brouillon enregistré, pas encore en ligne' : `En ligne : version ${status.version ?? '—'}`;
 
-  return <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+  return <MediaSite siteId={site.siteId}><div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
     <div className="space-y-5">
       <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-neutral-200 bg-neutral-50/95 py-3 backdrop-blur">
         {canEdit && <>
@@ -305,6 +307,10 @@ export function SiteEditor({ site, capabilities }: { site: EditorSite; capabilit
         <fieldset disabled={!canEdit} className="mt-3 grid gap-3 sm:grid-cols-2">
           <div><label className={label} htmlFor="nom-site">Nom du site</label><input id="nom-site" className={input} value={draft.name} onChange={(e) => update((d) => ({ ...d, name: e.target.value }))} /></div>
           <div><label className={label} htmlFor="pied">Pied de page</label><input id="pied" className={input} value={draft.footer?.text || ''} onChange={(e) => update((d) => ({ ...d, footer: { ...d.footer, text: e.target.value } }))} /></div>
+          <ImageField label="Logo (en-tête ; sinon le nom)" value={draft.brand?.logo || ''} onChange={(v) => update((d) => setBrand(d, 'logo', v))} />
+          <ImageField label="Icône d'onglet (favicon, carrée)" value={draft.brand?.favicon || ''} onChange={(v) => update((d) => setBrand(d, 'favicon', v))} />
+          <ImageField label="Image de partage (réseaux sociaux, 1200×630)" value={draft.brand?.shareImage || ''} onChange={(v) => update((d) => setBrand(d, 'shareImage', v))} />
+          <div><label className={label} htmlFor="seo-site">Description du site (moteurs de recherche)</label><textarea id="seo-site" className={input} rows={3} maxLength={300} value={draft.seo?.description || ''} onChange={(e) => update((d) => ({ ...d, seo: e.target.value ? { description: e.target.value } : undefined }))} /></div>
           <div className="flex flex-wrap gap-3 sm:col-span-2">
             {(['primary', 'accent', 'background', 'text'] as const).map((k) => <label key={k} className="flex items-center gap-2 text-sm">{{ primary: 'Principale', accent: 'Accent', background: 'Fond', text: 'Texte' }[k]}
               <input type="color" value={draft.theme[k]} onChange={(e) => update((d) => ({ ...d, theme: { ...d.theme, [k]: e.target.value } }))} /></label>)}
@@ -322,6 +328,17 @@ export function SiteEditor({ site, capabilities }: { site: EditorSite; capabilit
         </fieldset>
       </details>
 
+      <details className="rounded-lg border border-neutral-200 bg-white p-4">
+        <summary className="cursor-pointer font-semibold">Coordonnées et mentions légales</summary>
+        <p className="mt-2 text-xs text-neutral-500">Affichées dans le pied de page, le bouton WhatsApp et les pages « Mentions légales » et « Confidentialité » générées automatiquement (obligatoires en France).</p>
+        <fieldset disabled={!canEdit} className="mt-3 grid gap-3 sm:grid-cols-2">
+          {([['email', 'E-mail de contact', 'footer'], ['phone', 'Téléphone', 'footer'], ['whatsapp', 'WhatsApp (bouton flottant, +33 6…)', 'business'], ['address', 'Adresse', 'business'],
+            ['legalName', 'Raison sociale (ex. SARL Iris)', 'business'], ['siret', 'SIREN / SIRET', 'business'], ['publisher', 'Directeur de la publication', 'business']] as const).map(([k, t, group]) =>
+            <div key={k}><label className={label} htmlFor={`co-${k}`}>{t}</label><input id={`co-${k}`} className={input} value={(group === 'footer' ? (draft.footer as Record<string, string> | undefined)?.[k] : (draft.business as Record<string, string> | undefined)?.[k]) || ''}
+              onChange={(e) => update((d) => setGroup(d, group, k, e.target.value))} /></div>)}
+        </fieldset>
+      </details>
+
       <section className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           {draft.pages.map((p) => <button key={p.path} className={p.path === page.path ? btnPrimary : btnGhost} onClick={() => { setPagePath(p.path); setOpenId(null); }}>{p.path ? `/${p.path}` : 'Accueil'}</button>)}
@@ -329,6 +346,7 @@ export function SiteEditor({ site, capabilities }: { site: EditorSite; capabilit
         <fieldset disabled={!canEdit} className="grid gap-3 sm:grid-cols-2">
           <div><label className={label} htmlFor="titre-page">Titre de la page</label><input id="titre-page" className={input} value={page.title} onChange={(e) => update((d) => ({ ...d, pages: d.pages.map((p) => (p.path === page.path ? { ...p, title: e.target.value } : p)) }))} /></div>
           <div><label className={label} htmlFor="desc-page">Description (moteurs de recherche)</label><input id="desc-page" className={input} value={page.description || ''} onChange={(e) => update((d) => ({ ...d, pages: d.pages.map((p) => (p.path === page.path ? { ...p, description: e.target.value || undefined } : p)) }))} /></div>
+          {page.path && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(page.hideInMenu)} onChange={(e) => update((d) => ({ ...d, pages: d.pages.map((p) => (p.path === page.path ? { ...p, hideInMenu: e.target.checked || undefined } : p)) }))} />Masquer cette page du menu (elle reste accessible par son lien)</label>}
         </fieldset>
         {page.sections.map((s, i) => <SectionCard key={s.id} s={s} index={i} count={page.sections.length} canEdit={canEdit} open={openId === s.id}
           themeStyle={draft.theme.style} lib={s.ref ? library.find((e) => e.id === s.ref!.id) : undefined}
@@ -384,5 +402,15 @@ export function SiteEditor({ site, capabilities }: { site: EditorSite; capabilit
       <ScaledFrame key={`${previewKey}-${page.path}-${openId}`} src={previewSrc} width={device === 'mobile' ? 390 : 1280} />
     </div>
     {picker && <LibraryPicker siteId={site.siteId} library={library} onClose={() => setPicker(false)} onInsert={insert} />}
-  </div>;
+  </div></MediaSite>;
+}
+
+/** Met à jour un champ d'identité (vide = retiré). */
+function setBrand(d: SiteContent, k: 'logo' | 'favicon' | 'shareImage', v: string): SiteContent {
+  const brand = { ...d.brand, [k]: v || undefined };
+  return { ...d, brand: Object.values(brand).some(Boolean) ? brand : undefined };
+}
+function setGroup(d: SiteContent, group: 'footer' | 'business', k: string, v: string): SiteContent {
+  const next = { ...(d[group] as Record<string, string> | undefined), [k]: v || undefined };
+  return { ...d, [group]: Object.values(next).some(Boolean) ? next : undefined };
 }

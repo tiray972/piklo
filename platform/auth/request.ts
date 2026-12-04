@@ -13,7 +13,8 @@ import type { PlatformStore } from '../core/store';
 export const SESSION_COOKIE = 'piklo_session';
 export const WORKSPACE_COOKIE = 'piklo_ws';
 
-export type AuthResult = { ok: true; operator: Operator } | { ok: false; status: 400 | 401 | 403 | 503; error: string };
+/** `nexusToken` : jeton Nexus de l'opérateur (serveur uniquement, jamais renvoyé au navigateur) pour appeler Nexus en son nom. */
+export type AuthResult = { ok: true; operator: Operator; nexusToken?: string } | { ok: false; status: 400 | 401 | 403 | 503; error: string };
 
 export function readCookie(request: Request, name: string): string | null {
   const header = request.headers.get('cookie') || '';
@@ -39,6 +40,7 @@ export interface AuthDeps { store: PlatformStore; nexus: NexusConfig | null }
 export async function authenticate(request: Request, need: Capability, deps: AuthDeps, opts: { allowOAuth?: boolean } = {}): Promise<AuthResult> {
   const header = request.headers.get('authorization') || '';
   let operator: Operator | null = null;
+  let nexusToken: string | undefined;
   if (header.startsWith('Bearer ')) {
     const token = header.slice(7).trim();
     if (token.startsWith('pko_at_')) {
@@ -49,6 +51,7 @@ export async function authenticate(request: Request, need: Capability, deps: Aut
       const workspaceId = request.headers.get('x-workspace-id') || '';
       if (!workspaceId) return { ok: false, status: 400, error: 'En-tête x-workspace-id obligatoire avec un jeton Nexus' };
       operator = await nexusOperator(token, workspaceId, deps.nexus);
+      nexusToken = token;
     }
   } else {
     const token = readCookie(request, SESSION_COOKIE);
@@ -57,9 +60,10 @@ export async function authenticate(request: Request, need: Capability, deps: Aut
       if (!['GET', 'HEAD'].includes(request.method) && !sameOrigin(request)) return { ok: false, status: 403, error: 'Origine refusée' };
       if (!deps.nexus) return { ok: false, status: 503, error: 'Authentification Nexus non configurée (NEXUS_API_URL)' };
       operator = await nexusOperator(token, workspaceId, deps.nexus);
+      nexusToken = token;
     }
   }
   if (!operator) return { ok: false, status: 401, error: 'Opérateur non autorisé' };
   if (!can(operator, need)) return { ok: false, status: 403, error: `Droit insuffisant (${need}) pour le rôle ${operator.role}` };
-  return { ok: true, operator };
+  return { ok: true, operator, ...(nexusToken && operator.via === 'nexus' ? { nexusToken } : {}) };
 }

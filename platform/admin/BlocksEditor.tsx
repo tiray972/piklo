@@ -2,6 +2,7 @@
 // Section personnalisée : mise en page + blocs connus (titre, texte, image, bouton, cartes, liste, séparateur).
 // Aucun HTML, CSS ni script : seuls ces blocs et leurs champs existent (le serveur revalide tout).
 import React from 'react';
+import { ImageField } from './ImageField';
 import { btnDanger, btnGhost, input, label } from './client';
 
 type Block = Record<string, any>;
@@ -45,7 +46,7 @@ export function BlocksEditor({ settings, onChange }: { settings: Record<string, 
       </div>
       {b.kind === 'titre' && <div className="grid gap-2 sm:grid-cols-[1fr_120px]"><Txt name="Texte" value={b.text} onChange={(v) => patch(i, { text: v })} /><Sel name="Taille" value={b.size} values={{ S: 'S', M: 'M', L: 'L' }} onChange={(v) => patch(i, { size: v })} /></div>}
       {b.kind === 'texte' && <Txt long name="Texte (ligne vide = paragraphe, **gras**)" value={b.text} onChange={(v) => patch(i, { text: v })} />}
-      {b.kind === 'image' && <div className="grid gap-2 sm:grid-cols-2"><Txt name="Image (https://…)" value={b.src} onChange={(v) => patch(i, { src: v })} /><Txt name="Description de l'image" value={b.alt} onChange={(v) => patch(i, { alt: v })} /></div>}
+      {b.kind === 'image' && <div className="grid gap-2 sm:grid-cols-2"><ImageField label="Image" value={b.src || ''} onChange={(v) => patch(i, { src: v })} /><Txt name="Description de l'image" value={b.alt} onChange={(v) => patch(i, { alt: v })} /></div>}
       {b.kind === 'bouton' && <div className="grid gap-2 sm:grid-cols-3"><Txt name="Texte" value={b.label} onChange={(v) => patch(i, { label: v })} /><Txt name="Lien" value={b.href} onChange={(v) => patch(i, { href: v })} /><Sel name="Style" value={b.variant} values={{ plein: 'Plein', contour: 'Contour', lien: 'Lien' }} onChange={(v) => patch(i, { variant: v })} /></div>}
       {b.kind === 'liste' && <div className="grid gap-2 sm:grid-cols-[1fr_100px]"><Txt long name="Une ligne par élément" value={b.text} onChange={(v) => patch(i, { text: v })} /><Txt name="Puce" value={b.icon} onChange={(v) => patch(i, { icon: v })} /></div>}
       {b.kind === 'cartes' && <div className="space-y-2">

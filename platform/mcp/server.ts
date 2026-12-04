@@ -7,7 +7,10 @@ import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { can, type Capability, type Operator } from '../auth/nexus';
 import { PlatformError, type PlatformStore } from '../core/store';
-import { createSite, editDraft, editDraftRev, enableModule, getSiteDetail, listInterests, listSites, publish, siteOf } from '../core/sites';
+import { createSite, duplicateSite, editDraft, editDraftRev, enableModule, getSiteDetail, listInterests, listSites, publish, siteOf } from '../core/sites';
+import { listLeads } from '../core/leads';
+import { listDomains } from '../core/domains';
+import { appHosts } from '../core/hosts';
 import { getArticle, listArticles, saveArticle, setArticleStatus } from '../core/articles';
 import { addPage, addSection, diffSettings, duplicateSection, moveSection, removePage, removeSection, setSectionStyle, setSiteInfo, setTheme, updateSection } from '../core/editing';
 import { applyLibraryEntry, insertFromLibrary, instancesOf, listLibrary, saveToLibrary, updateLibraryEntry } from '../core/library';
@@ -62,7 +65,7 @@ externalUrl ajoute un lien vers un agenda en ligne existant. Sur une démo, l'en
 Textes en français, concrets, sans promesse invérifiable ni mention « conseil en investissement ».`;
 
 export function buildMcpServer(operator: Operator, deps: McpDeps) {
-  const server = new McpServer({ name: 'piklo', version: '0.5.0' }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: 'piklo', version: '0.6.0' }, { instructions: INSTRUCTIONS });
   const ws = operator.workspaceId;
   const need = (c: Capability) => { if (!can(operator, c)) throw new PermissionError(`Accès insuffisant : « ${c} » n'est pas accordé (rôle ${operator.role}${operator.via === 'oauth' ? ', portées de l\'autorisation' : ''}).`); };
   const run = async (c: Capability, fn: () => Promise<unknown>): Promise<ToolResult> => {
@@ -201,14 +204,55 @@ export function buildMcpServer(operator: Operator, deps: McpDeps) {
   }));
 
   server.registerTool('update_site_info', {
-    title: 'Nom et pied de page',
-    description: 'Nom affiché du site et pied de page (texte, e-mail, téléphone publics) du brouillon.',
-    inputSchema: { siteId, name: z.string().min(1).max(80).optional(), footer: z.object({ text: z.string().max(300).optional(), email: z.string().max(200).optional(), phone: z.string().max(40).optional() }).optional() },
+    title: 'Identité, coordonnées et mentions',
+    description: 'Brouillon : nom du site, pied de page (texte, e-mail, téléphone), logo / icône / image de partage (https ou /m/… téléversée), description pour les moteurs de recherche, coordonnées et mentions légales (raison sociale, adresse, SIREN/SIRET, directeur de publication, WhatsApp → bouton flottant). Les pages /mentions-legales et /confidentialite sont générées à partir de ces champs. Chaîne vide = retirer le champ. N\'inventez aucune information légale : uniquement des faits fournis.',
+    inputSchema: {
+      siteId, name: z.string().min(1).max(80).optional(),
+      footer: z.object({ text: z.string().max(300).optional(), email: z.string().max(200).optional(), phone: z.string().max(40).optional() }).optional(),
+      brand: z.object({ logo: z.string().max(500).optional(), favicon: z.string().max(500).optional(), shareImage: z.string().max(500).optional() }).optional(),
+      business: z.object({ legalName: z.string().max(120).optional(), address: z.string().max(200).optional(), siret: z.string().max(20).optional(), publisher: z.string().max(120).optional(), whatsapp: z.string().max(30).optional() }).optional(),
+      seoDescription: z.string().max(300).optional(),
+    },
     annotations: WRITE,
-  }, ({ siteId: id, name, footer }) => run('edit', async () => {
-    await editDraft(deps.store, ws, id, (d) => setSiteInfo(d, { name, footer }));
+  }, ({ siteId: id, name, footer, brand, business, seoDescription }) => run('edit', async () => {
+    const merge = <T extends Record<string, unknown>>(cur: T | undefined, patch: Record<string, string | undefined> | undefined) => {
+      if (!patch) return cur;
+      const next: Record<string, unknown> = { ...cur };
+      for (const [k, v] of Object.entries(patch)) if (v !== undefined) next[k] = v.trim() || undefined;
+      return Object.values(next).some(Boolean) ? next as T : undefined;
+    };
+    await editDraft(deps.store, ws, id, (d) => {
+      const out = setSiteInfo(d, { name, footer });
+      return { ...out, brand: merge(out.brand, brand), business: merge(out.business, business),
+        seo: seoDescription === undefined ? out.seo : (seoDescription.trim() ? { description: seoDescription.trim() } : undefined) };
+    });
     return draftResult(id);
   }));
+
+  server.registerTool('duplicate_site', {
+    title: 'Dupliquer un site',
+    description: 'Copie un site du workspace (pages, thème, modules, sections enregistrées ; ni articles, ni biens, ni demandes, ni domaines) sous un nouveau nom. Démo de 14 jours par défaut ; « site » (actif) demande la publication. Utile pour décliner une landing qui a bien marché vers un prospect du même métier.',
+    inputSchema: { siteId, name: z.string().min(1).max(80), kind: z.enum(['demo', 'site']).default('demo') },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  }, ({ siteId: id, name, kind }) => run(kind === 'site' ? 'publish' : 'edit', async () => {
+    const out = await duplicateSite(deps.store, ws, id, { name, kind, by: operator.label, baseHost: deps.baseHost });
+    return { ...out, liveUrl: `${origin}/s/${out.slug}` };
+  }));
+
+  server.registerTool('list_leads', {
+    title: 'Demandes reçues',
+    description: 'Demandes envoyées par les visiteurs d\'un site (contact, rendez-vous, bien, newsletter), avec leur état d\'envoi au CRM (sent, pending, simulated). Données personnelles : à n\'utiliser que pour le suivi commercial du site.',
+    inputSchema: { siteId, limit: z.number().int().min(1).max(100).default(30) },
+    annotations: READ,
+  }, ({ siteId: id, limit }) => run('read', async () => (await listLeads(deps.store, ws, id)).slice(0, limit)
+    .map((l) => ({ id: l.id, form: l.form, createdAt: l.createdAt, name: l.name, email: l.email, phone: l.phone, message: l.message, appointment: l.appointment, property: l.property?.title, status: l.status, lastError: l.lastError ?? null }))));
+
+  server.registerTool('get_domains', {
+    title: 'Domaines du site',
+    description: 'Adresses du site : adresse de la plateforme et domaines propres (état actif / en attente, enregistrements DNS à créer chez le registraire). L\'ajout et la vérification d\'un domaine se font dans Piklo : Réglages du site.',
+    inputSchema: { siteId },
+    annotations: READ,
+  }, ({ siteId: id }) => run('read', async () => ({ domains: await listDomains(deps.store, ws, id, { baseHost: deps.baseHost, appHosts: appHosts(), vercel: null }), settingsUrl: `${origin}/admin/sites/${id}/reglages` })));
 
   server.registerTool('add_page', {
     title: 'Ajouter une page',

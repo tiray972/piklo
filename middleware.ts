@@ -12,6 +12,8 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
   if (!host) return new NextResponse('Not found', { status: 404 });
+  // Images téléversées des sites : même adresse sur l'application et sur les domaines des sites.
+  if (pathname.startsWith('/m/')) return NextResponse.next();
   // Sur un site : seules les routes publiques du noyau sont ouvertes côté API.
   if (pathname.startsWith('/api/')) {
     return pathname === '/api/platform/interest' || pathname === '/api/platform/lead' ? NextResponse.next() : new NextResponse('Not found', { status: 404 });

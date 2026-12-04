@@ -52,6 +52,8 @@ export interface PageDef {
   path: string;
   title: string;
   description?: string;
+  /** Page accessible mais absente du menu (ex. page de remerciement, landing). */
+  hideInMenu?: boolean;
   sections: SectionInstance[];
 }
 
@@ -61,6 +63,12 @@ export interface SiteContent {
   pages: PageDef[];
   /** Pied de page, coordonnées publiques. */
   footer?: { text?: string; email?: string; phone?: string };
+  /** Logo (en-tête), icône d'onglet, image de partage (réseaux sociaux) : chemin local (/m/…) ou https. */
+  brand?: { logo?: string; favicon?: string; shareImage?: string };
+  /** Coordonnées et mentions légales (page /mentions-legales générée, données structurées, bouton WhatsApp). */
+  business?: { legalName?: string; address?: string; siret?: string; publisher?: string; whatsapp?: string };
+  /** Description du site pour les moteurs de recherche (repli des pages sans description). */
+  seo?: { description?: string };
 }
 
 /** Module activé sur un site, avec ses réglages (validés par le schéma du module). */

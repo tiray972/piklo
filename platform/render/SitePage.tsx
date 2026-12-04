@@ -88,6 +88,9 @@ const CSS = `
 .pk-prop img{aspect-ratio:4/3;object-fit:cover;width:100%;border-radius:calc(var(--radius) * .7);margin-bottom:14px}.pk-prop .meta{font-size:14px;opacity:.7}.pk-prop a{text-decoration:none}
 .pk-search{display:flex;gap:10px;max-width:520px;margin:0 auto 32px}
 .pk-footer{background:color-mix(in srgb,var(--c-primary) 94%,#000);color:#fff;padding:56px 0 32px;margin-top:0}.pk-footer .cols{display:grid;gap:32px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.pk-logo img{height:44px;width:auto;max-width:200px;display:block;object-fit:contain}
+.pk-wa{position:fixed;right:18px;bottom:18px;z-index:40;display:flex;align-items:center;gap:8px;background:#25d366;color:#fff;border-radius:999px;padding:12px 16px;font-weight:700;text-decoration:none;box-shadow:0 10px 30px rgba(0,0,0,.2)}
+.pk-wa svg{width:22px;height:22px}@media(max-width:760px){.pk-wa span{display:none}.pk-wa{padding:13px}}
 .pk-footer a{opacity:.85;text-decoration:none}.pk-footer .legal{margin-top:40px;padding-top:20px;border-top:1px solid rgba(255,255,255,.15);font-size:14px;opacity:.7}
 .pk-hero.degrade{color:#fff;padding:130px 0;background:linear-gradient(120deg,var(--c-primary),color-mix(in srgb,var(--c-primary) 55%,var(--c-accent)),var(--c-accent),var(--c-primary));background-size:300% 300%;animation:pk-grad 14s ease infinite}
 .pk-hero.degrade::after{content:"";position:absolute;width:520px;height:520px;right:-140px;top:-160px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.22),transparent 65%);pointer-events:none}
@@ -468,18 +471,38 @@ function SectionBody({ s, site, data, ctx, index, alternate }: { s: SectionInsta
   }
 }
 
+/** Pages légales servies d'office (sauf si le site a sa propre page à ce chemin). */
+export const LEGAL_PATHS = { 'mentions-legales': 'Mentions légales', confidentialite: 'Confidentialité et cookies' } as const;
+const waLink = (n: string) => `https://wa.me/${n.replace(/\D/g, '').replace(/^0(?=[67])/, '33')}`;
+
+/** Données structurées (LocalBusiness) : sites actifs seulement, à partir des coordonnées saisies. */
+function jsonLd(site: PublicSite) {
+  const b = site.content.business, f = site.content.footer, brand = site.content.brand;
+  const data = {
+    '@context': 'https://schema.org', '@type': 'LocalBusiness', name: site.content.name,
+    ...(site.content.seo?.description ? { description: site.content.seo.description } : {}),
+    ...(f?.phone ? { telephone: f.phone } : {}), ...(f?.email ? { email: f.email } : {}),
+    ...(b?.address ? { address: b.address } : {}),
+    ...(brand?.logo?.startsWith('https://') ? { logo: brand.logo } : {}),
+    ...(brand?.shareImage?.startsWith('https://') ? { image: brand.shareImage } : {}),
+  };
+  return JSON.stringify(data).replace(/</g, '\\u003c');
+}
+
 function Shell({ site, ctx, children }: { site: PublicSite; ctx: RenderCtx; children: React.ReactNode }) {
-  const nav = site.content.pages.filter((p) => p.path && !p.path.includes('/'));
+  const nav = site.content.pages.filter((p) => p.path && !p.path.includes('/') && !p.hideInMenu);
   const links = nav.map((p) => <a key={p.path} href={to(`/${p.path}`, ctx)}>{p.title}</a>);
-  const f = site.content.footer;
+  const f = site.content.footer, b = site.content.business, logo = site.content.brand?.logo;
+  const legal = (Object.keys(LEGAL_PATHS) as Array<keyof typeof LEGAL_PATHS>).map((k) => <a key={k} href={to(`/${k}`, ctx)}>{LEGAL_PATHS[k]}</a>);
   return <div className="pk" style={themeStyle(site)}>
     <style dangerouslySetInnerHTML={{ __html: CSS }} />
+    {site.status === 'active' && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(site) }} />}
     {site.status === 'demo' && <div data-bandeau="demo" className="pk-demo">
       <span>Site de démonstration : contenus d&apos;exemple, formulaires désactivés.</span>
       <DemoInterestForm />
     </div>}
     <header className="pk-header"><div className="pk-wrap">
-      <a href={to('/', ctx)} className="pk-logo">{site.content.name}</a>
+      <a href={to('/', ctx)} className="pk-logo">{logo ? <img src={logo} alt={site.content.name} /> : site.content.name}</a>
       <nav className="pk-nav">{links}</nav>
       {links.length > 0 && <details className="pk-burger"><summary aria-label="Menu">☰</summary><nav>{links}</nav></details>}
     </div></header>
@@ -488,11 +511,50 @@ function Shell({ site, ctx, children }: { site: PublicSite; ctx: RenderCtx; chil
       <div className="cols">
         <div><div className="pk-logo" style={{ color: '#fff' }}>{site.content.name}</div>{f?.text && <p style={{ opacity: .8 }}>{f.text}</p>}</div>
         {nav.length > 0 && <div><strong>Pages</strong><div style={{ display: 'grid', gap: 8, marginTop: 12 }}>{links}</div></div>}
-        {f?.email && <div><strong>Contact</strong><p><a href={`mailto:${f.email}`}>{f.email}</a></p></div>}
+        {(f?.email || f?.phone || b?.address) && <div><strong>Contact</strong><div style={{ display: 'grid', gap: 8, marginTop: 12 }}>
+          {f?.phone && <a href={`tel:${f.phone.replace(/[^+0-9]/g, '')}`}>{f.phone}</a>}
+          {f?.email && <a href={`mailto:${f.email}`}>{f.email}</a>}
+          {b?.address && <span style={{ opacity: .85 }}>{b.address}</span>}
+        </div></div>}
       </div>
-      <div className="legal">© {new Date().getFullYear()} {site.content.name}</div>
+      <div className="legal" style={{ display: 'flex', flexWrap: 'wrap', gap: 18, justifyContent: 'space-between' }}>
+        <span>© {new Date().getFullYear()} {b?.legalName || site.content.name}</span>
+        <span style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>{legal}</span>
+      </div>
     </div></footer>
+    {b?.whatsapp && <a className="pk-wa" href={waLink(b.whatsapp)} target="_blank" rel="noreferrer" aria-label="Écrire sur WhatsApp" data-whatsapp>
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.4.4c-.1.1-.3.3-.1.6.2.3.7 1.2 1.6 2 1.1 1 2 1.3 2.3 1.4.3.1.4.1.6-.1l.8-1c.2-.3.4-.2.6-.1l2 .9c.3.1.4.2.5.3.1.2.1.7-.1 1.2Z" /></svg>
+      <span>WhatsApp</span></a>}
   </div>;
+}
+
+/** Page légale générée à partir des coordonnées du site (mentions légales ou confidentialité / cookies). */
+export function LegalPage({ site, kind, ctx = {} }: { site: PublicSite; kind: keyof typeof LEGAL_PATHS; ctx?: RenderCtx }) {
+  const b = site.content.business ?? {}, f = site.content.footer ?? {};
+  const owner = b.legalName || site.content.name;
+  const todo = (v: string | undefined, what: string) => v || <em style={{ opacity: .6 }}>{what} à compléter</em>;
+  return <Shell site={site} ctx={ctx}><article className="pk-sec" data-legal={kind}><div className="pk-wrap pk-rich">
+    <h1 style={{ color: 'var(--c-primary)', fontSize: 'clamp(30px,5vw,44px)', margin: '0 0 24px' }}>{LEGAL_PATHS[kind]}</h1>
+    {site.status === 'demo' && <p><strong>Site de démonstration :</strong> les informations ci-dessous sont à compléter avant la mise en ligne.</p>}
+    {kind === 'mentions-legales' ? <>
+      <h2>Éditeur du site</h2>
+      <p>{owner}<br />{todo(b.address, 'Adresse')}<br />{b.siret ? `SIREN / SIRET : ${b.siret}` : todo(undefined, 'SIREN / SIRET')}<br />
+        {f.email && <>E-mail : <a href={`mailto:${f.email}`}>{f.email}</a><br /></>}{f.phone && <>Téléphone : {f.phone}<br /></>}
+        Directeur de la publication : {todo(b.publisher, 'Nom')}</p>
+      <h2>Hébergement</h2>
+      <p>Vercel Inc., 440 N Barranca Ave #4133, Covina, CA 91723, États-Unis — vercel.com</p>
+      <h2>Propriété intellectuelle</h2>
+      <p>Les textes, images et éléments graphiques de ce site appartiennent à {owner} ou sont utilisés avec autorisation. Toute reproduction sans accord préalable est interdite.</p>
+    </> : <>
+      <h2>Données collectées</h2>
+      <p>Les formulaires de ce site (contact, demande de rendez-vous, newsletter…) recueillent les informations que vous saisissez : nom, coordonnées et message. Elles servent uniquement à répondre à votre demande et à assurer le suivi de la relation par {owner}, responsable du traitement.</p>
+      <p>Elles sont enregistrées dans l&apos;outil de gestion des contacts de {owner}, ne sont ni vendues ni cédées, et sont conservées au plus trois ans après le dernier échange.</p>
+      <h2>Vos droits</h2>
+      <p>Vous pouvez demander l&apos;accès, la rectification ou la suppression de vos données, ou vous opposer à leur utilisation{f.email ? <>, en écrivant à <a href={`mailto:${f.email}`}>{f.email}</a></> : ' en contactant l\'éditeur du site'}. Vous pouvez aussi saisir la CNIL (cnil.fr).</p>
+      <h2>Cookies</h2>
+      <p>Ce site ne dépose aucun cookie publicitaire ni de mesure d&apos;audience. Aucun consentement n&apos;est donc demandé.</p>
+    </>}
+  </div></article></Shell>;
 }
 
 export function SitePage({ site, page, articles, properties, query, ctx = {} }: { site: PublicSite; page: PageDef; articles: ArticleSummary[]; properties?: PublicProperty[]; query?: string; ctx?: RenderCtx }) {

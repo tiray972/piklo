@@ -102,6 +102,37 @@ export async function connectCrm(store: PlatformStore, workspaceId: string, site
   });
 }
 
+/**
+ * Connexion en un clic : Piklo crée, au nom de l'opérateur (son jeton Nexus), une clé d'entrée dédiée au site dans le
+ * workspace Nexus du site (POST /api/workspace/api-keys, portée « inbound.leads », rôle admin requis côté Nexus), puis
+ * l'enregistre comme pour une clé collée. La clé brute ne transite que de serveur à serveur.
+ */
+export async function autoConnectCrm(store: PlatformStore, workspaceId: string, siteId: string, deps: { nexusBaseUrl: string; token: string; by: string; fetcher?: typeof fetch }) {
+  const site = await siteOf(store, workspaceId, siteId);
+  const base = deps.nexusBaseUrl.replace(/\/$/, '');
+  let res: Response;
+  try {
+    res = await (deps.fetcher ?? fetch)(`${base}/api/workspace/api-keys`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${deps.token}`, 'x-workspace-id': workspaceId, 'x-app-id': 'piklo' },
+      body: JSON.stringify({ name: `Piklo — ${site.draft.name}`.slice(0, 80), scopes: ['inbound.leads'] }),
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch (error) {
+    throw new PlatformError('CONFLICT', `CRM injoignable : ${(error as Error).message}`.slice(0, 200));
+  }
+  const data = await res.json().catch(() => null) as { apiKey?: string; data?: { apiKey?: string }; error?: string } | null;
+  if (res.status === 403) throw new PlatformError('FORBIDDEN', 'Il faut être administrateur de ce workspace dans le CRM pour le relier');
+  const apiKey = data?.apiKey || data?.data?.apiKey;
+  if (!res.ok || !apiKey) throw new PlatformError('CONFLICT', `Le CRM a refusé la création de la clé (${res.status}${data?.error ? ` : ${data.error}` : ''})`);
+  return connectCrm(store, workspaceId, siteId, { apiKey }, deps.by);
+}
+
+/** Demandes encore en attente d'envoi (à renvoyer après une connexion ou une panne). */
+export async function pendingLeadIds(reader: StoreReader, siteId: string) {
+  return (await reader.find<Lead>(LEADS(siteId), 'status', 'pending', 200)).filter((l) => l.siteId === siteId).map((l) => l.id);
+}
+
 export async function disconnectCrm(store: PlatformStore, workspaceId: string, siteId: string) {
   return store.transaction(async (tx) => {
     await siteOf(tx, workspaceId, siteId);

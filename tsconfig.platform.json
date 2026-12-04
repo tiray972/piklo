@@ -11,12 +11,16 @@
     "platform/**/*.tsx",
     "middleware.ts",
     "app/sites/**/*.tsx",
+    "app/sites/**/*.ts",
+    "app/m/**/*.ts",
     "app/api/platform/**/*.ts",
     "app/api/mcp/**/*.ts",
     "app/api/oauth/**/*.ts",
     "app/.well-known/**/*.ts",
     "app/admin/**/*.tsx",
     "app/admin/**/*.ts",
+    "app/page.tsx",
+    "app/s/**/*.tsx",
     "vitest.config.ts"
   ],
   "exclude": [

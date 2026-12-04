@@ -4,29 +4,34 @@ Un seul déploiement Next sert tous les sites selon le nom d'hôte. Un site = un
 modules), un thème, un brouillon et une version publiée. Les démos UGM deviennent des sites payants sans changer
 d'identifiant ni d'adresse. Historique : prototype boutique « E-comMaker » (plus bas, encore présent).
 
-Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE.md), [lot 3](docs/LOT3-STUDIO.md), [lot 4 — prospection](docs/LOT4-PROSPECTION.md), [lot 5 — constructeur](docs/LOT5-BUILDER.md), [lot 6 — blog, rendez-vous, agence](docs/LOT6-BLOG-RDV-AGENCE.md), [offre et fonctions manquantes](docs/OFFRE-ET-FONCTIONS.md), [déploiement](docs/DEPLOIEMENT.md).
+Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE.md), [lot 3](docs/LOT3-STUDIO.md), [lot 4 — prospection](docs/LOT4-PROSPECTION.md), [lot 5 — constructeur](docs/LOT5-BUILDER.md), [lot 6 — blog, rendez-vous, agence](docs/LOT6-BLOG-RDV-AGENCE.md), [lot 7 — site builder](docs/LOT7-SITE-BUILDER.md), [offre et fonctions manquantes](docs/OFFRE-ET-FONCTIONS.md), [déploiement](docs/DEPLOIEMENT.md).
 
 ## Fonctionnement
 
 - `middleware.ts` : hôte de l'application (`PLATFORM_APP_HOSTS`, + adresses `*.vercel.app`) → back-office et API ;
   tout autre hôte → rendu public `/sites/<hôte>/…` (404 si l'hôte n'est rattaché à aucun site). Sur un site, seule
-  les API `/api/platform/interest` et `/api/platform/lead` sont ouvertes. Chaque site est aussi servi sur
+  les API `/api/platform/interest` et `/api/platform/lead` sont ouvertes, ainsi que les images `/m/…`. Chaque site est aussi servi sur
   `/s/<slug>` de l'application (en ligne sans domaine, non indexé).
 - `platform/core` : types, registre des sections et modules, opérations (`sites.ts`, `editing.ts`), magasin
   (`store.ts` mémoire / fichier, `firestore.ts`).
 - `platform/auth` : opérateurs Nexus (`nexus.ts`, `request.ts`, `session.ts`), serveur OAuth pour les assistants IA.
-- `platform/mcp` : serveur MCP (31 outils annotés `readOnlyHint` : sites, sections, présentation,
-  sections personnalisées, bibliothèque, aperçu, prospection, blog). Brouillon par défaut, publication à part.
+- `platform/mcp` : serveur MCP 0.6.0 (34 outils annotés `readOnlyHint` : sites, sections, présentation,
+  sections personnalisées, bibliothèque, aperçu, prospection, blog, identité, duplication, demandes, domaines). Brouillon par défaut, publication à part.
 - `platform/prospect.ts` : landing pages de prospection (une démo personnalisée par prospect).
 - `platform/render` : rendu public (composants serveur, feuille de style `pk-…` pilotée par le thème, 36 types de
   section en 6 familles (dont prise de rendez-vous), présentation par section (`platform/core/style.ts`, thème → variante → section), animations au défilement, formulaires reliés au CRM). Détail : [docs/LOT3-STUDIO.md](docs/LOT3-STUDIO.md).
 - `platform/core/articles.ts` : blog natif (articles par site, brouillon → publié). `leads.ts` : demandes, dont
   rendez-vous (motif, jour, moment) envoyées au CRM.
+- `platform/core/domains.ts` : domaines propres (paire www + nu, API Vercel si `PIKLO_VERCEL_TOKEN`, vérification DNS).
+  `media.ts` : images téléversées (WebP compressé dans le navigateur, servies sur `/m/<siteId>/<id>.<ext>`).
+  Pages légales, `sitemap.xml`, `robots.txt`, données structurées : [docs/LOT7-SITE-BUILDER.md](docs/LOT7-SITE-BUILDER.md).
 - `platform/core/library.ts` : sections enregistrées du site (`lib_…` + version), instances liées, mises à jour
   dans le brouillon. Détail : [docs/LOT5-BUILDER.md](docs/LOT5-BUILDER.md).
 - `platform/presets` : 8 métiers (vitrine, salon, immobilier, restaurant, coach, artisan, santé, agence).
 - `platform/brand/Ugm.tsx` : identité UGM du back-office (en-tête, logo « ugm », palette `ugm-*` dans Tailwind) ; l'accueil
   utilise la palette `piklo-*` (rose #FF66B2). Ni l'une ni l'autre ne s'applique aux sites des clients.
+- Domaines automatiques : `PIKLO_VERCEL_TOKEN` (jeton Vercel), `PIKLO_VERCEL_PROJECT` (défaut `e-com-maker`),
+  `PIKLO_VERCEL_TEAM_ID` facultatif. Sans jeton, le domaine s'ajoute à la main dans Vercel.
 - Mode agence : `PIKLO_ALLOWED_WORKSPACES` limite le back-office et l'API à ces workspaces Nexus.
 
 ## Routes
@@ -35,18 +40,27 @@ Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE
 |---|---|
 | `/` | Accueil de Piklo (blanc et rose, titres serif, comme les sites Gustave) |
 | `/ugm` | Page de partenariat Piklo × UGM Communication (couleurs UGM : violet, vert, cyan, bleu nuit) |
-| `/admin`, `/admin/connexion` | Back-office : connexion Nexus, workspace, liste des sites (archiver, supprimer), sites archivés (restaurer), assistants IA |
+| `/admin`, `/admin/connexion` | Back-office : connexion Nexus, workspace, liste des sites (dupliquer, archiver, supprimer), sites archivés (restaurer), assistants IA |
 | `/admin/nouveau` | Création en 3 étapes : métier → identité → mise en ligne (site actif ou démo) |
 | `/admin/prospection` | Prospection en lot : une ligne par prospect → une landing de démo personnalisée par ligne |
 | `/s/<slug>/…` | Site servi sur l'application, tout de suite (non indexé) |
 | `/admin/sites/<id>`, `/admin/sites/<id>/apercu/…` | Éditeur du brouillon, aperçu, publication, activation, archivage |
 | `/admin/sites/<id>/section?type=…` ou `?lib=…` | Aperçu d'une section (exemple ou section enregistrée) avant insertion |
 | `/admin/sites/<id>/articles` | Blog du site : écrire, publier, retirer, archiver ; activer le blog |
+| `/admin/sites/<id>/reglages` | Adresse `/s/<slug>`, domaines propres (DNS, vérification), connexion au CRM en un clic |
+| `/admin/sites/<id>/demandes` | Demandes reçues (filtres, état d'envoi au CRM, renvoi) |
+| `/mentions-legales`, `/confidentialite`, `/sitemap.xml`, `/robots.txt` (sur le site) | Pages légales générées depuis les coordonnées, fichiers de référencement |
+| `/m/<siteId>/<id>.<ext>` | Image téléversée (cache un an, `nosniff`) |
 | `/admin/oauth/authorize` | Consentement OAuth d'un assistant IA |
 | `GET/POST /api/platform/sites` | Lister / créer (`preset`, `name`, `kind` demo|site, `colors`, `expiresInDays`, `accessCode`, `prospectRef`) |
 | `POST /api/platform/prospects` | Landings de prospection en lot (`prospects` : 1 à 20 × { company, preset ou métier, city, contactName, email, headline, subtitle, services, phone… }) → `liveUrl`, `emailLine` |
 | `GET/DELETE /api/platform/sites/<id>` | Détail / archiver (réversible) |
-| `POST /api/platform/sites/<id>` `{action:'restore'}` ou `{action:'delete', confirmName}` | Restaurer un site archivé / le supprimer définitivement (nom du site à taper ; pages, biens, articles, demandes, adresses et connexion CRM effacés, journal conservé, adresse libérée) |
+| `POST /api/platform/sites/<id>` `{action:'restore'}` ou `{action:'delete', confirmName}` | Restaurer un site archivé / le supprimer définitivement (nom du site à taper ; pages, biens, articles, demandes, images, adresses, domaines Vercel et connexion CRM effacés, journal conservé, adresse libérée) |
+| `POST /api/platform/sites/<id>` `{action:'duplicate', name, kind}` ou `{action:'slug', slug}` | Dupliquer le site (brouillon, modules, bibliothèque) / changer son adresse |
+| `GET/POST/DELETE …/domains` (`{domain}`, `{check}`, `?domaine=`) | Domaines propres : lister, ajouter, vérifier, retirer |
+| `GET/POST/DELETE …/crm` (`{auto:true}` ou `{apiKey}`) | Connexion du site au CRM Nexus (clé créée automatiquement ou collée) |
+| `GET/POST …/leads` (`{leadId}` ou `{all:true}`) | Demandes du site, renvoi au CRM |
+| `GET/POST/DELETE …/media` (`{data, name, width, height}`, `?id=`) | Images du site |
 | `GET/POST …/library`, `POST/DELETE …/library/<libId>` (`action` insert, update, apply) | Bibliothèque de sections du site |
 | `GET/POST …/articles` (`?activer=1`), `PUT/POST …/articles/<articleId>` (`status`) | Blog natif du site |
 | `GET/PUT …/draft` (`rev` : 409 si le brouillon a changé entre-temps), `POST …/publish`, `PATCH …/modules`, `POST …/activate`, `GET …/interests` | Brouillon, publication, modules, démo → site, demandes |
@@ -62,15 +76,15 @@ modules, activation, archivage, révocation. Les écritures par cookie exigent l
 
 ## Données (Firestore piklo-3edb2, SDK Admin uniquement)
 
-`piklo_sites/{siteId}/{properties,articles,leads,private}` (données d'un site, cloisonnées par le chemin),
+`piklo_sites/{siteId}/{properties,articles,leads,private,media}` (données d'un site, cloisonnées par le chemin ; `media` = images en base64, 650 Ko au plus),
 `piklo_sites/{siteId}` (workspaceId, slug, status, preset, modules, draft, draftRev, library, published), `piklo_domains/{hôte}`
-(siteId, status, canonical), `piklo_demos/{siteId}` (expiration, code d'accès haché, référence prospect — jamais
+(siteId, status pending|verified, canonical), `piklo_demos/{siteId}` (expiration, code d'accès haché, référence prospect — jamais
 publique), `piklo_interests`, `piklo_events`, `piklo_oauth_{clients,codes,grants,tokens}` (jetons hachés).
 
 ## Développement
 
 ```bash
-npm test                       # 63 tests
+npm test                       # 71 tests
 npm run typecheck:platform
 node scripts/dev/faux-nexus.mjs   # faux Nexus local (comptes fictifs), puis NEXUS_API_URL=http://127.0.0.1:4555
 node scripts/verifier-firestore.mjs   # lecture seule du vrai Firestore

@@ -50,7 +50,7 @@ export default async function Admin() {
               {s.status !== 'archived' && <a className="block break-all text-sm text-ugm-violet hover:underline" href={`/s/${s.slug}`} target="_blank" rel="noreferrer">/s/{s.slug}</a>}
               {s.url && <span className="block break-all text-xs text-neutral-500">{s.url}</span>}
             </div>
-            <div className="flex flex-wrap gap-2">{s.url && <CopyButton text={s.url}>Copier le sous-domaine</CopyButton>}<a className={btnGhost} href={`/s/${s.slug}`} target="_blank" rel="noreferrer">Voir</a><a className={btnGhost} href={`/admin/sites/${s.siteId}`}>Modifier</a>{canPublish && <SiteActions siteId={s.siteId} name={s.name} archived={false} />}</div>
+            <div className="flex flex-wrap gap-2">{s.url && <CopyButton text={s.url}>Copier le sous-domaine</CopyButton>}<a className={btnGhost} href={`/s/${s.slug}`} target="_blank" rel="noreferrer">Voir</a><a className={btnGhost} href={`/admin/sites/${s.siteId}`}>Modifier</a>{op.capabilities.includes('edit') && <SiteActions siteId={s.siteId} name={s.name} archived={false} canPublish={canPublish} />}</div>
           </li>)}
         </ul>}
     </section>

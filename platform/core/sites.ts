@@ -41,6 +41,7 @@ export function validateContent(content: SiteContent): SiteContent {
       path: pathClean,
       title: String(page.title || '').trim().slice(0, 120) || name,
       ...(page.description ? { description: String(page.description).trim().slice(0, 300) } : {}),
+      ...(page.hideInMenu ? { hideInMenu: true } : {}),
       sections: page.sections.map((s) => {
         const v = validateSection(s.type, s.settings);
         if (!v.ok) throw new PlatformError('INVALID', v.error);
@@ -55,7 +56,12 @@ export function validateContent(content: SiteContent): SiteContent {
     };
   });
   if (!paths.has('')) throw new PlatformError('INVALID', 'La page d\'accueil (chemin vide) est obligatoire');
-  return { name, theme: validateTheme(content.theme), pages, ...(content.footer ? { footer: validateFooter(content.footer) } : {}) };
+  const brand = validateBrand(content.brand), business = validateBusiness(content.business);
+  const seoDesc = content.seo?.description ? String(content.seo.description).trim().slice(0, 300) : '';
+  return {
+    name, theme: validateTheme(content.theme), pages, ...(content.footer ? { footer: validateFooter(content.footer) } : {}),
+    ...(brand ? { brand } : {}), ...(business ? { business } : {}), ...(seoDesc ? { seo: { description: seoDesc } } : {}),
+  };
 }
 
 const COLOR = /^#[0-9a-f]{6}$/i;
@@ -88,6 +94,33 @@ function validateFooter(footer: NonNullable<SiteContent['footer']>): NonNullable
   const phone = footer.phone ? String(footer.phone).trim().slice(0, 40) : undefined;
   if (phone && !/^[+0-9 ().-]{4,40}$/.test(phone)) throw new PlatformError('INVALID', 'Pied de page : téléphone invalide');
   return { ...(text ? { text } : {}), ...(email ? { email } : {}), ...(phone ? { phone } : {}) };
+}
+
+const IMAGE = /^(\/[A-Za-z0-9/_.-]{1,300}|https:\/\/[^\s"'<>]{1,500})$/;
+
+function validateBrand(brand: SiteContent['brand']): SiteContent['brand'] | undefined {
+  if (!brand || typeof brand !== 'object') return undefined;
+  const out: Record<string, string> = {};
+  for (const k of ['logo', 'favicon', 'shareImage'] as const) {
+    const v = String(brand[k] ?? '').trim();
+    if (!v) continue;
+    if (!IMAGE.test(v)) throw new PlatformError('INVALID', `Identité : image ${k} attendue en https:// ou téléversée`);
+    out[k] = v;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+function validateBusiness(b: SiteContent['business']): SiteContent['business'] | undefined {
+  if (!b || typeof b !== 'object') return undefined;
+  const text = (v: unknown, max: number) => String(v ?? '').replace(/[<>]/g, '').trim().slice(0, max);
+  const out: Record<string, string> = {};
+  const legalName = text(b.legalName, 120), address = text(b.address, 200), publisher = text(b.publisher, 120);
+  const siret = text(b.siret, 20).replace(/\s+/g, ' ');
+  if (siret && !/^[0-9 ]{9,17}$/.test(siret)) throw new PlatformError('INVALID', 'Mentions : SIREN / SIRET en chiffres');
+  const whatsapp = text(b.whatsapp, 30);
+  if (whatsapp && !/^\+?[0-9 ().-]{6,30}$/.test(whatsapp)) throw new PlatformError('INVALID', 'WhatsApp : numéro au format international (+33 6…)');
+  for (const [k, v] of Object.entries({ legalName, address, siret, publisher, whatsapp })) if (v) out[k] = v;
+  return Object.keys(out).length ? out : undefined;
 }
 
 function validateModules(modules: ModuleConfig[]): ModuleConfig[] {
@@ -359,6 +392,20 @@ export interface CreateSiteInput {
   accessCode?: string | null;
 }
 
+/** Première adresse libre pour `name` (`slug`, `slug-2`…) : ni prise par un site, ni par un domaine. */
+async function freeSlug(tx: StoreReader, name: string, base: string) {
+  const root = slugify(name);
+  let slug = root, hostname = '';
+  for (let i = 2; ; i++) {
+    hostname = normalizeHost(`${slug}.${base}`);
+    if (!hostname) throw new PlatformError('INVALID', 'Adresse du site invalide');
+    const [taken, domain] = await Promise.all([tx.find('sites', 'slug', slug, 1), tx.get('domains', hostname)]);
+    if (taken.length === 0 && !domain) return { slug, hostname };
+    if (i > 60) throw new PlatformError('CONFLICT', 'Aucune adresse libre pour ce nom');
+    slug = `${root.slice(0, 36)}-${i}`;
+  }
+}
+
 export const hashCode = (code: string) => createHash('sha256').update(`piklo:${code}`).digest('hex');
 
 export async function createSite(store: PlatformStore, input: CreateSiteInput, now = new Date()) {
@@ -371,16 +418,7 @@ export async function createSite(store: PlatformStore, input: CreateSiteInput, n
   const days = Math.min(90, Math.max(1, Math.round(input.expiresInDays ?? 14)));
   const siteId = newId('site_');
   return store.transaction(async (tx) => {
-    const root = slugify(name);
-    let slug = root, hostname = '';
-    for (let i = 2; ; i++) {
-      hostname = normalizeHost(`${slug}.${base}`);
-      if (!hostname) throw new PlatformError('INVALID', 'Adresse du site invalide');
-      const [taken, domain] = await Promise.all([tx.find('sites', 'slug', slug, 1), tx.get('domains', hostname)]);
-      if (taken.length === 0 && !domain) break;
-      if (i > 60) throw new PlatformError('CONFLICT', 'Aucune adresse libre pour ce nom');
-      slug = `${root.slice(0, 36)}-${i}`;
-    }
+    const { slug, hostname } = await freeSlug(tx, name, base);
     const site: Site = {
       siteId, workspaceId: input.workspaceId, slug, preset: { id: input.preset.id, version: input.preset.version },
       status: input.kind === 'demo' ? 'demo' : 'active', locale: 'fr', modules, draft,
@@ -402,6 +440,65 @@ export async function createSite(store: PlatformStore, input: CreateSiteInput, n
       emit(tx, { type: 'demo.created', workspaceId: input.workspaceId, siteId, data: { preset: input.preset.id, expiresAt } }, now);
     }
     return { siteId, slug, url: siteUrl(hostname), status: site.status, expiresAt };
+  });
+}
+
+/**
+ * Duplique un site du MÊME workspace : brouillon (renommé), thème, pages, modules et sections enregistrées.
+ * Les articles, biens, demandes, domaines propres et la connexion CRM ne sont pas copiés. La copie est publiée telle
+ * quelle (version 1), en démo (14 jours, non indexée) ou en site actif.
+ */
+export async function duplicateSite(store: PlatformStore, workspaceId: string, siteId: string, input: { name: string; kind: 'demo' | 'site'; by: string; baseHost: string }, now = new Date()) {
+  const name = String(input.name || '').trim().slice(0, 80);
+  if (!name) throw new PlatformError('INVALID', 'Nom de la copie obligatoire');
+  const base = normalizeHost(input.baseHost);
+  if (!base) throw new PlatformError('INVALID', 'Domaine de base invalide');
+  return store.transaction(async (tx) => {
+    const source = await siteOf(tx, workspaceId, siteId);
+    const copy = JSON.parse(JSON.stringify(source.draft)) as SiteContent;
+    // Titres de page égaux à l'ancien nom (souvent l'accueil) : renommés avec le site.
+    copy.pages = copy.pages.map((p) => (p.title === source.draft.name ? { ...p, title: name } : p));
+    const draft = validateContent({ ...copy, name });
+    const { slug, hostname } = await freeSlug(tx, name, base);
+    const id = newId('site_');
+    const site: Site = {
+      siteId: id, workspaceId, slug, preset: { ...source.preset }, status: input.kind === 'demo' ? 'demo' : 'active', locale: source.locale,
+      modules: JSON.parse(JSON.stringify(source.modules)), draft, draftRev: 0,
+      ...(source.library?.length ? { library: JSON.parse(JSON.stringify(source.library)) } : {}),
+      published: { version: 1, publishedAt: nowIso(now), content: draft },
+      createdAt: nowIso(now), updatedAt: nowIso(now),
+    };
+    tx.set('sites', id, site as unknown as Record<string, unknown>);
+    tx.set('domains', hostname, { hostname, siteId: id, status: 'verified', canonical: true } satisfies Domain);
+    let expiresAt: string | null = null;
+    if (input.kind === 'demo') {
+      expiresAt = new Date(now.getTime() + 14 * 86_400_000).toISOString();
+      tx.set('demos', id, { siteId: id, createdBy: input.by, createdAt: nowIso(now), expiresAt, prospectRef: null, accessCodeHash: null, archivedAt: null } satisfies Demo as unknown as Record<string, unknown>);
+      emit(tx, { type: 'demo.created', workspaceId, siteId: id, data: { preset: source.preset.id, expiresAt, from: siteId } }, now);
+    }
+    return { siteId: id, slug, url: siteUrl(hostname), status: site.status, expiresAt };
+  });
+}
+
+/** Change l'adresse `/s/<slug>` (et le sous-domaine de la plateforme) ; les domaines propres ne bougent pas. */
+export async function changeSlug(store: PlatformStore, workspaceId: string, siteId: string, wanted: string, baseHost: string, now = new Date()) {
+  const slug = String(wanted || '').trim().toLowerCase();
+  if (!/^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/.test(slug) || slug.includes('--')) throw new PlatformError('INVALID', 'Adresse : 3 à 40 caractères, minuscules, chiffres et tirets (ni au début ni à la fin)');
+  const base = normalizeHost(baseHost);
+  const hostname = normalizeHost(`${slug}.${base}`);
+  if (!base || !hostname) throw new PlatformError('INVALID', 'Adresse du site invalide');
+  return store.transaction(async (tx) => {
+    const site = await siteOf(tx, workspaceId, siteId);
+    if (site.slug === slug) return { siteId, slug, url: siteUrl(hostname) };
+    const [taken, domain] = await Promise.all([tx.find<Site>('sites', 'slug', slug, 1), tx.get<Domain>('domains', hostname)]);
+    if (taken.some((x) => x.siteId !== siteId) || (domain && domain.siteId !== siteId)) throw new PlatformError('CONFLICT', 'Cette adresse est déjà prise');
+    const old = await tx.get<Domain>('domains', normalizeHost(`${site.slug}.${base}`));
+    if (old && old.siteId === siteId) tx.delete('domains', old.hostname);
+    tx.set('domains', hostname, { hostname, siteId, status: 'verified', canonical: old ? old.canonical : false } satisfies Domain);
+    site.slug = slug;
+    site.updatedAt = nowIso(now);
+    tx.set('sites', siteId, site as unknown as Record<string, unknown>);
+    return { siteId, slug, url: siteUrl(hostname) };
   });
 }
 
