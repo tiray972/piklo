@@ -154,6 +154,8 @@ export interface SiteSummary {
   unpublishedChanges: boolean;
   updatedAt: string;
   demo: { expiresAt: string; expired: boolean; accessCode: boolean } | null;
+  /** Landing en libre-service : débloquée (payée) ou brouillon privé ; null pour un site de l'agence. */
+  selfServe: { unlocked: boolean; ownerUserId: string } | null;
 }
 
 const sameContent = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -171,6 +173,7 @@ async function summarize(reader: StoreReader, site: Site, now: Date): Promise<Si
     unpublishedChanges: !site.published || !sameContent(site.draft, site.published.content),
     updatedAt: site.updatedAt,
     demo: demo ? { expiresAt: demo.expiresAt, expired: Boolean(demo.archivedAt) || Date.parse(demo.expiresAt) <= now.getTime(), accessCode: Boolean(demo.accessCodeHash) } : null,
+    selfServe: site.selfServe ? { unlocked: Boolean(site.selfServe.unlockedAt), ownerUserId: site.selfServe.ownerUserId } : null,
   };
 }
 
@@ -239,11 +242,17 @@ export async function saveDraft(store: PlatformStore, workspaceId: string, siteI
   return editDraftRev(store, workspaceId, siteId, () => valid, { now, expectedRev });
 }
 
+/** Landing en libre-service pas encore payée : rien ne se publie (le paiement confirmé la publie). */
+export function assertUnlocked(site: Site) {
+  if (site.selfServe && !site.selfServe.unlockedAt) throw new PlatformError('CONFLICT', 'Cette page est un brouillon privé : « Débloquer et publier » (paiement) la met en ligne. Vous pouvez la modifier et la prévisualiser en attendant.');
+}
+
 /** Publie le brouillon : seul ce site change (instantané versionné). */
 export async function publish(store: PlatformStore, workspaceId: string, siteId: string, now = new Date()) {
   return store.transaction(async (tx) => {
     const site = await siteOf(tx, workspaceId, siteId);
     if (site.status === 'archived') throw new PlatformError('CONFLICT', 'Site archivé');
+    assertUnlocked(site);
     const version = (site.published?.version ?? 0) + 1;
     site.published = { version, publishedAt: nowIso(now), content: validateContent(site.draft) };
     site.updatedAt = nowIso(now);
@@ -299,7 +308,7 @@ export async function enableModule(store: PlatformStore, workspaceId: string, si
 export async function activateSite(store: PlatformStore, workspaceId: string, siteId: string, now = new Date()) {
   return store.transaction(async (tx) => {
     const site = await siteOf(tx, workspaceId, siteId);
-    if (site.status !== 'demo') throw new PlatformError('CONFLICT', 'Seule une démo peut être activée');
+    if (site.status !== 'demo' || site.selfServe) throw new PlatformError('CONFLICT', 'Seule une démo peut être activée');
     const demo = await tx.get<Demo>('demos', siteId);
     site.status = 'active';
     site.updatedAt = nowIso(now);
@@ -366,6 +375,7 @@ export async function deleteSite(store: PlatformStore, workspaceId: string, site
     const [domains, interests] = await Promise.all([tx.find<Domain>('domains', 'siteId', siteId, 50), tx.find<{ id: string }>('interests', 'siteId', siteId, 400)]);
     for (const d of domains) tx.delete('domains', d.hostname);
     for (const i of interests) tx.delete('interests', i.id);
+    for (const sh of await tx.find<{ siteId: string; workspaceId: string }>('shares', 'siteId', siteId, 20)) tx.delete('shares', `${siteId}__${sh.workspaceId}`);
     tx.delete('demos', siteId);
     tx.delete('sites', siteId);
     emit(tx, { type: 'site.deleted', workspaceId, siteId, data: { name: site.draft.name.slice(0, 80), slug: site.slug } }, now);
@@ -382,8 +392,11 @@ export interface CreateSiteInput {
   preset: Preset;
   name: string;
   theme?: Partial<SiteContent['theme']>;
-  /** « demo » : temporaire, non indexée, formulaires simulés ; « site » : site actif. */
-  kind: 'demo' | 'site';
+  /**
+   * « demo » : temporaire, non indexée, formulaires simulés ; « site » : site actif ; « self » : landing en
+   * libre-service, brouillon privé jusqu'au paiement (propriétaire = createdBy, identifiant Nexus).
+   */
+  kind: 'demo' | 'site' | 'self';
   /** Domaine de base : le site reçoit `<slug>.<baseHost>` (ex. « piklo.site », « localhost:3000 » en local). */
   baseHost: string;
   /** Fiche prospect UGM (démo) : stockée côté serveur uniquement. */
@@ -422,7 +435,8 @@ export async function createSite(store: PlatformStore, input: CreateSiteInput, n
     const site: Site = {
       siteId, workspaceId: input.workspaceId, slug, preset: { id: input.preset.id, version: input.preset.version },
       status: input.kind === 'demo' ? 'demo' : 'active', locale: 'fr', modules, draft,
-      published: { version: 1, publishedAt: nowIso(now), content: draft },
+      published: input.kind === 'self' ? null : { version: 1, publishedAt: nowIso(now), content: draft },
+      ...(input.kind === 'self' ? { selfServe: { ownerUserId: input.createdBy, unlockedAt: null } } : {}),
       createdAt: nowIso(now), updatedAt: nowIso(now),
     };
     tx.set('sites', siteId, site as unknown as Record<string, unknown>);
@@ -448,7 +462,8 @@ export async function createSite(store: PlatformStore, input: CreateSiteInput, n
  * Les articles, biens, demandes, domaines propres et la connexion CRM ne sont pas copiés. La copie est publiée telle
  * quelle (version 1), en démo (14 jours, non indexée) ou en site actif.
  */
-export async function duplicateSite(store: PlatformStore, workspaceId: string, siteId: string, input: { name: string; kind: 'demo' | 'site'; by: string; baseHost: string }, now = new Date()) {
+export async function duplicateSite(store: PlatformStore, workspaceId: string, siteId: string, input: { name: string; kind: 'demo' | 'site' | 'self'; by: string; baseHost: string; ownerUserId?: string }, now = new Date()) {
+  if (input.kind === 'self' && !input.ownerUserId) throw new PlatformError('INVALID', 'Propriétaire de la copie obligatoire');
   const name = String(input.name || '').trim().slice(0, 80);
   if (!name) throw new PlatformError('INVALID', 'Nom de la copie obligatoire');
   const base = normalizeHost(input.baseHost);
@@ -465,7 +480,8 @@ export async function duplicateSite(store: PlatformStore, workspaceId: string, s
       siteId: id, workspaceId, slug, preset: { ...source.preset }, status: input.kind === 'demo' ? 'demo' : 'active', locale: source.locale,
       modules: JSON.parse(JSON.stringify(source.modules)), draft, draftRev: 0,
       ...(source.library?.length ? { library: JSON.parse(JSON.stringify(source.library)) } : {}),
-      published: { version: 1, publishedAt: nowIso(now), content: draft },
+      published: input.kind === 'self' ? null : { version: 1, publishedAt: nowIso(now), content: draft },
+      ...(input.kind === 'self' ? { selfServe: { ownerUserId: input.ownerUserId!, unlockedAt: null } } : {}),
       createdAt: nowIso(now), updatedAt: nowIso(now),
     };
     tx.set('sites', id, site as unknown as Record<string, unknown>);
@@ -550,6 +566,8 @@ export async function resolveHost(reader: StoreReader, rawHost: string, opts: { 
   if (!domain || domain.status !== 'verified') return { kind: 'not_found' }; // un hôte inconnu n'affiche jamais un site par défaut
   const site = await reader.get<Site>('sites', domain.siteId);
   if (!site || !site.published || site.status === 'archived' || site.status === 'paused') return { kind: 'not_found' };
+  // Landing en libre-service non payée : brouillon privé, même si une version publiée traînait.
+  if (site.selfServe && !site.selfServe.unlockedAt) return { kind: 'not_found' };
   if (!domain.canonical) {
     const canonical = (await reader.find<Domain>('domains', 'siteId', site.siteId, 20)).find((d) => d.canonical && d.status === 'verified');
     if (canonical) return { kind: 'redirect', to: canonical.hostname };

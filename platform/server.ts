@@ -8,8 +8,15 @@ import { fileStore, memoryStore, type PlatformStore } from './core/store';
 import { FORBIDDEN_FIREBASE, firestoreConfigFromEnv, firestoreStore } from './core/firestore';
 import { nexusConfigFromEnv } from './auth/nexus';
 import { authenticate, type AuthDeps } from './auth/request';
-import type { Capability } from './auth/nexus';
+import type { Capability, Operator } from './auth/nexus';
 import { buildFixtures } from './fixtures';
+import type { AuthResult } from './auth/request';
+import { pageOfferFromEnv, type BillingDeps } from './core/billing';
+import { siteAccess } from './core/access';
+import { appHosts } from './core/hosts';
+import { vercelFromEnv, type DomainDeps } from './core/domains';
+import { paymentsFromEnv } from './core/payments';
+import { registrarFromEnv } from './core/registrar';
 
 /** Garde-fou : ce projet Firebase est une application sans rapport, en production. */
 export function assertSafeEnvironment() {
@@ -34,8 +41,44 @@ export function getStore(): PlatformStore {
 
 export const authDeps = (): AuthDeps => ({ store: getStore(), nexus: nexusConfigFromEnv() });
 
-/** Opérateur de la requête (Nexus ou OAuth selon la route), avec la capacité demandée. */
-export const operatorFor = (request: Request, need: Capability, opts?: { allowOAuth?: boolean }) => authenticate(request, need, authDeps(), opts);
+/**
+ * Opérateur de la requête (Nexus ou OAuth selon la route), avec la capacité demandée. Sur une route d'un projet
+ * (`/api/platform/sites/<siteId>/<partie>…`), l'accès est décidé par `siteAccess` : projet de son workspace (landing
+ * en libre-service : écritures réservées au propriétaire), projet partagé par un client (opérateur délégué, droits du
+ * partage, jamais paiements ni domaines), sinon introuvable.
+ */
+export async function operatorFor(request: Request, need: Capability, opts?: { allowOAuth?: boolean }): Promise<AuthResult> {
+  const auth = await authenticate(request, need, authDeps(), opts);
+  if (!auth.ok) return auth;
+  const m = /^\/api\/platform\/sites\/([A-Za-z0-9_-]{3,64})(?:\/([a-z-]+))?/.exec(new URL(request.url).pathname);
+  if (!m) return auth;
+  const access = await siteAccess(getStore(), auth.operator, m[1], need, m[2] ?? '');
+  if (!access.ok) return { ok: false, status: access.status, error: access.error };
+  // Projet partagé : pas de jeton Nexus transmis (les appels à Nexus restent ceux du workspace de l'opérateur).
+  return access.shared ? { ok: true, operator: access.operator } : auth;
+}
+
+/** Opérateur effectif d'une page du back-office sur un projet (null : ni le sien, ni partagé avec lui). */
+export async function operatorForSite(operator: Operator, siteId: string, need: Capability = 'read', area = '') {
+  const access = await siteAccess(getStore(), operator, siteId, need, area);
+  return access.ok ? { operator: access.operator, shared: access.shared } : null;
+}
+
+/** Client en libre-service : ni démo, ni prospection, ni activation. */
+export const isSelfServeOperator = (operator: Pick<Operator, 'tier'>) => operator.tier === 'libre';
+
+export const domainDeps = (): DomainDeps => ({ baseHost: sitesBaseHost(), appHosts: appHosts(), vercel: vercelFromEnv() });
+
+/** Paiement, tarif, registrar et domaines, d'après les variables d'environnement. */
+export function billingDeps(appOrigin: string): BillingDeps {
+  const payments = paymentsFromEnv();
+  const reg = registrarFromEnv();
+  return {
+    provider: payments.provider, paymentsMissing: payments.missing, offer: pageOfferFromEnv(),
+    registrar: reg.registrar, registrarMissing: reg.missing, marginCents: reg.marginCents, autoRenew: reg.autoRenew,
+    appOrigin, domains: domainDeps(), subdomains: process.env.PIKLO_SUBDOMAINS === '1',
+  };
+}
 
 /**
  * Lecture publique : ne sort du magasin que le résultat de la résolution (site publié, sans brouillon, référence prospect

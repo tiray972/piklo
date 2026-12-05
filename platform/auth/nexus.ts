@@ -31,7 +31,14 @@ export interface Operator {
   via: 'nexus' | 'oauth';
   /** Libellé pour le journal (« Léa (ChatGPT) »…). */
   label: string;
+  /**
+   * agence (défaut) : workspace d'UGM, toutes les fonctions (démos, prospection, sites actifs) ;
+   * libre : client en libre-service, seulement des landings en brouillon privé, publiées après paiement.
+   */
+  tier?: Tier;
 }
+
+export type Tier = 'agence' | 'libre';
 
 export interface NexusConfig {
   baseUrl: string;
@@ -78,13 +85,28 @@ async function call(config: NexusConfig, path: string, init: RequestInit): Promi
  * Mode agence : si `PIKLO_ALLOWED_WORKSPACES` est posé (ids Nexus séparés par des virgules), seuls ces workspaces ouvrent
  * le back-office et l'API (les autres membres Nexus sont refusés, même avec un compte valide). Vide = tous les workspaces.
  */
-export function workspaceAllowed(workspaceId: string, env: string | undefined = process.env.PIKLO_ALLOWED_WORKSPACES): boolean {
-  const list = String(env || '').split(',').map((x) => x.trim()).filter(Boolean);
-  return list.length === 0 || list.includes(workspaceId);
+export function workspaceAllowed(workspaceId: string, env: string | undefined = process.env.PIKLO_ALLOWED_WORKSPACES, selfServe: string | undefined = process.env.PIKLO_SELF_SERVE): boolean {
+  return workspaceTier(workspaceId, env, selfServe) !== null;
 }
 
+/**
+ * Niveau d'accès d'un workspace :
+ *  - liste `PIKLO_ALLOWED_WORKSPACES` (ou liste vide sans libre-service) → « agence » ;
+ *  - `PIKLO_SELF_SERVE=1` → tout autre workspace Nexus entre en « libre » (landings payantes uniquement) ;
+ *  - sinon null (refusé).
+ */
+export function workspaceTier(workspaceId: string, env: string | undefined = process.env.PIKLO_ALLOWED_WORKSPACES, selfServe: string | undefined = process.env.PIKLO_SELF_SERVE): Tier | null {
+  const list = String(env || '').split(',').map((x) => x.trim()).filter(Boolean);
+  if (list.includes(workspaceId)) return 'agence';
+  if (selfServe === '1') return 'libre';
+  return list.length === 0 ? 'agence' : null;
+}
+
+export const selfServeEnabled = (env: NodeJS.ProcessEnv = process.env) => env.PIKLO_SELF_SERVE === '1';
+
 export async function nexusOperator(token: string, workspaceId: string, config: NexusConfig): Promise<Operator | null> {
-  if (!isNexusToken(token) || !WORKSPACE_ID.test(workspaceId) || !workspaceAllowed(workspaceId)) return null;
+  const tier = WORKSPACE_ID.test(workspaceId) ? workspaceTier(workspaceId) : null;
+  if (!isNexusToken(token) || !tier) return null;
   const key = `${sha(token)}|${workspaceId}`;
   const hit = cache.get(key);
   if (hit && hit.expiresAt > Date.now()) return hit.operator;
@@ -101,7 +123,7 @@ export async function nexusOperator(token: string, workspaceId: string, config: 
   const operator: Operator = {
     userId, name, email: data.user?.email ? String(data.user.email) : null,
     workspaceId, workspaceName: data.workspace.name ? String(data.workspace.name).slice(0, 100) : null,
-    role, capabilities: ROLE_CAPABILITIES[role], via: 'nexus', label: name,
+    role, capabilities: ROLE_CAPABILITIES[role], via: 'nexus', label: name, tier,
   };
   if (cache.size > 500) cache.clear();
   cache.set(key, { operator, expiresAt: Date.now() + (config.cacheMs ?? 60_000) });
@@ -119,6 +141,23 @@ export async function nexusLogin(email: string, password: string, config: NexusC
   if (status === 200 && body?.success && typeof token === 'string' && isNexusToken(token)) return { ok: true, accessToken: token };
   if (status === 503) return { ok: false, status: 503, error: 'Nexus est injoignable, réessayez.' };
   return { ok: false, status: 401, error: 'E-mail ou mot de passe incorrect.' };
+}
+
+/**
+ * Création de compte (libre-service) : POST /api/auth/register de Nexus crée l'utilisateur et son workspace, puis
+ * renvoie un jeton d'accès. Un e-mail déjà connu est renvoyé vers la connexion.
+ */
+export async function nexusRegister(input: { email: string; password: string; name: string }, config: NexusConfig): Promise<{ ok: true; accessToken: string } | { ok: false; status: number; error: string }> {
+  const { status, body } = await call(config, '/api/auth/register', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: input.email, password: input.password, name: input.name, appId: 'piklo' }),
+  });
+  const token = body?.data?.accessToken;
+  if (status < 300 && body?.success && typeof token === 'string' && isNexusToken(token)) return { ok: true, accessToken: token };
+  if (status === 503) return { ok: false, status: 503, error: 'Nexus est injoignable, réessayez.' };
+  if (status === 409 || body?.status === 'ACCOUNT_EXISTS' || body?.status === 'MODULE_ALREADY_ACTIVE' || body?.shouldLogin) return { ok: false, status: 409, error: 'Un compte existe déjà avec cet e-mail : connectez-vous.' };
+  if (status === 400) return { ok: false, status: 400, error: 'Vérifiez le nom, l\'e-mail et le mot de passe (6 caractères au moins).' };
+  return { ok: false, status: 502, error: 'La création du compte a échoué, réessayez.' };
 }
 
 /** Workspaces de l'utilisateur (possédés ou membre). */

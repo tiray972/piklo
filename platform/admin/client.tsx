@@ -43,6 +43,25 @@ export function LoginForm({ next }: { next: string }) {
   </form>;
 }
 
+/** Création de compte d'un client en libre-service (compte Nexus + workspace créés par Nexus). */
+export function SignupForm() {
+  const [form, setForm] = useState({ name: '', email: '', password: '' });
+  const [state, setState] = useState<{ busy: boolean; error: string }>({ busy: false, error: '' });
+  return <form className="space-y-4" onSubmit={async (e) => {
+    e.preventDefault();
+    setState({ busy: true, error: '' });
+    const res = await api<{ workspaces: Array<{ id: string; name: string }> }>('/api/platform/session/inscription', { method: 'POST', body: form });
+    if (!res.ok) return setState({ busy: false, error: res.error });
+    window.location.assign(res.data.workspaces.length === 1 ? '/admin/nouveau' : '/admin');
+  }}>
+    <div><label className={label} htmlFor="nom">Votre nom</label><input id="nom" className={input} autoComplete="name" required maxLength={100} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
+    <div><label className={label} htmlFor="email">E-mail</label><input id="email" className={input} type="email" autoComplete="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
+    <div><label className={label} htmlFor="mdp">Mot de passe (8 caractères au moins)</label><input id="mdp" className={input} type="password" autoComplete="new-password" required minLength={8} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></div>
+    <Erreur>{state.error}</Erreur>
+    <button className={`${btnPrimary} w-full`} disabled={state.busy}>{state.busy ? 'Création…' : 'Créer mon compte'}</button>
+  </form>;
+}
+
 export function WorkspacePicker({ workspaces, next }: { workspaces: Array<{ id: string; name: string }>; next: string }) {
   const [error, setError] = useState('');
   return <div className="space-y-3">

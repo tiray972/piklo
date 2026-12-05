@@ -22,6 +22,8 @@ import { categoryOf, describeSchema, isSectionType, SECTION_CATEGORIES, SECTION_
 import { PRESETS } from '../presets';
 import { createInputFrom } from '../input';
 import { createProspectLandings } from '../prospect';
+import { ownerDenial } from '../core/billing';
+import type { Site } from '../core/types';
 
 type ToolResult = { content: Array<{ type: 'text'; text: string }>; isError?: boolean };
 const ok = (data: unknown): ToolResult => ({ content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] });
@@ -70,11 +72,29 @@ Biens (agences, module « property ») : list_properties, save_property (brouill
 retiré, archivé : seulement avec l'accord de l'utilisateur). N'invente ni prix, ni surface, ni adresse.
 Suivi des landings : get_landing_tracking dit quelles démos ont été ouvertes (visites, dernière visite, « Je veux ce
 site ») : utile pour savoir qui relancer en premier.
+Libre-service (workspace client, get_context.tier = "libre") : create_site crée une landing en BROUILLON PRIVÉ (aucune
+démo, aucune prospection). Elle se modifie et se prévisualise librement ; publish_site est refusé tant que le client
+n'a pas payé : donne-lui le lien unlockUrl (« Débloquer et publier », prix affiché avant paiement). Une fois payée, elle
+se modifie et se republie sans repayer. Seul le propriétaire de la page la modifie. Ne parle jamais de paiement à
+sa place et n'invente aucun prix.
 Textes en français, concrets, sans promesse invérifiable ni mention « conseil en investissement ».`;
 
 export function buildMcpServer(operator: Operator, deps: McpDeps) {
-  const server = new McpServer({ name: 'piklo', version: '0.7.0' }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: 'piklo', version: '0.8.0' }, { instructions: INSTRUCTIONS });
   const ws = operator.workspaceId;
+  const selfServe = operator.tier === 'libre';
+  // Landing en libre-service : tout outil d'écriture qui vise un site est réservé à son propriétaire.
+  const register = server.registerTool.bind(server) as (...a: unknown[]) => unknown;
+  type ToolDef = { inputSchema?: unknown; annotations?: { readOnlyHint?: boolean } };
+  (server as unknown as { registerTool: (name: unknown, def: ToolDef, handler: (...a: unknown[]) => unknown) => unknown }).registerTool = (name, def, handler) =>
+    register(name, def, async (...args: unknown[]) => {
+      const input = def.inputSchema ? args[0] as { siteId?: unknown } : undefined;
+      if (def.annotations?.readOnlyHint === false && typeof input?.siteId === 'string') {
+        const denial = ownerDenial(await deps.store.get<Site>('sites', input.siteId).catch(() => null), operator);
+        if (denial) return failure(denial);
+      }
+      return handler(...args);
+    });
   const need = (c: Capability) => { if (!can(operator, c)) throw new PermissionError(`Accès insuffisant : « ${c} » n'est pas accordé (rôle ${operator.role}${operator.via === 'oauth' ? ', portées de l\'autorisation' : ''}).`); };
   const run = async (c: Capability, fn: () => Promise<unknown>): Promise<ToolResult> => {
     try { need(c); return ok(await fn()); } catch (error) {
@@ -108,7 +128,7 @@ export function buildMcpServer(operator: Operator, deps: McpDeps) {
     description: 'Presets métier disponibles, types de sections et leurs champs, domaine des sites. À appeler en premier.',
     annotations: READ,
   }, () => run('read', async () => ({
-    workspaceId: ws, role: operator.role, capabilities: operator.capabilities, sitesDomain: deps.baseHost,
+    workspaceId: ws, role: operator.role, capabilities: operator.capabilities, sitesDomain: deps.baseHost, tier: operator.tier ?? 'agence',
     presets: Object.values(PRESETS).map((p) => ({ id: p.id, label: p.label })),
     sections: Object.keys(SECTION_SCHEMAS).map((type) => ({ type, ...SECTION_DOCS[type as keyof typeof SECTION_DOCS] })),
   })));
@@ -130,7 +150,7 @@ export function buildMcpServer(operator: Operator, deps: McpDeps) {
 
   server.registerTool('create_site', {
     title: 'Créer un site',
-    description: 'Crée un site depuis un preset (métier), en ligne immédiatement à <slug>.<domaine>. kind "demo" : démo temporaire (14 j par défaut) avec bandeau, non indexée, formulaires simulés ; kind "site" : site actif.',
+    description: 'Crée un site depuis un preset (métier), en ligne immédiatement à <slug>.<domaine>. kind "demo" : démo temporaire (14 j par défaut) avec bandeau, non indexée, formulaires simulés ; kind "site" : site actif. Client en libre-service : toujours une landing en brouillon privé (non publique avant paiement, voir unlockUrl).',
     inputSchema: {
       preset: z.string().describe('Identifiant du preset (voir get_context)'),
       name: z.string().min(1).max(80).describe('Nom du site / de l\'entreprise'),
@@ -141,7 +161,10 @@ export function buildMcpServer(operator: Operator, deps: McpDeps) {
       prospectRef: z.string().max(120).optional().describe('Démo seulement : e-mail ou référence CRM du prospect (privé, jamais affiché)'),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-  }, (input) => run('edit', () => createSite(deps.store, createInputFrom(input as Record<string, unknown>, operator, deps.baseHost))));
+  }, (input) => run('edit', async () => {
+    const out = await createSite(deps.store, createInputFrom(input as Record<string, unknown>, operator, deps.baseHost));
+    return selfServe ? { ...out, url: null, private: true, previewUrl: previewUrl(out.siteId, ''), unlockUrl: `${origin}/admin/sites/${out.siteId}/publier` } : out;
+  }));
 
   server.registerTool('update_section', {
     title: 'Modifier une section',
@@ -242,8 +265,9 @@ export function buildMcpServer(operator: Operator, deps: McpDeps) {
     description: 'Copie un site du workspace (pages, thème, modules, sections enregistrées ; ni articles, ni biens, ni demandes, ni domaines) sous un nouveau nom. Démo de 14 jours par défaut ; « site » (actif) demande la publication. Utile pour décliner une landing qui a bien marché vers un prospect du même métier.',
     inputSchema: { siteId, name: z.string().min(1).max(80), kind: z.enum(['demo', 'site']).default('demo') },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-  }, ({ siteId: id, name, kind }) => run(kind === 'site' ? 'publish' : 'edit', async () => {
-    const out = await duplicateSite(deps.store, ws, id, { name, kind, by: operator.label, baseHost: deps.baseHost });
+  }, ({ siteId: id, name, kind }) => run(kind === 'site' && !selfServe ? 'publish' : 'edit', async () => {
+    const out = await duplicateSite(deps.store, ws, id, { name, kind: selfServe ? 'self' : kind, by: operator.label, ownerUserId: operator.userId, baseHost: deps.baseHost });
+    if (selfServe) return { ...out, private: true, unlockUrl: `${origin}/admin/sites/${out.siteId}/publier` };
     return { ...out, liveUrl: `${origin}/s/${out.slug}` };
   }));
 
@@ -487,9 +511,12 @@ export function buildMcpServer(operator: Operator, deps: McpDeps) {
     description: 'Crée 1 à 20 démos personnalisées (une par prospect), en ligne aussitôt (non indexées, formulaires simulés, bouton « Je veux ce site »). Renvoie liveUrl (/s/<slug>) et emailLine à coller dans l\'e-mail. publish=false : personnalisation laissée en brouillon.',
     inputSchema: { prospects: z.array(prospect).min(1).max(20), publish: z.boolean().default(true) },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
-  }, ({ prospects, publish: pub }) => run('edit', () => createProspectLandings(
+  }, ({ prospects, publish: pub }) => run('edit', async () => {
+    if (selfServe) throw new PermissionError('Prospection réservée à l\'agence.');
+    return createProspectLandings(
     { store: deps.store, operator, baseHost: deps.baseHost, appOrigin: deps.appOrigin || `https://${deps.baseHost}` }, prospects, { publish: pub },
-  )));
+    );
+  }));
 
   server.registerTool('list_interests', {
     title: 'Intérêts sur une démo',

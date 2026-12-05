@@ -1,7 +1,7 @@
 // Blog natif d'un site : liste des articles, écriture, publication. Mêmes fonctions que le MCP (platform/core/articles.ts).
 import { notFound, redirect } from 'next/navigation';
 import { adminSession } from '@/platform/auth/session';
-import { getStore } from '@/platform/server';
+import { getStore, operatorForSite } from '@/platform/server';
 import { getSiteDetail } from '@/platform/core/sites';
 import { listArticles } from '@/platform/core/articles';
 import { PlatformError } from '@/platform/core/store';
@@ -14,7 +14,9 @@ export default async function Articles(props: { params: Promise<{ siteId: string
   const { siteId } = await props.params;
   const session = await adminSession();
   if (!session.operator) redirect(`/admin/connexion?suite=${encodeURIComponent(`/admin/sites/${siteId}/articles`)}`);
-  const op = session.operator;
+  const access = await operatorForSite(session.operator, siteId);
+  if (!access) notFound();
+  const op = access.operator;
   let detail;
   try { detail = await getSiteDetail(getStore(), op.workspaceId, siteId); } catch (e) { if (e instanceof PlatformError) notFound(); throw e; }
   const enabled = detail.modules.some((m: { id: string; enabled: boolean }) => m.id === 'blog' && m.enabled !== false);

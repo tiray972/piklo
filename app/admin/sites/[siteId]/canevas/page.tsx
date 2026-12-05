@@ -4,7 +4,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { adminSession } from '@/platform/auth/session';
-import { getStore } from '@/platform/server';
+import { getStore, operatorForSite } from '@/platform/server';
 import { siteOf, toPublicSite } from '@/platform/core/sites';
 import { publicProperties } from '@/platform/core/properties';
 import { PlatformError } from '@/platform/core/store';
@@ -19,7 +19,7 @@ export default async function Canevas(props: { params: Promise<{ siteId: string 
   const session = await adminSession();
   if (!session.operator) notFound();
   let site;
-  try { site = await siteOf(getStore(), session.operator.workspaceId, siteId); } catch (e) { if (e instanceof PlatformError) notFound(); throw e; }
+  try { site = await siteOf(getStore(), (await operatorForSite(session.operator, siteId))?.operator.workspaceId ?? '', siteId); } catch (e) { if (e instanceof PlatformError) notFound(); throw e; }
   const view = JSON.parse(JSON.stringify(toPublicSite(site, site.draft, site.published?.version ?? 0)));
   const has = (id: string) => view.modules.some((m: { id: string }) => m.id === id);
   const blog = view.modules.find((m: { id: string }) => m.id === 'blog');

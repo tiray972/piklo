@@ -1,7 +1,7 @@
 // GET /api/platform/sites/<siteId> — détail (brouillon, adresses, état) ; DELETE — archiver (le site n'est plus servi) ;
 // POST { action: 'restore' } — restaurer un site archivé ; { action: 'delete', confirmName } — supprimer définitivement ;
 // { action: 'duplicate', name, kind } — dupliquer (droit « edit ») ; { action: 'slug', slug } — changer l'adresse /s/<slug>.
-import { getStore, operatorFor, sitesBaseHost } from '@/platform/server';
+import { getStore, isSelfServeOperator, operatorFor, sitesBaseHost } from '@/platform/server';
 import { archiveSite, changeSlug, deleteSite, duplicateSite, getSiteDetail, restoreSite } from '@/platform/core/sites';
 import { can } from '@/platform/auth/nexus';
 import { listDomains, vercelFromEnv } from '@/platform/core/domains';
@@ -32,7 +32,9 @@ export async function POST(request: Request, ctx: Ctx) {
     const op = auth.operator;
     const body = await request.json().catch(() => ({})) as { action?: string; confirmName?: string; name?: string; kind?: string; slug?: string };
     if (body.action === 'duplicate') {
-      return json(await duplicateSite(getStore(), op.workspaceId, siteId, { name: String(body.name ?? ''), kind: body.kind === 'site' && can(op, 'publish') ? 'site' : 'demo', by: op.userId, baseHost: sitesBaseHost() }));
+      // Client en libre-service : la copie est une nouvelle landing en brouillon privé (à débloquer à son tour).
+      const kind = isSelfServeOperator(op) ? 'self' : body.kind === 'site' && can(op, 'publish') ? 'site' : 'demo';
+      return json(await duplicateSite(getStore(), op.workspaceId, siteId, { name: String(body.name ?? ''), kind, by: op.userId, ownerUserId: op.userId, baseHost: sitesBaseHost() }));
     }
     if (!can(op, 'publish')) throw new PlatformError('FORBIDDEN', 'Action réservée aux administrateurs du workspace');
     if (body.action === 'restore') return json(await restoreSite(getStore(), op.workspaceId, siteId));

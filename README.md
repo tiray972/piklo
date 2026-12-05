@@ -4,7 +4,7 @@ Un seul déploiement Next sert tous les sites selon le nom d'hôte. Un site = un
 modules), un thème, un brouillon et une version publiée. Les démos UGM deviennent des sites payants sans changer
 d'identifiant ni d'adresse. Historique : prototype boutique « E-comMaker » (plus bas, encore présent).
 
-Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE.md), [lot 3](docs/LOT3-STUDIO.md), [lot 4 — prospection](docs/LOT4-PROSPECTION.md), [lot 5 — constructeur](docs/LOT5-BUILDER.md), [lot 6 — blog, rendez-vous, agence](docs/LOT6-BLOG-RDV-AGENCE.md), [lot 7 — site builder](docs/LOT7-SITE-BUILDER.md), [lot 8 — suite branchée](docs/LOT8-SUITE-BRANCHEE.md), [offre et fonctions manquantes](docs/OFFRE-ET-FONCTIONS.md), [déploiement](docs/DEPLOIEMENT.md).
+Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE.md), [lot 3](docs/LOT3-STUDIO.md), [lot 4 — prospection](docs/LOT4-PROSPECTION.md), [lot 5 — constructeur](docs/LOT5-BUILDER.md), [lot 6 — blog, rendez-vous, agence](docs/LOT6-BLOG-RDV-AGENCE.md), [lot 7 — site builder](docs/LOT7-SITE-BUILDER.md), [lot 8 — suite branchée](docs/LOT8-SUITE-BRANCHEE.md), [lot 12 — libre-service, espace client et agence](docs/LOT12-LIBRE-SERVICE.md), [offre et fonctions manquantes](docs/OFFRE-ET-FONCTIONS.md), [déploiement](docs/DEPLOIEMENT.md).
 
 ## Fonctionnement
 
@@ -16,7 +16,7 @@ Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE
 - `platform/core` : types, registre des sections et modules, opérations (`sites.ts`, `editing.ts`), magasin
   (`store.ts` mémoire / fichier, `firestore.ts`).
 - `platform/auth` : opérateurs Nexus (`nexus.ts`, `request.ts`, `session.ts`), serveur OAuth pour les assistants IA.
-- `platform/mcp` : serveur MCP 0.7.0 (39 outils annotés `readOnlyHint` : sites, sections, présentation,
+- `platform/mcp` : serveur MCP 0.8.0 (39 outils annotés `readOnlyHint` : sites, sections, présentation,
   sections personnalisées, bibliothèque, aperçu, prospection, blog, identité, duplication, demandes, domaines, biens,
   agendas SimplyMeet, suivi des landings). Brouillon par défaut, publication à part.
 - `platform/prospect.ts` : landing pages de prospection (une démo personnalisée par prospect).
@@ -41,6 +41,11 @@ Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE
 - Domaines automatiques : `PIKLO_VERCEL_TOKEN` (jeton Vercel), `PIKLO_VERCEL_PROJECT` (défaut `e-com-maker`),
   `PIKLO_VERCEL_TEAM_ID` facultatif. Sans jeton, le domaine s'ajoute à la main dans Vercel.
 - Mode agence : `PIKLO_ALLOWED_WORKSPACES` limite le back-office et l'API à ces workspaces Nexus.
+- Libre-service (`PIKLO_SELF_SERVE=1`, lot 12) : tout autre compte Nexus crée ses landings en brouillon privé
+  (`site.selfServe`), les débloque par un paiement Stripe confirmé par webhook (`platform/core/billing.ts`,
+  `payments.ts`), choisit son adresse (Piklo, domaine connecté, achat de domaine via `registrar.ts`, fermé tant
+  qu'aucun registrar n'est relié) et peut inviter l'agence UGM avec des permissions (`platform/core/access.ts`,
+  contrôle `siteAccess` sur toutes les routes et pages d'un projet). Détail : [docs/LOT12-LIBRE-SERVICE.md](docs/LOT12-LIBRE-SERVICE.md).
 
 ## Routes
 
@@ -48,6 +53,7 @@ Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE
 |---|---|
 | `/` | Accueil de Piklo (blanc et rose, titres serif, comme les sites Gustave) |
 | `/ugm` | Page de partenariat Piklo × UGM Communication (couleurs UGM : violet, vert, cyan, bleu nuit) |
+| `/admin/inscription` | Création de compte client (libre-service) : nom, e-mail, mot de passe → compte et workspace Nexus |
 | `/admin`, `/admin/connexion` | Back-office : connexion Nexus, workspace, liste des sites (dupliquer, archiver, supprimer), sites archivés (restaurer), bloc « Connecter Claude ou ChatGPT » (adresse MCP complète à copier, étapes Claude.ai/Desktop, ChatGPT, commande Claude Code ; OAuth, aucune clé), assistants autorisés (révoquer) |
 | `/admin/nouveau` | Création en 3 étapes : métier → identité → mise en ligne (site actif ou démo) |
 | `/admin/prospection` | Prospection en lot : une ligne par prospect → une landing de démo personnalisée par ligne ; suivi des landings (visites, « Je veux ce site », liaison au CRM) |
@@ -57,7 +63,8 @@ Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE
 | `/admin/sites/<id>/apercu/…` | Aperçu serveur du brouillon enregistré, en plein écran |
 | `/admin/sites/<id>/section?type=…` ou `?lib=…` | Aperçu d'une section (exemple ou section enregistrée) avant insertion |
 | `/admin/sites/<id>/articles` | Blog du site : écrire, publier, retirer, archiver ; activer le blog |
-| `/admin/sites/<id>/reglages` | Adresse `/s/<slug>`, domaines propres (DNS, vérification), connexion au CRM en un clic, pack métier |
+| `/admin/sites/<id>/reglages` | Adresse `/s/<slug>`, domaines propres (DNS, vérification, HTTPS), connexion au CRM en un clic, pack métier ; libre-service : « Adresse de votre page » (3 choix) et « Accès de l'agence » (propriétaire seul) |
+| `/admin/sites/<id>/publier` | Libre-service : prix et contenu du déblocage, paiement Stripe, attente de la confirmation serveur, lien public à copier |
 | `/admin/sites/<id>/biens` | Biens du site (module Biens) : création, photos, disponibilité, mise en ligne, archivage |
 | `/admin/sites/<id>/demandes` | Demandes reçues (filtres, état d'envoi au CRM, renvoi) |
 | `/mentions-legales`, `/confidentialite`, `/sitemap.xml`, `/robots.txt` (sur le site) | Pages légales générées depuis les coordonnées, fichiers de référencement |
@@ -80,6 +87,10 @@ Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE
 | `GET/POST …/articles` (`?activer=1`), `PUT/POST …/articles/<articleId>` (`status`) | Blog natif du site |
 | `GET/PUT …/draft` (`rev` : 409 si le brouillon a changé entre-temps), `POST …/publish`, `PATCH …/modules`, `POST …/activate`, `GET …/interests` | Brouillon, publication, modules, démo → site, demandes |
 | `POST/DELETE /api/platform/session`, `POST /api/platform/session/workspace` | Connexion / déconnexion / choix du workspace |
+| `POST /api/platform/session/inscription` | Création de compte en libre-service (`PIKLO_SELF_SERVE=1`, 5 par heure et par IP) |
+| `GET/POST …/billing` (`action` page, cancel, quote, domain) | Libre-service : état du paiement et des commandes ; payer la page, annuler, devis et paiement d'un domaine (propriétaire seul) |
+| `POST /api/platform/billing/webhook` | Webhook Stripe signé : seule source du déblocage d'une page et de l'achat d'un domaine |
+| `GET/POST/DELETE …/access` (`{workspaceId, permission}`, `?workspace=`) | Accès de l'agence à un projet : lister, inviter ou changer la permission (lecture, modification, publication), retirer (propriétaire seul) |
 | `GET/DELETE /api/platform/assistants` | Assistants autorisés / révocation |
 | `/api/mcp` | Serveur MCP (jeton OAuth, ou JWT Nexus + `x-workspace-id`) |
 | `/api/oauth/{register,token,authorize}`, `/.well-known/oauth-*` | Serveur d'autorisation OAuth 2.1 |
@@ -89,19 +100,23 @@ Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE
 | `POST /api/platform/lead` | Contact, newsletter, demande sur un bien, rendez-vous (site actif) → demande du site → CRM Nexus du workspace |
 
 Droits (rôle Nexus du workspace) : `viewer` lecture ; `member` + création et brouillons ; `admin`/`owner` + publication,
-modules, activation, archivage, révocation. Les écritures par cookie exigent la même origine.
+modules, activation, archivage, révocation. Les écritures par cookie exigent la même origine. Landing en libre-service :
+écritures réservées à son propriétaire ; agence invitée = rôle ∩ permission du partage, jamais paiements, domaines,
+CRM, pack ni accès ; projet d'un autre client = 404.
 
 ## Données (Firestore piklo-3edb2, SDK Admin uniquement)
 
 `piklo_sites/{siteId}/{properties,articles,leads,private,media}` (données d'un site, cloisonnées par le chemin ; `media` = images en base64, 650 Ko au plus),
 `piklo_sites/{siteId}` (workspaceId, slug, status, preset, modules, draft, draftRev, library, published), `piklo_domains/{hôte}`
 (siteId, status pending|verified, canonical), `piklo_demos/{siteId}` (expiration, code d'accès haché, référence et coordonnées du prospect, visites — jamais
-publics), `piklo_workspaces/{ws}` (clé du suivi des landings, automatisations installées), `piklo_interests`, `piklo_events`, `piklo_oauth_{clients,codes,grants,tokens}` (jetons hachés).
+publics), `piklo_workspaces/{ws}` (clé du suivi des landings, automatisations installées), `piklo_interests`, `piklo_events`, `piklo_oauth_{clients,codes,grants,tokens}` (jetons hachés),
+`piklo_orders` (paiements du libre-service : page ou domaine, statut, montant, session Stripe), `piklo_shares/{siteId}__{workspace}`
+(accès d'une agence à un projet). `piklo_sites.selfServe` = { ownerUserId, unlockedAt, orderId }.
 
 ## Développement
 
 ```bash
-npm test                       # 85 tests
+npm test                       # 102 tests
 npm run typecheck:platform
 node scripts/dev/faux-nexus.mjs   # faux Nexus local (comptes fictifs), puis NEXUS_API_URL=http://127.0.0.1:4555
 node scripts/verifier-firestore.mjs   # lecture seule du vrai Firestore

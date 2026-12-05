@@ -30,12 +30,23 @@ function Steps({ step }: { step: number }) {
   return <ol className="mb-6 flex gap-2 text-sm">{names.map((n, i) => <li key={n} className={`flex-1 rounded-full px-3 py-1.5 text-center font-semibold ${i === step ? 'bg-ugm-nuit text-white' : i < step ? 'bg-neutral-200 text-neutral-700' : 'bg-neutral-100 text-neutral-400'}`}>{i + 1}. {n}</li>)}</ol>;
 }
 
-export function Onboarding({ presets, canCreate, domainReady }: { presets: Array<{ id: string; label: string }>; canCreate: boolean; domainReady: boolean }) {
+export function Onboarding({ presets, canCreate, domainReady, selfServe = false }: { presets: Array<{ id: string; label: string }>; canCreate: boolean; domainReady: boolean; selfServe?: boolean }) {
   const [step, setStep] = useState(0);
   const [form, setForm] = useState({ preset: '', name: '', palette: 0, kind: 'site' as 'site' | 'demo', expiresInDays: 14, accessCode: '', prospectRef: '' });
   const [state, setState] = useState<{ busy: boolean; error: string; created: Created | null }>({ busy: false, error: '', created: null });
   if (!canCreate) return <p className="text-sm text-neutral-500">Votre rôle permet de consulter les sites, pas d&apos;en créer.</p>;
 
+  if (state.created && selfServe) {
+    return <div className="space-y-4 rounded-2xl border border-ugm-violet/30 bg-white p-6">
+      <p className="text-xl font-bold text-ugm-nuit">✏️ Votre landing « {form.name} » est prête à personnaliser</p>
+      <p className="text-sm text-neutral-700">C&apos;est un <strong>brouillon privé</strong> : vous seul la voyez. Modifiez-la et prévisualisez-la autant que vous voulez ;
+        quand elle vous plaît, « Débloquer et publier » affiche le prix et la met en ligne après le paiement.</p>
+      <div className="flex flex-wrap gap-2">
+        <a className={btnPrimary} href={`/admin/sites/${state.created.siteId}`}>Personnaliser ma page</a>
+        <a className={btnGhost} href="/admin">Retour au tableau de bord</a>
+      </div>
+    </div>;
+  }
   if (state.created) {
     const live = `${window.location.origin}/s/${state.created.slug}`;
     return <div className="space-y-4 rounded-2xl border border-green-300 bg-green-50 p-6">
@@ -89,12 +100,15 @@ export function Onboarding({ presets, canCreate, domainReady }: { presets: Array
     </form>}
 
     {step === 2 && <div className="space-y-5">
-      <div className="grid gap-3 sm:grid-cols-2">
+      {selfServe ? <div className="rounded-xl border-2 border-ugm-nuit p-4">
+        <div className="font-semibold">🔒 Brouillon privé</div>
+        <p className="mt-1 text-sm text-neutral-600">Personne d&apos;autre que vous ne voit la page tant qu&apos;elle n&apos;est pas débloquée. Le prix s&apos;affiche avant tout paiement, au moment de « Débloquer et publier ».</p>
+      </div> : <div className="grid gap-3 sm:grid-cols-2">
         {([['site', '🚀 Mettre en ligne maintenant', 'Site actif : formulaires reliés au CRM, publication immédiate.'], ['demo', '👀 Démo pour un prospect', 'Temporaire, non indexée, formulaires désactivés, code d\'accès possible.']] as const).map(([k, t, d]) =>
           <button key={k} type="button" onClick={() => setForm({ ...form, kind: k })} className={`rounded-xl border-2 p-4 text-left ${form.kind === k ? 'border-ugm-nuit' : 'border-neutral-200'}`}>
             <div className="font-semibold">{t}</div><p className="mt-1 text-sm text-neutral-600">{d}</p></button>)}
-      </div>
-      {form.kind === 'demo' && <div className="grid gap-4 sm:grid-cols-3">
+      </div>}
+      {!selfServe && form.kind === 'demo' && <div className="grid gap-4 sm:grid-cols-3">
         <div><label className={label} htmlFor="duree">Durée (jours)</label><input id="duree" className={input} type="number" min={1} max={90} value={form.expiresInDays} onChange={(e) => setForm({ ...form, expiresInDays: Number(e.target.value) })} /></div>
         <div><label className={label} htmlFor="code">Code d&apos;accès (facultatif)</label><input id="code" className={input} maxLength={64} value={form.accessCode} onChange={(e) => setForm({ ...form, accessCode: e.target.value })} /></div>
         <div><label className={label} htmlFor="prospect">Fiche prospect CRM (privée)</label><input id="prospect" className={input} maxLength={120} value={form.prospectRef} onChange={(e) => setForm({ ...form, prospectRef: e.target.value })} /></div>
@@ -102,7 +116,7 @@ export function Onboarding({ presets, canCreate, domainReady }: { presets: Array
       <p className="text-sm text-neutral-600">Récapitulatif : <strong>{form.name}</strong> · {presets.find((p) => p.id === form.preset)?.label} · couleurs « {PALETTES[form.palette].name} ».</p>
       <Erreur>{state.error}</Erreur>
       <div className="flex gap-2"><button type="button" className={btnGhost} onClick={() => setStep(1)}>← Identité</button>
-        <button className={btnPrimary} disabled={state.busy} onClick={create}>{state.busy ? 'Création…' : form.kind === 'site' ? 'Créer et mettre en ligne' : 'Créer la démo'}</button></div>
+        <button className={btnPrimary} disabled={state.busy} onClick={create}>{state.busy ? 'Création…' : selfServe ? 'Créer mon brouillon' : form.kind === 'site' ? 'Créer et mettre en ligne' : 'Créer la démo'}</button></div>
     </div>}
   </div>;
 }

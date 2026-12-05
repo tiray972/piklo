@@ -97,8 +97,54 @@ export interface Site {
   published: { version: number; publishedAt: string; content: SiteContent } | null;
   /** Statut avant archivage (pour « Restaurer »). */
   archivedFrom?: SiteStatus;
+  /**
+   * Landing en libre-service : brouillon privé tant qu'elle n'est pas débloquée par un paiement confirmé par le
+   * prestataire (webhook). Absent pour les sites gérés par l'agence.
+   */
+  selfServe?: SelfServe;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface SelfServe {
+  /** Seul cet utilisateur Nexus modifie la page, la paie et lui connecte un domaine. */
+  ownerUserId: string;
+  /** Date du déblocage (paiement confirmé) ; null = brouillon privé, jamais servi au public. */
+  unlockedAt: string | null;
+  /** Commande qui a débloqué la page. */
+  orderId?: string;
+}
+
+export type OrderKind = 'page' | 'domain';
+/**
+ * open : paiement demandé ; paid : confirmé par le webhook ; canceled / expired / failed : rien n'est débloqué ;
+ * purchasing → purchased : achat du domaine chez le registrar (commande « domain ») ; refunded : remboursé.
+ */
+export type OrderStatus = 'open' | 'paid' | 'canceled' | 'expired' | 'failed' | 'purchasing' | 'purchased' | 'refunded';
+
+/** Commande (Firestore `piklo_orders`) : jamais servie au public, montants en centimes. */
+export interface Order {
+  id: string;
+  kind: OrderKind;
+  siteId: string;
+  workspaceId: string;
+  userId: string;
+  status: OrderStatus;
+  amount: number;
+  currency: string;
+  provider: 'stripe';
+  checkoutId?: string;
+  paymentIntentId?: string;
+  livemode?: boolean;
+  /** Achat de domaine : nom, durée, prix du registrar (centimes) et coordonnées du titulaire. */
+  domain?: {
+    name: string; years: number; registrarPrice: number; renewalPrice: number;
+    contact: Record<string, string>; registrarOrderId?: string;
+  };
+  error?: string;
+  createdAt: string;
+  updatedAt: string;
+  paidAt?: string;
 }
 
 export type DomainStatus = 'pending' | 'verified';
@@ -148,7 +194,8 @@ export interface DemoInterest {
 /** Événements du noyau (alignés sur les conventions d'événements Nexus « objet.action »). */
 export type PlatformEventType = 'demo.created' | 'content.published' | 'demo.interest' | 'site.activated'
   | 'property.published' | 'article.published' | 'lead.received' | 'lead.sent' | 'crm.connected'
-  | 'site.archived' | 'site.restored' | 'site.deleted' | 'demo.viewed' | 'booking.reserved';
+  | 'site.archived' | 'site.restored' | 'site.deleted' | 'demo.viewed' | 'booking.reserved'
+  | 'page.unlocked' | 'payment.canceled' | 'payment.failed' | 'domain.ordered' | 'domain.purchased' | 'payment.refunded';
 export interface PlatformEvent {
   type: PlatformEventType;
   at: string;

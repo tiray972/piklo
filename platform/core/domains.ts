@@ -37,10 +37,14 @@ export interface VercelDomains {
   status(name: string): Promise<{ verified: boolean; configured: boolean; records: DnsRecord[] }>;
 }
 
-export interface DomainDeps { baseHost: string; appHosts: Set<string>; vercel: VercelDomains | null; dns?: (host: string) => Promise<boolean> }
+export interface DomainDeps {
+  baseHost: string; appHosts: Set<string>; vercel: VercelDomains | null; dns?: (host: string) => Promise<boolean>;
+  /** Certificat HTTPS servi pour cet hôte (défaut : connexion https réelle). */
+  https?: (host: string) => Promise<boolean>;
+}
 
-const apexOf = (host: string) => host.split('.').slice(-2).join('.');
-const isApex = (host: string) => host.split('.').length === 2;
+export const apexOf = (host: string) => host.split('.').slice(-2).join('.');
+export const isApex = (host: string) => host.split('.').length === 2;
 
 /** Nettoie une saisie (« https://www.Salon-Iris.fr/contact » → « www.salon-iris.fr ») et la valide. */
 export function cleanDomain(raw: string): string {
@@ -52,7 +56,7 @@ export function cleanDomain(raw: string): string {
   return host;
 }
 
-function forbidden(host: string, deps: DomainDeps) {
+export function forbidden(host: string, deps: Pick<DomainDeps, 'baseHost' | 'appHosts'>) {
   const base = normalizeHost(deps.baseHost).replace(/:\d+$/, '');
   if (deps.appHosts.has(host)) return 'C\'est l\'adresse de l\'application';
   if (base && (host === base || host.endsWith(`.${base}`))) return 'Adresse de la plateforme : déjà fournie';
@@ -88,6 +92,7 @@ export async function addDomain(store: PlatformStore, workspaceId: string, siteI
   // Domaine nu ou www → les deux (www principal, nu redirigé). Autre sous-domaine (boutique.x.fr) → lui seul.
   const pair = host === apex || host === `www.${apex}` ? [`www.${apex}`, apex] : [host];
   const site = await siteOf(store, workspaceId, siteId);
+  if (site.selfServe && !site.selfServe.unlockedAt) throw new PlatformError('CONFLICT', 'Débloquez et publiez d\'abord la page : le domaine se connecte à une page en ligne.');
   for (const h of pair) {
     const existing = await store.get<Domain>('domains', h);
     if (existing && existing.siteId !== siteId) throw new PlatformError('CONFLICT', `${h} est déjà rattaché à un autre site`);
@@ -122,6 +127,14 @@ export async function dnsPointsToVercel(host: string): Promise<boolean> {
   } catch { return false; }
 }
 
+/** HTTPS actif : une connexion TLS aboutit sur l'hôte (certificat émis par Vercel). */
+export async function httpsReady(host: string): Promise<boolean> {
+  try {
+    const res = await fetch(`https://${host}/robots.txt`, { method: 'HEAD', redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(5000) });
+    return res.status > 0;
+  } catch { return false; }
+}
+
 /**
  * Vérifie un domaine en attente ; vérifié, il devient l'adresse principale (le www si la paire existe). Renvoie la liste
  * à jour et, s'il reste à faire, les enregistrements DNS attendus.
@@ -151,7 +164,9 @@ export async function checkDomain(store: PlatformStore, workspaceId: string, sit
       for (const d of rows) tx.set('domains', d.hostname, { ...d, status: verifiedNow.has(d.hostname) ? 'verified' : d.status, canonical: d.hostname === main } as unknown as Record<string, unknown>);
     });
   }
-  return { verified: ok, missing, domains: await listDomains(store, workspaceId, siteId, deps) };
+  // HTTPS : Vercel émet le certificat tout seul une fois le domaine vérifié ; on constate qu'il est servi.
+  const https = ok ? await (deps.https ?? httpsReady)(host).catch(() => false) : false;
+  return { verified: ok, https, missing, domains: await listDomains(store, workspaceId, siteId, deps) };
 }
 
 /** Retire un domaine propre (et son pendant nu / www) ; l'adresse de la plateforme redevient principale si besoin. */

@@ -14,7 +14,7 @@ export const SESSION_COOKIE = 'piklo_session';
 export const WORKSPACE_COOKIE = 'piklo_ws';
 
 /** `nexusToken` : jeton Nexus de l'opérateur (serveur uniquement, jamais renvoyé au navigateur) pour appeler Nexus en son nom. */
-export type AuthResult = { ok: true; operator: Operator; nexusToken?: string } | { ok: false; status: 400 | 401 | 403 | 503; error: string };
+export type AuthResult = { ok: true; operator: Operator; nexusToken?: string } | { ok: false; status: 400 | 401 | 403 | 404 | 503; error: string };
 
 export function readCookie(request: Request, name: string): string | null {
   const header = request.headers.get('cookie') || '';

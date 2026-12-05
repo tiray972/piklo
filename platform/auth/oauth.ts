@@ -13,7 +13,7 @@
  */
 import { createHash, randomBytes } from 'node:crypto';
 import type { PlatformStore } from '../core/store';
-import { ROLE_CAPABILITIES, type Capability, type Operator, type Role } from './nexus';
+import { ROLE_CAPABILITIES, workspaceTier, type Capability, type Operator, type Role } from './nexus';
 
 export interface OAuthScope { label: string; capabilities: Capability[]; sensible?: boolean }
 export const OAUTH_SCOPES: Record<string, OAuthScope> = {
@@ -245,6 +245,8 @@ export async function verifyAccessToken(store: PlatformStore, raw: string, now =
   if (!data || data.kind !== 'access' || data.expiresAt < now) return null;
   const grant = await store.get<Record<string, any>>('oauth_grants', data.grantId);
   if (!grant || grant.revoked || grant.workspaceId !== data.workspaceId) return null;
+  const tier = workspaceTier(String(grant.workspaceId));
+  if (!tier) return null; // workspace retiré de la liste de l'agence (et libre-service fermé)
   const role = grant.role as Role;
   const roleCaps = ROLE_CAPABILITIES[role] ?? [];
   const scope: string[] = (Array.isArray(grant.scope) ? grant.scope : []).filter((s: string) => OAUTH_SCOPES[s]);
@@ -256,7 +258,7 @@ export async function verifyAccessToken(store: PlatformStore, raw: string, now =
   return {
     userId: String(grant.userId), name: String(grant.userName || ''), email: null,
     workspaceId: String(grant.workspaceId), workspaceName: null, role, capabilities, via: 'oauth',
-    label: `${grant.userName || 'Opérateur'} (${grant.clientName || 'assistant IA'})`,
+    label: `${grant.userName || 'Opérateur'} (${grant.clientName || 'assistant IA'})`, tier,
   };
 }
 

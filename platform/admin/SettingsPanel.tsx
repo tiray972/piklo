@@ -10,8 +10,12 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
   return <section className="space-y-3 rounded-xl border border-neutral-200 bg-white p-5"><h2 className="text-lg font-semibold text-ugm-nuit">{title}</h2>{children}</section>;
 }
 
-export function SettingsPanel({ siteId, slug: initialSlug, appOrigin, canPublish, crm: initialCrm, domains, domainsAuto, pending }: {
+export function SettingsPanel({ siteId, slug: initialSlug, appOrigin, canPublish, crm: initialCrm, domains, domainsAuto, pending, showDomains = true, privateDraft = false }: {
   siteId: string; slug: string; appOrigin: string; canPublish: boolean; crm: CrmView; domains: DomainView[]; domainsAuto: boolean; pending: number;
+  /** false : les domaines sont dans le choix d'adresse du libre-service. */
+  showDomains?: boolean;
+  /** Landing en brouillon privé : l'adresse est réservée, pas encore publique. */
+  privateDraft?: boolean;
 }) {
   const [slug, setSlug] = useState(initialSlug);
   const [wanted, setWanted] = useState(initialSlug);
@@ -30,7 +34,7 @@ export function SettingsPanel({ siteId, slug: initialSlug, appOrigin, canPublish
     {msg && (msg.ok ? <p className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-800" role="status">{msg.text}</p> : <Erreur>{msg.text}</Erreur>)}
 
     <Card title="Adresse du site">
-      <p className="text-sm text-neutral-600">En ligne sur <a className="break-all text-ugm-violet underline" href={`/s/${slug}`} target="_blank" rel="noreferrer">{appOrigin}/s/{slug}</a>. Changer l&apos;adresse casse les liens déjà envoyés.</p>
+      <p className="text-sm text-neutral-600">{privateDraft ? 'Adresse réservée, publique après le déblocage : ' : 'En ligne sur '}<a className="break-all text-ugm-violet underline" href={`/s/${slug}`} target="_blank" rel="noreferrer">{appOrigin}/s/{slug}</a>. Changer l&apos;adresse casse les liens déjà envoyés.</p>
       <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (wanted === slug) return;
         if (!window.confirm(`Passer de /s/${slug} à /s/${wanted} ? Les liens déjà envoyés ne fonctionneront plus.`)) return;
         void run(() => api<{ slug: string }>(`/api/platform/sites/${siteId}`, { method: 'POST', body: { action: 'slug', slug: wanted } }), (d) => { setSlug(d.slug); return `Nouvelle adresse : /s/${d.slug}`; }); }}>
@@ -40,7 +44,7 @@ export function SettingsPanel({ siteId, slug: initialSlug, appOrigin, canPublish
       </form>
     </Card>
 
-    <DomainsPanel siteId={siteId} initial={domains} canPublish={canPublish} auto={domainsAuto} />
+    {showDomains && <DomainsPanel siteId={siteId} initial={domains} canPublish={canPublish} auto={domainsAuto} />}
 
     <Card title="Connexion au CRM">
       {crm.connected

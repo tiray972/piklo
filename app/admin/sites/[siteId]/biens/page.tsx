@@ -1,7 +1,7 @@
 // Biens d'un site (agences immobilières) : annonces en brouillon, en ligne ou archivées ; disponibilité.
 import { notFound, redirect } from 'next/navigation';
 import { adminSession } from '@/platform/auth/session';
-import { getStore } from '@/platform/server';
+import { getStore, operatorForSite } from '@/platform/server';
 import { getSiteDetail } from '@/platform/core/sites';
 import { listProperties } from '@/platform/core/properties';
 import { PlatformError } from '@/platform/core/store';
@@ -14,7 +14,9 @@ export default async function Biens(props: { params: Promise<{ siteId: string }>
   const { siteId } = await props.params;
   const session = await adminSession();
   if (!session.operator) redirect(`/admin/connexion?suite=${encodeURIComponent(`/admin/sites/${siteId}/biens`)}`);
-  const op = session.operator;
+  const access = await operatorForSite(session.operator, siteId);
+  if (!access) notFound();
+  const op = access.operator;
   let detail;
   try { detail = await getSiteDetail(getStore(), op.workspaceId, siteId); } catch (e) { if (e instanceof PlatformError) notFound(); throw e; }
   const rows = await listProperties(getStore(), op.workspaceId, siteId);

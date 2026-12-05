@@ -3,7 +3,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { adminSession } from '@/platform/auth/session';
-import { getStore } from '@/platform/server';
+import { getStore, operatorForSite } from '@/platform/server';
 import { siteOf, toPublicSite } from '@/platform/core/sites';
 import { PlatformError } from '@/platform/core/store';
 import { isSectionType, SECTION_DEFAULTS, validateSection } from '@/platform/core/registry';
@@ -17,7 +17,7 @@ export default async function SectionPreview(props: { params: Promise<{ siteId: 
   const session = await adminSession();
   if (!session.operator) notFound();
   let site;
-  try { site = await siteOf(getStore(), session.operator.workspaceId, siteId); } catch (e) { if (e instanceof PlatformError) notFound(); throw e; }
+  try { site = await siteOf(getStore(), (await operatorForSite(session.operator, siteId))?.operator.workspaceId ?? '', siteId); } catch (e) { if (e instanceof PlatformError) notFound(); throw e; }
   const view = JSON.parse(JSON.stringify(toPublicSite(site, site.draft, site.published?.version ?? 0)));
   let section;
   if (q.lib) {

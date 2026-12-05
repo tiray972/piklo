@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // FAUX Nexus pour le développement local et les recettes de Piklo (aucune donnée réelle). Répond comme nexus-core aux
 // appels utilisés par Piklo : POST /api/auth/login, GET /api/auth/me, GET /api/workspaces,
+// POST /api/auth/register (libre-service : nouvel utilisateur fictif + son workspace),
 // POST /api/workspace/api-keys (« Relier au CRM »), POST /api/inbound/leads (demandes des sites), automatisations
 // (GET/POST /api/automations), réservations SimplyMeet (services, créneaux fictifs des 5 prochains jours, réservation).
 // GET /__recus : ce que le faux CRM a reçu (demandes, automatisations, réservations) pour les vérifications.
@@ -43,7 +44,19 @@ http.createServer((req, res) => {
     if (req.method === 'POST' && req.url === '/api/auth/login') {
       const { email, password } = JSON.parse(body || '{}');
       const u = USERS[String(email).toLowerCase()];
-      return u && password === 'motdepasse-local' ? send(200, { success: true, data: { accessToken: jwt(u.id), user: { id: u.id, email, name: u.name } } }) : send(401, { success: false, message: 'Invalid credentials' });
+      return u && password === (u.password ?? 'motdepasse-local') ? send(200, { success: true, data: { accessToken: jwt(u.id), user: { id: u.id, email, name: u.name } } }) : send(401, { success: false, message: 'Invalid credentials' });
+    }
+    // Création de compte (libre-service) : utilisateur fictif + workspace propre, comme Nexus (module CRM par défaut).
+    if (req.method === 'POST' && req.url === '/api/auth/register') {
+      const { email, password, name } = JSON.parse(body || '{}');
+      const key = String(email || '').toLowerCase();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(key) || !name || String(password || '').length < 6) return send(400, { success: false, status: 'ERROR', error: 'Validation error' });
+      if (USERS[key]) return send(409, { success: false, status: 'ACCOUNT_EXISTS', shouldLogin: true });
+      const n = Object.keys(USERS).length + 1;
+      const wsId = `ws_client_${n}`;
+      USERS[key] = { id: `u_client_${n}`, name, roles: { [wsId]: 'owner' }, password };
+      WS[wsId] = `Espace de ${name}`;
+      return send(201, { success: true, status: 'NEW_USER', data: { accessToken: jwt(USERS[key].id), user: { id: USERS[key].id, email: key, name } } });
     }
     // Réception d'une demande d'un site (clé d'entrée créée par « Relier au CRM ») : contact fictif.
     if (req.method === 'POST' && req.url.startsWith('/api/inbound/leads')) {

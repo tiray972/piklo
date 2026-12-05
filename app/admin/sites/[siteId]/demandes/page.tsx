@@ -1,7 +1,7 @@
 // Demandes reçues par un site : contact, rendez-vous, biens, newsletter ; état d'envoi au CRM et renvoi.
 import { notFound, redirect } from 'next/navigation';
 import { adminSession } from '@/platform/auth/session';
-import { getStore } from '@/platform/server';
+import { getStore, operatorForSite } from '@/platform/server';
 import { getSiteDetail } from '@/platform/core/sites';
 import { crmStatus, listLeads } from '@/platform/core/leads';
 import { PlatformError } from '@/platform/core/store';
@@ -14,7 +14,9 @@ export default async function Demandes(props: { params: Promise<{ siteId: string
   const { siteId } = await props.params;
   const session = await adminSession();
   if (!session.operator) redirect(`/admin/connexion?suite=${encodeURIComponent(`/admin/sites/${siteId}/demandes`)}`);
-  const op = session.operator;
+  const access = await operatorForSite(session.operator, siteId);
+  if (!access) notFound();
+  const op = access.operator;
   let detail;
   try { detail = await getSiteDetail(getStore(), op.workspaceId, siteId); } catch (e) { if (e instanceof PlatformError) notFound(); throw e; }
   const [leads, crm] = await Promise.all([listLeads(getStore(), op.workspaceId, siteId), crmStatus(getStore(), op.workspaceId, siteId)]);

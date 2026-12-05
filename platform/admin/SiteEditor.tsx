@@ -23,6 +23,8 @@ export interface EditorSite {
   siteId: string; name: string; url: string | null; status: string; publishedVersion: number | null;
   unpublishedChanges: boolean; draft: SiteContent; demo: { expiresAt: string; expired: boolean } | null;
   draftRev: number; library: LibraryEntry[];
+  /** Landing en libre-service : brouillon privé tant qu'elle n'est pas débloquée (payée). */
+  selfServe?: { unlocked: boolean } | null;
 }
 
 const LONG = new Set(['text', 'subtitle', 'a', 'quote', 'features', 'hours']);
@@ -365,7 +367,8 @@ export function SiteEditor({ site, capabilities }: { site: EditorSite; capabilit
 
   const canvasSrc = `/admin/sites/${site.siteId}/canevas${pagePath ? `?p=${encodeURIComponent(pagePath)}` : ''}`;
   const [initialSrc] = useState(canvasSrc); // l'iframe ne se recharge jamais : la page change par message
-  const saveState = conflict ? 'Conflit : rechargez' : busy ? 'Enregistrement…' : dirty ? 'Modifications en cours…' : status.pending ? 'Brouillon enregistré, pas encore en ligne' : `En ligne : version ${status.version ?? '—'}`;
+  const locked = Boolean(site.selfServe && !site.selfServe.unlocked);
+  const saveState = conflict ? 'Conflit : rechargez' : busy ? 'Enregistrement…' : dirty ? 'Modifications en cours…' : locked ? 'Brouillon privé enregistré (visible par vous seul)' : status.pending ? 'Brouillon enregistré, pas encore en ligne' : `En ligne : version ${status.version ?? '—'}`;
   const setPage = (path: string) => { setPagePath(path); setOpenId(null); };
 
   return <MediaSite siteId={site.siteId}><div className="space-y-3">
@@ -387,7 +390,9 @@ export function SiteEditor({ site, capabilities }: { site: EditorSite; capabilit
       <span className="ml-auto flex flex-wrap items-center gap-2">
         <a className={btnGhost} href={`/admin/sites/${site.siteId}/apercu/${page.path}`} target="_blank" rel="noreferrer" title="Aperçu du brouillon enregistré, en plein écran">Aperçu ↗</a>
         {site.url && <><a className={btnGhost} href={site.url} target="_blank" rel="noreferrer">Voir en ligne</a><CopyButton text={site.url} /></>}
-        {canPublish && <button className={btnPrimary} disabled={busy || conflict || (!dirty && !status.pending)} onClick={publishNow}>Publier</button>}
+        {canPublish && (locked
+          ? <a className={btnPrimary} href={`/admin/sites/${site.siteId}/publier`} onClick={async (e) => { if (dirty) { e.preventDefault(); if (await save(draft, rev)) window.location.assign(`/admin/sites/${site.siteId}/publier`); } }}>🔓 Débloquer et publier</a>
+          : <button className={btnPrimary} disabled={busy || conflict || (!dirty && !status.pending)} onClick={publishNow}>Publier</button>)}
       </span>
     </div>
     {msg && (msg.ok ? <p className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">{msg.text}</p> : <Erreur>{msg.text}</Erreur>)}
