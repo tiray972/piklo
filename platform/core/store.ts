@@ -15,7 +15,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 
 export const COLLECTIONS = [
-  'sites', 'domains', 'demos', 'interests', 'events', 'workspaces', 'orders', 'shares', 'settings',
+  'sites', 'domains', 'demos', 'interests', 'events', 'workspaces', 'orders', 'shares', 'settings', 'links', 'invites', 'agency_requests',
   'oauth_clients', 'oauth_codes', 'oauth_grants', 'oauth_tokens',
 ] as const;
 export type RootCollection = (typeof COLLECTIONS)[number];

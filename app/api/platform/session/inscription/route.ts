@@ -1,8 +1,10 @@
-// POST /api/platform/session/inscription { name, email, password } — création de compte d'un client en libre-service
-// (PIKLO_SELF_SERVE=1) : Nexus crée l'utilisateur et son workspace ; la session s'ouvre sur ce workspace.
+// POST /api/platform/session/inscription { name, email, password, invite? } — création de compte d'un client en
+// libre-service (ouvert dans les réglages) ou invité par son agence (jeton d'invitation valide) : Nexus crée
+// l'utilisateur et son workspace ; la session s'ouvre sur ce workspace.
 import { NextResponse } from 'next/server';
 import { nexusOperator, nexusRegister, nexusWorkspaces } from '@/platform/auth/nexus';
-import { nexusConfig, selfServeOpen } from '@/platform/server';
+import { getStore, nexusConfig, selfServeOpen } from '@/platform/server';
+import { inviteByToken } from '@/platform/core/spaces';
 import { sameOrigin } from '@/platform/auth/request';
 import { setSession, setWorkspace } from '@/platform/auth/cookies';
 
@@ -13,10 +15,12 @@ const no = (status: number, error: string) => NextResponse.json({ ok: false, err
 
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return no(403, 'Origine refusée');
-  if (!(await selfServeOpen())) return no(404, 'Création de compte fermée : Piklo est réservé à l\'agence pour le moment.');
+  const body = await request.json().catch(() => ({}));
+  // Libre-service fermé : seul un client invité par son agence (lien valide) peut créer son compte.
+  const invite = body.invite ? await inviteByToken(getStore(), String(body.invite)) : null;
+  if (!(await selfServeOpen()) && invite?.status !== 'pending') return no(404, 'Création de compte fermée : Piklo est réservé à l\'agence pour le moment.');
   const nexus = nexusConfig();
   if (!nexus) return no(503, 'Authentification Nexus non configurée (NEXUS_API_URL)');
-  const body = await request.json().catch(() => ({}));
   const name = String(body.name || '').trim().slice(0, 100);
   const email = String(body.email || '').trim().toLowerCase().slice(0, 200);
   const password = String(body.password || '').slice(0, 200);

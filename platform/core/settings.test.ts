@@ -48,7 +48,7 @@ describe('réglages de la plateforme', () => {
     expect(sans.page.includes).toEqual(DEFAULT_INCLUDES);
   });
 
-  it('réservés aux admins et propriétaires d\'un workspace de l\'agence, jamais à un assistant IA', async () => {
+  it('réservés aux admins et propriétaires d\'un workspace de la plateforme, jamais à un assistant IA', async () => {
     expect(canEditSettings(admin())).toBe(true);
     expect(canEditSettings(admin({ role: 'owner' }))).toBe(true);
     for (const op of [admin({ role: 'member' }), admin({ role: 'viewer' }), admin({ tier: 'libre', workspaceId: 'ws_client' }), admin({ via: 'oauth' })]) {
@@ -64,9 +64,11 @@ describe('réglages de la plateforme', () => {
     await expect(bad({ page: { ...BODY.page, currency: 'btc' } })).rejects.toMatchObject({ code: 'INVALID' });
     await expect(bad({ agencies: [{ workspaceId: 'ws ugm', name: 'x' }] })).rejects.toMatchObject({ code: 'INVALID' });
     await expect(bad({ domainMarginCents: -1 })).rejects.toMatchObject({ code: 'INVALID' });
-    // Son propre workspace ne peut pas être retiré ; celui de l'environnement est toujours remis.
+    // Une agence qui n'est pas la plateforme (PIKLO_ALLOWED_WORKSPACES) ne touche pas aux réglages (lot 13).
     const op = admin({ workspaceId: 'ws_ugm_bis' });
-    await expect(saveSettings(store, op, { ...BODY, agencies: [{ workspaceId: 'ws_autre', name: 'Autre' }] }, ENV)).rejects.toMatchObject({ code: 'INVALID' });
+    await expect(saveSettings(store, op, BODY, ENV)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    // Sans workspace de départ : son propre workspace ne peut pas être retiré ; celui de l'environnement est toujours remis.
+    await expect(saveSettings(store, op, { ...BODY, agencies: [{ workspaceId: 'ws_autre', name: 'Autre' }] }, {})).rejects.toMatchObject({ code: 'INVALID' });
     const s = await saveSettings(store, admin(), { ...BODY, agencies: [] }, ENV);
     expect(s.agencies).toEqual([{ workspaceId: 'ws_ugm', name: 'Agence UGM' }]);
     // Sans aucune agence, le libre-service ne peut pas être ouvert.

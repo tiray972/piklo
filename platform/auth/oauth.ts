@@ -14,7 +14,8 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { PlatformStore } from '../core/store';
 import { ROLE_CAPABILITIES, type Capability, type Operator, type Role } from './nexus';
-import { platformSettings, tierOf } from '../core/settings';
+import { platformSettings } from '../core/settings';
+import { workspaceTierOf } from '../core/spaces';
 
 export interface OAuthScope { label: string; capabilities: Capability[]; sensible?: boolean }
 export const OAUTH_SCOPES: Record<string, OAuthScope> = {
@@ -246,7 +247,7 @@ export async function verifyAccessToken(store: PlatformStore, raw: string, now =
   if (!data || data.kind !== 'access' || data.expiresAt < now) return null;
   const grant = await store.get<Record<string, any>>('oauth_grants', data.grantId);
   if (!grant || grant.revoked || grant.workspaceId !== data.workspaceId) return null;
-  const tier = tierOf(await platformSettings(store), String(grant.workspaceId));
+  const tier = await workspaceTierOf(store, await platformSettings(store), String(grant.workspaceId));
   if (!tier) return null; // workspace retiré de la liste de l'agence (et libre-service fermé)
   const role = grant.role as Role;
   const roleCaps = ROLE_CAPABILITIES[role] ?? [];

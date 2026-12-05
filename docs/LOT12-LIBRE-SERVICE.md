@@ -32,6 +32,10 @@ Le lot 11 (moteurs branchés) reste proposé : ce lot prend le numéro 12 pour n
 
 ## Espace client et espace agence
 
+> Complété par le lot 13 ([LOT13-ESPACES.md](LOT13-ESPACES.md)) : lien agence ↔ client par client (le partage page par
+> page ci-dessous devient une exception), transfert d'une démo au client, lien « Payer et publier », plusieurs agences
+> validées par la plateforme.
+
 - Chaque personne a son propre compte Nexus : le client dans son workspace, UGM dans le workspace de l'agence.
 - Le projet appartient au client (`site.selfServe.ownerUserId`). Les autres membres de son workspace ne peuvent que le
   lire.

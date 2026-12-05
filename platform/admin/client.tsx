@@ -24,7 +24,9 @@ export function Erreur({ children }: { children: React.ReactNode }) {
   return children ? <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{children}</p> : null;
 }
 
-export function LoginForm({ next }: { next: string }) {
+/** `invitation` : la page suivante (acceptation d'une invitation) choisit elle-même l'espace, même sans accès Piklo. */
+export function LoginForm({ next, invitation = false }: { next: string; invitation?: boolean }) {
+  const id = React.useId();
   const [form, setForm] = useState({ email: '', password: '' });
   const [state, setState] = useState<{ busy: boolean; error: string; workspaces: Array<{ id: string; name: string }> | null }>({ busy: false, error: '', workspaces: null });
   if (state.workspaces && state.workspaces.length !== 1) return <WorkspacePicker workspaces={state.workspaces} next={next} />;
@@ -33,30 +35,31 @@ export function LoginForm({ next }: { next: string }) {
     setState({ ...state, busy: true, error: '' });
     const res = await api<{ workspaces: Array<{ id: string; name: string }> }>('/api/platform/session', { method: 'POST', body: form });
     if (!res.ok) return setState({ busy: false, error: res.error, workspaces: null });
-    if (res.data.workspaces.length === 1) window.location.assign(next);
+    if (res.data.workspaces.length === 1 || invitation) window.location.assign(next);
     else setState({ busy: false, error: res.data.workspaces.length ? '' : 'Aucun workspace Nexus pour ce compte.', workspaces: res.data.workspaces });
   }}>
-    <div><label className={label} htmlFor="email">E-mail Nexus</label><input id="email" className={input} type="email" autoComplete="username" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
-    <div><label className={label} htmlFor="mdp">Mot de passe</label><input id="mdp" className={input} type="password" autoComplete="current-password" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></div>
+    <div><label className={label} htmlFor={`${id}-email`}>E-mail Nexus</label><input id={`${id}-email`} className={input} type="email" autoComplete="username" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
+    <div><label className={label} htmlFor={`${id}-mdp`}>Mot de passe</label><input id={`${id}-mdp`} className={input} type="password" autoComplete="current-password" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></div>
     <Erreur>{state.error}</Erreur>
     <button className={`${btnPrimary} w-full`} disabled={state.busy}>{state.busy ? 'Connexion…' : 'Se connecter'}</button>
   </form>;
 }
 
-/** Création de compte d'un client en libre-service (compte Nexus + workspace créés par Nexus). */
-export function SignupForm() {
+/** Création de compte d'un client en libre-service ou invité par son agence (compte Nexus + workspace créés par Nexus). */
+export function SignupForm({ invite, next }: { invite?: string; next?: string } = {}) {
+  const id = React.useId();
   const [form, setForm] = useState({ name: '', email: '', password: '' });
   const [state, setState] = useState<{ busy: boolean; error: string }>({ busy: false, error: '' });
   return <form className="space-y-4" onSubmit={async (e) => {
     e.preventDefault();
     setState({ busy: true, error: '' });
-    const res = await api<{ workspaces: Array<{ id: string; name: string }> }>('/api/platform/session/inscription', { method: 'POST', body: form });
+    const res = await api<{ workspaces: Array<{ id: string; name: string }> }>('/api/platform/session/inscription', { method: 'POST', body: { ...form, ...(invite ? { invite } : {}) } });
     if (!res.ok) return setState({ busy: false, error: res.error });
-    window.location.assign(res.data.workspaces.length === 1 ? '/admin/nouveau' : '/admin');
+    window.location.assign(next ?? (res.data.workspaces.length === 1 ? '/admin/nouveau' : '/admin'));
   }}>
-    <div><label className={label} htmlFor="nom">Votre nom</label><input id="nom" className={input} autoComplete="name" required maxLength={100} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
-    <div><label className={label} htmlFor="email">E-mail</label><input id="email" className={input} type="email" autoComplete="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
-    <div><label className={label} htmlFor="mdp">Mot de passe (8 caractères au moins)</label><input id="mdp" className={input} type="password" autoComplete="new-password" required minLength={8} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></div>
+    <div><label className={label} htmlFor={`${id}-nom`}>Votre nom</label><input id={`${id}-nom`} className={input} autoComplete="name" required maxLength={100} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
+    <div><label className={label} htmlFor={`${id}-email`}>E-mail</label><input id={`${id}-email`} className={input} type="email" autoComplete="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
+    <div><label className={label} htmlFor={`${id}-mdp`}>Mot de passe (8 caractères au moins)</label><input id={`${id}-mdp`} className={input} type="password" autoComplete="new-password" required minLength={8} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></div>
     <Erreur>{state.error}</Erreur>
     <button className={`${btnPrimary} w-full`} disabled={state.busy}>{state.busy ? 'Création…' : 'Créer mon compte'}</button>
   </form>;

@@ -12,7 +12,8 @@ import type { Capability, Operator } from './auth/nexus';
 import { buildFixtures } from './fixtures';
 import type { AuthResult } from './auth/request';
 import { pageOfferOf, type BillingDeps } from './core/billing';
-import { platformSettings, tierOf } from './core/settings';
+import { platformSettings } from './core/settings';
+import { workspaceTierOf } from './core/spaces';
 import { siteAccess } from './core/access';
 import { appHosts } from './core/hosts';
 import { vercelFromEnv, type DomainDeps } from './core/domains';
@@ -40,10 +41,13 @@ export function getStore(): PlatformStore {
   return store;
 }
 
-/** Connexion à Nexus, avec le niveau des workspaces lu dans les réglages de la plateforme (piklo_settings). */
+/**
+ * Connexion à Nexus, avec le niveau des workspaces lu dans les réglages de la plateforme (piklo_settings) ; un client
+ * relié à une agence entre aussi quand le libre-service public est fermé.
+ */
 export function nexusConfig(): NexusConfig | null {
   const config = nexusConfigFromEnv();
-  return config ? { ...config, tierOf: async (workspaceId) => tierOf(await platformSettings(getStore()), workspaceId) } : null;
+  return config ? { ...config, tierOf: async (workspaceId) => workspaceTierOf(getStore(), await platformSettings(getStore()), workspaceId) } : null;
 }
 
 /** Réglages de la plateforme en vigueur (cache de 15 s). */

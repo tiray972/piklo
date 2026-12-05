@@ -7,6 +7,8 @@ import { billingStatus, syncSiteDomainOrders } from '@/platform/core/billing';
 import { AddressChoice } from '@/platform/admin/AddressChoice';
 import { SharingPanel } from '@/platform/admin/SharingPanel';
 import { listShares, SHARE_PERMISSIONS } from '@/platform/core/access';
+import { agenciesOfClient, pendingInvites } from '@/platform/core/spaces';
+import { TransferPanel } from '@/platform/admin/SpacesPanels';
 import { getSiteDetail } from '@/platform/core/sites';
 import { crmStatus, pendingLeadIds } from '@/platform/core/leads';
 import { listDomains, vercelFromEnv } from '@/platform/core/domains';
@@ -30,7 +32,7 @@ export default async function Reglages(props: { params: Promise<{ siteId: string
   if (access.shared) return <><AdminBar /><main className="mx-auto max-w-2xl space-y-4 px-4 py-10">
     <nav className="text-sm"><a className="text-neutral-600 hover:underline" href={`/admin/sites/${siteId}`}>← Retour au projet</a></nav>
     <h1 className="text-2xl font-bold text-ugm-nuit">Réglages réservés au client</h1>
-    <p className="text-sm text-neutral-700">Ce projet appartient à votre client ; il vous a donné l&apos;accès « {SHARE_PERMISSIONS[access.shared.permission].label} ». L&apos;adresse, le nom de domaine, les paiements, le CRM et les accès restent gérés par lui.</p>
+    <p className="text-sm text-neutral-700">Ce projet appartient à votre client ; il vous a donné l&apos;accès « {SHARE_PERMISSIONS[access.shared.permission].label} »{access.shared.via === 'espace' ? ' sur toutes ses pages' : ' sur cette page'}. L&apos;adresse, le nom de domaine, les paiements, le CRM et les accès restent gérés par lui.</p>
   </main></>;
   const store = getStore();
   let detail;
@@ -56,7 +58,8 @@ export default async function Reglages(props: { params: Promise<{ siteId: string
     <nav className="text-sm"><a className="text-neutral-600 hover:underline" href={`/admin/sites/${siteId}`}>← {detail.name}</a></nav>
     <h1 className="text-2xl font-bold text-ugm-nuit">Réglages du site</h1>
     {billing && !billing.owner && <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">Seul le propriétaire de cette page peut modifier ses réglages et lui connecter un domaine.</p>}
-    {billing && billing.owner && <SharingPanel siteId={siteId} agencies={(await settingsNow()).agencies} initial={JSON.parse(JSON.stringify(await listShares(store, op, siteId)))} />}
+    {billing && billing.owner && <SharingPanel siteId={siteId} agencies={(await settingsNow()).agencies} initial={JSON.parse(JSON.stringify(await listShares(store, op, siteId)))} links={JSON.parse(JSON.stringify(await agenciesOfClient(store, op.workspaceId)))} />}
+    {!detail.selfServe && op.tier === 'agence' && detail.status !== 'archived' && canWrite && <TransferPanel siteId={siteId} siteName={detail.name} initialInvites={JSON.parse(JSON.stringify((await pendingInvites(store, op.workspaceId)).filter((i) => i.siteId === siteId)))} />}
     {billing && <AddressChoice siteId={siteId} view={billing} domains={domains} domainsAuto={Boolean(vercel)} canAct={canWrite} returned={paiement === 'retour'} canceledOrder={paiement === 'annule' && commande && /^ord_[a-f0-9]{16}$/.test(commande) ? commande : null} />}
     <SettingsPanel siteId={siteId} slug={detail.slug} appOrigin={appOrigin} canPublish={canWrite}
       crm={crm} domains={domains} domainsAuto={Boolean(vercel)} pending={pending.length} showDomains={!billing} privateDraft={Boolean(billing && !billing.unlocked)} />

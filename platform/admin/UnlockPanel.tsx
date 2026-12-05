@@ -76,7 +76,7 @@ export function UnlockPanel({ siteId, initial, back, orderId }: { siteId: string
     {back === 'annule' && <p className="rounded-md bg-neutral-100 px-3 py-2 text-sm text-neutral-800" role="status">Paiement annulé : rien n&apos;a été débité et votre page reste un brouillon privé.</p>}
     {!pending && view.lastPageOrder && ORDER_TEXT[view.lastPageOrder.status] && back !== 'annule' && <p className="text-sm text-neutral-600">Dernière tentative : {ORDER_TEXT[view.lastPageOrder.status]}</p>}
 
-    <p className="text-sm text-neutral-700">Votre page est un <strong>brouillon privé</strong> : vous pouvez la modifier et la prévisualiser, mais personne d&apos;autre ne la voit.</p>
+    <p className="text-sm text-neutral-700">{view.owner ? <>Votre page est un <strong>brouillon privé</strong> : vous pouvez la modifier et la prévisualiser, mais personne d&apos;autre ne la voit.</> : <>Cette page est un <strong>brouillon privé</strong> : elle n&apos;est visible que par son propriétaire et les personnes à qui il a donné accès.</>}</p>
 
     {view.offer ? <section className="space-y-4 rounded-2xl border border-neutral-200 bg-white p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2">

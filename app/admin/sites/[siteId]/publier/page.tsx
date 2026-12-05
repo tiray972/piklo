@@ -9,10 +9,11 @@ import { getSiteDetail } from '@/platform/core/sites';
 import { PlatformError } from '@/platform/core/store';
 import { AdminBar } from '@/platform/brand/Ugm';
 import { UnlockPanel } from '@/platform/admin/UnlockPanel';
+import { CopyButton, btnGhost } from '@/platform/admin/client';
 
 export const dynamic = 'force-dynamic';
 
-export default async function Publier(props: { params: Promise<{ siteId: string }>; searchParams: Promise<{ paiement?: string; commande?: string }> }) {
+export default async function Publier(props: { params: Promise<{ siteId: string }>; searchParams: Promise<{ paiement?: string; commande?: string; transfert?: string }> }) {
   const { siteId } = await props.params;
   const q = await props.searchParams;
   const session = await adminSession();
@@ -32,6 +33,14 @@ export default async function Publier(props: { params: Promise<{ siteId: string 
   return <><AdminBar /><main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
     <nav className="text-sm"><a className="text-neutral-600 hover:underline" href={`/admin/sites/${siteId}`}>← Retour à l&apos;éditeur</a></nav>
     <h1 className="text-2xl font-bold text-ugm-nuit">{status.unlocked ? `« ${detail.name} » est en ligne` : `Débloquer et publier « ${detail.name} »`}</h1>
+    {q.transfert === '1' && status.owner && !status.unlocked && <p className="rounded-md bg-ugm-vert/30 px-3 py-2 text-sm text-ugm-nuit">✓ La page est dans votre espace, à votre nom. Vérifiez-la dans l&apos;éditeur si vous le souhaitez, puis publiez-la ci-dessous.</p>}
+    {access.shared && !status.unlocked && <section className="space-y-2 rounded-xl border border-ugm-violet/30 bg-white p-5 text-sm">
+      <h2 className="font-semibold text-ugm-nuit">Le client valide et paie</h2>
+      <p className="text-neutral-600">Seul votre client peut publier cette page en payant. Envoyez-lui ce lien : il voit le prix, paie et la page est en ligne.</p>
+      <p className="break-all font-mono text-xs">{`${origin}/admin/payer/${siteId}`}</p>
+      <div className="flex flex-wrap gap-2"><CopyButton text={`${origin}/admin/payer/${siteId}`}>Copier le lien « Payer et publier »</CopyButton>
+        <a className={btnGhost} href={`mailto:?subject=${encodeURIComponent(`Votre page « ${detail.name} » est prête`)}&body=${encodeURIComponent(`Bonjour, votre page « ${detail.name} » est prête. Ce lien affiche le prix et vous permet de la publier :\n\n${origin}/admin/payer/${siteId}`)}`}>Envoyer par e-mail</a></div>
+    </section>}
     <UnlockPanel siteId={siteId} initial={JSON.parse(JSON.stringify(status))} back={back} orderId={q.commande && /^ord_[a-f0-9]{16}$/.test(q.commande) ? q.commande : null} />
   </main></>;
 }

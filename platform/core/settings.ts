@@ -157,11 +157,21 @@ export function tierOf(settings: Pick<PlatformSettings, 'selfServe' | 'agencies'
   return settings.agencies.length === 0 ? 'agence' : null;
 }
 
-/** Modifier les réglages : admin ou propriétaire (rôle Nexus) d'un workspace de l'agence. */
-export const canEditSettings = (op: Pick<Operator, 'role' | 'tier' | 'via'>) => op.via === 'nexus' && op.tier === 'agence' && (op.role === 'owner' || op.role === 'admin');
+/**
+ * Workspace de la PLATEFORME (Piklo) : ceux de départ (PIKLO_ALLOWED_WORKSPACES). Les agences validées ensuite ont
+ * toutes les fonctions d'une agence, pas les réglages. Sans workspace de départ (installation locale), toute agence.
+ */
+export function isPlatformWorkspace(workspaceId: string, env: Env = process.env) {
+  const boot = bootstrapAgencies(env);
+  return boot.length ? boot.includes(workspaceId) : true;
+}
+
+/** Modifier les réglages et valider les agences : admin ou propriétaire (rôle Nexus) d'un workspace de la plateforme. */
+export const canEditSettings = (op: Pick<Operator, 'role' | 'tier' | 'via' | 'workspaceId'>, env: Env = process.env) =>
+  op.via === 'nexus' && op.tier === 'agence' && (op.role === 'owner' || op.role === 'admin') && isPlatformWorkspace(op.workspaceId, env);
 
 export async function saveSettings(store: PlatformStore, op: Pick<Operator, 'role' | 'tier' | 'via' | 'userId' | 'workspaceId' | 'label'>, input: Record<string, any>, env: Env = process.env, now = new Date()) {
-  if (!canEditSettings(op)) throw new PlatformError('FORBIDDEN', 'Réservé aux administrateurs de l\'agence.');
+  if (!canEditSettings(op, env)) throw new PlatformError('FORBIDDEN', 'Réservé aux administrateurs de la plateforme.');
   const clean = cleanSettings(input, env);
   if (!clean.agencies.some((a) => a.workspaceId === op.workspaceId) && clean.agencies.length > 0) {
     throw new PlatformError('INVALID', 'Vous retireriez votre propre workspace de l\'agence : gardez-le dans la liste.');

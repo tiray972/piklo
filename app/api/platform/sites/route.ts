@@ -1,4 +1,5 @@
-// GET /api/platform/sites — sites du workspace de l'opérateur, puis projets partagés avec lui par des clients.
+// GET /api/platform/sites — sites du workspace de l'opérateur, puis pages de ses clients (lien « espace » ou partage
+// d'une page).
 // POST /api/platform/sites — créer un site depuis un preset : { preset, name, kind: 'demo'|'site', colors?: {primary,
 // accent, background, text}, expiresInDays?, accessCode?, prospectRef? } → { siteId, url, expiresAt }.
 import { getStore, operatorFor, sitesBaseHost } from '@/platform/server';
@@ -16,7 +17,7 @@ export async function GET(request: Request) {
     const ws = auth.operator.workspaceId;
     // Ses sites + les projets que des clients ont partagés avec ce workspace (et seulement ceux-là).
     const [own, shared] = await Promise.all([listSites(getStore(), ws), sharedWith(getStore(), ws)]);
-    return json([...own, ...shared.map(({ share, site }) => ({ siteId: site.siteId, name: site.draft.name, slug: site.slug, status: site.status, shared: { owner: share.ownerWorkspaceId, permission: share.permission }, unlocked: Boolean(site.selfServe?.unlockedAt) }))]);
+    return json([...own, ...shared.map(({ share, site }) => ({ siteId: site.siteId, name: site.draft.name, slug: site.slug, status: site.status, shared: { owner: share.ownerWorkspaceId, client: share.clientName ?? null, permission: share.permission, via: share.via ?? 'page' }, unlocked: Boolean(site.selfServe?.unlockedAt) }))]);
   } catch (error) { return fail(error); }
 }
 

@@ -1,7 +1,11 @@
-// Tableau de bord : créer un site en un clic, liste des sites du workspace, assistants IA autorisés.
+// Tableau de bord : créer un site en un clic, liste des sites du workspace, assistants IA autorisés ; espace client
+// (son agence, demande de statut agence) ou espace agence (ses clients, leurs pages, liens de paiement).
 import { redirect } from 'next/navigation';
+import { headers } from 'next/headers';
 import { adminSession, workspacesOf } from '@/platform/auth/session';
-import { getStore } from '@/platform/server';
+import { getStore, settingsNow } from '@/platform/server';
+import { agenciesOfClient, agencyRequestOf, canManageSpace, clientsOfAgency, pendingInvites } from '@/platform/core/spaces';
+import { AgencyClientsPanel, AgencyRequestPanel, ClientAgencyPanel } from '@/platform/admin/SpacesPanels';
 import { listSites } from '@/platform/core/sites';
 import { listGrants } from '@/platform/auth/oauth';
 import { sharedWith, SHARE_PERMISSIONS } from '@/platform/core/access';
@@ -26,6 +30,13 @@ export default async function Admin() {
   const [sites, archived, grants, shared] = await Promise.all([listSites(getStore(), op.workspaceId), listSites(getStore(), op.workspaceId, new Date(), { archived: true }), listGrants(getStore(), op.workspaceId), sharedWith(getStore(), op.workspaceId)]);
   const canPublish = op.capabilities.includes('publish');
   const selfServe = op.tier === 'libre';
+  const store = getStore();
+  const h = await headers();
+  const origin = `${h.get('x-forwarded-proto') || 'https'}://${h.get('x-forwarded-host') || h.get('host')}`;
+  const [settings, myAgencies, request, clients, invites] = await Promise.all([
+    settingsNow(), selfServe ? agenciesOfClient(store, op.workspaceId) : [], selfServe ? agencyRequestOf(store, op.workspaceId) : null,
+    selfServe ? [] : clientsOfAgency(store, op.workspaceId), selfServe ? [] : pendingInvites(store, op.workspaceId),
+  ]);
   const statusOf = (s: (typeof sites)[number]) => s.selfServe ? (s.selfServe.unlocked ? 'En ligne (payée)' : 'Brouillon privé') : STATUS[s.status];
   const locked = (s: (typeof sites)[number]) => Boolean(s.selfServe && !s.selfServe.unlocked);
   return <><AdminBar><span className="hidden text-white/70 sm:inline">{op.workspaceName || op.workspaceId} · {op.name}</span>{canEditSettings(op) && <a className="rounded-md px-2 py-1 text-white/80 hover:bg-white/10 hover:text-white" href="/admin/plateforme">Réglages Piklo</a>}<a className="rounded-md px-2 py-1 text-white/80 hover:bg-white/10 hover:text-white" href="/admin/connexion?suite=/admin">Changer de workspace</a><LogoutButton /></AdminBar>
@@ -66,16 +77,22 @@ export default async function Admin() {
     </section>
 
     {shared.length > 0 && <section className="space-y-3">
-      <h2 className="text-lg font-semibold">Projets partagés par vos clients ({shared.length})</h2>
-      <p className="text-sm text-neutral-600">Seuls les projets auxquels un client vous a donné accès apparaissent ici, avec les droits qu&apos;il a choisis.</p>
+      <h2 className="text-lg font-semibold">Pages de vos clients ({shared.length})</h2>
+      <p className="text-sm text-neutral-600">Seules les pages auxquelles vos clients vous ont donné accès apparaissent ici, avec les droits qu&apos;ils ont choisis. Une page pas encore payée : envoyez au client son lien « Payer et publier ».</p>
       <ul className="divide-y divide-neutral-200 rounded-xl border border-neutral-200 bg-white">
         {shared.map(({ share, site }) => <li key={site.siteId} className="flex flex-wrap items-center justify-between gap-3 p-4">
           <div className="min-w-0"><a className="font-semibold hover:underline" href={`/admin/sites/${site.siteId}`}>{site.draft.name}</a>
-            <p className="text-xs text-neutral-500">{site.selfServe?.unlockedAt ? 'En ligne (payée par le client)' : 'Brouillon privé du client'} · accès « {SHARE_PERMISSIONS[share.permission].label} »</p></div>
-          <a className={btnGhost} href={`/admin/sites/${site.siteId}`}>{share.permission === 'lecture' ? 'Consulter' : 'Modifier'}</a>
+            <p className="text-xs text-neutral-500">{share.clientName ? `${share.clientName} · ` : ''}{site.selfServe?.unlockedAt ? 'En ligne (payée par le client)' : 'Brouillon privé, à payer par le client'} · accès « {SHARE_PERMISSIONS[share.permission].label} »{share.via === 'page' ? ' (cette page)' : ''}</p></div>
+          <div className="flex flex-wrap gap-2">{!site.selfServe?.unlockedAt && <CopyButton text={`${origin}/admin/payer/${site.siteId}`}>Copier le lien « Payer et publier »</CopyButton>}
+            <a className={btnGhost} href={`/admin/sites/${site.siteId}`}>{share.permission === 'lecture' ? 'Consulter' : 'Modifier'}</a></div>
         </li>)}
       </ul>
     </section>}
+
+    {selfServe ? <>
+      <ClientAgencyPanel agencies={settings.agencies.filter((a) => a.workspaceId !== op.workspaceId)} initial={JSON.parse(JSON.stringify(myAgencies))} canManage={canManageSpace(op)} />
+      <AgencyRequestPanel initial={request ? JSON.parse(JSON.stringify(request)) : null} canManage={canManageSpace(op)} />
+    </> : <AgencyClientsPanel initialClients={JSON.parse(JSON.stringify(clients))} initialInvites={JSON.parse(JSON.stringify(invites))} canManage={canManageSpace(op)} />}
 
     {archived.length > 0 && <details className="rounded-xl border border-neutral-200 bg-white">
       <summary className="cursor-pointer p-4 text-sm font-semibold text-neutral-700">Sites archivés ({archived.length}) — hors ligne, restaurables</summary>

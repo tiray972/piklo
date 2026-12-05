@@ -57,8 +57,8 @@ export function PlatformSettingsPanel({ initial, secrets: initialSecrets, myWork
 
   return <div className="space-y-6">
     <section className="space-y-3 rounded-xl border border-neutral-200 bg-white p-5">
-      <h2 className="text-lg font-semibold text-ugm-nuit">Agence</h2>
-      <p className="text-sm text-neutral-600">Workspaces Nexus de l&apos;agence : toutes les fonctions (démos, prospection, sites actifs) et invitables par les clients sur leurs projets. Les autres workspaces Nexus sont des clients (si le libre-service est ouvert) ou refusés.</p>
+      <h2 className="text-lg font-semibold text-ugm-nuit">Agences</h2>
+      <p className="text-sm text-neutral-600">Workspaces Nexus des agences : toutes les fonctions (démos, prospection, sites actifs, transfert aux clients), et choisies par les clients pour gérer leur espace. Ceux « fixés dans Vercel » sont la plateforme : eux seuls ouvrent cette page. Les autres workspaces Nexus sont des clients (libre-service ouvert, ou reliés à une agence) ou refusés.</p>
       <ul className="divide-y divide-neutral-100 rounded-lg border border-neutral-200">{agencies.map((a, i) => <li key={a.workspaceId} className="flex flex-wrap items-center gap-2 p-3 text-sm">
         <input className={`${input} w-56`} aria-label={`Nom de l'agence ${a.workspaceId}`} value={a.name} onChange={(e) => setAgencies(agencies.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
         <code className="text-xs text-neutral-500">{a.workspaceId}</code>
