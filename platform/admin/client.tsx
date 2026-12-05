@@ -113,10 +113,7 @@ export function CreateSiteForm({ presets, canCreate }: { presets: Array<{ id: st
 export function AssistantsList({ grants, canRevoke }: { grants: Array<{ id: string; clientName: string; scope: string[]; userName: string; createdAt: string; lastUsedAt: string | null }>; canRevoke: boolean }) {
   const [list, setList] = useState(grants);
   const [error, setError] = useState('');
-  // Adresse complète calculée après l'hydratation (le serveur ne connaît pas l'origine affichée).
-  const [mcpUrl, setMcpUrl] = useState('/api/mcp');
-  React.useEffect(() => setMcpUrl(`${window.location.origin}/api/mcp`), []);
-  if (!list.length) return <p className="text-sm text-neutral-500">Aucun assistant autorisé. Adresse du serveur MCP : <code>{mcpUrl}</code></p>;
+  if (!list.length) return <p className="text-sm text-neutral-500">Aucun assistant autorisé pour le moment.</p>;
   return <ul className="divide-y divide-neutral-200">
     {list.map((g) => <li key={g.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
       <span><strong>{g.clientName}</strong> — {g.scope.join(', ')} · accordé par {g.userName} le {new Date(g.createdAt).toLocaleDateString('fr-FR')}{g.lastUsedAt ? ` · utilisé le ${new Date(g.lastUsedAt).toLocaleDateString('fr-FR')}` : ''}</span>
@@ -127,6 +124,53 @@ export function AssistantsList({ grants, canRevoke }: { grants: Array<{ id: stri
     </li>)}
     <Erreur>{error}</Erreur>
   </ul>;
+}
+
+/** Mode d'emploi pour brancher Claude ou ChatGPT sur le serveur MCP de Piklo (OAuth : aucune clé à créer). */
+export function AiConnect() {
+  // Adresse complète calculée après l'hydratation (le serveur ne connaît pas l'origine affichée).
+  const [origin, setOrigin] = useState('');
+  React.useEffect(() => setOrigin(window.location.origin), []);
+  const url = `${origin}/api/mcp`;
+  const command = `claude mcp add --transport http --scope user piklo ${url}`;
+  const code = 'block w-full break-all rounded-md bg-neutral-100 px-3 py-2 font-mono text-xs text-neutral-900';
+  const card = 'space-y-2 rounded-lg border border-neutral-200 p-4 text-sm text-neutral-700';
+  return <div className="space-y-4" data-testid="ai-connect">
+    <div className="space-y-1">
+      <p className="text-sm font-semibold text-neutral-900">Adresse du serveur MCP</p>
+      <div className="flex flex-wrap items-center gap-2"><code className={`${code} sm:w-auto sm:flex-1`}>{url}</code><CopyButton text={url}>Copier l&apos;adresse</CopyButton></div>
+      <p className="text-xs text-neutral-500">Aucune clé à créer : à la première connexion, l&apos;IA ouvre la page d&apos;autorisation de Piklo. Connectez-vous, cochez les accès (voir, modifier les brouillons, publier), puis « Autoriser ».</p>
+    </div>
+    <div className="grid gap-3 lg:grid-cols-3">
+      <section className={card}>
+        <h3 className="font-semibold text-neutral-900">Claude.ai ou Claude Desktop</h3>
+        <ol className="list-decimal space-y-1 pl-5">
+          <li>Paramètres → <strong>Connecteurs</strong> → « Ajouter un connecteur personnalisé ».</li>
+          <li>Nom « Piklo », l&apos;adresse ci-dessus, « Ajouter ».</li>
+          <li>« Se connecter » : la page d&apos;autorisation de Piklo s&apos;ouvre.</li>
+          <li>Dans une conversation, activez Piklo dans le menu des outils.</li>
+        </ol>
+      </section>
+      <section className={card}>
+        <h3 className="font-semibold text-neutral-900">ChatGPT</h3>
+        <ol className="list-decimal space-y-1 pl-5">
+          <li>Sur le web : page <strong>Plugins</strong> → « + » → « Ajouter un serveur MCP personnalisé ».</li>
+          <li>Nom « Piklo », l&apos;adresse ci-dessus, authentification <strong>OAuth</strong>, puis créer.</li>
+          <li>Autorisez les accès sur la page de Piklo.</li>
+          <li>Dans une <strong>nouvelle conversation</strong>, tapez <strong>@</strong> et choisissez Piklo.</li>
+        </ol>
+        <p className="text-xs text-neutral-500">Sans l&apos;option « serveur MCP personnalisé », votre abonnement ou votre rôle ChatGPT ne le permet pas.</p>
+      </section>
+      <section className={card}>
+        <h3 className="font-semibold text-neutral-900">Claude Code</h3>
+        <p>Dans le Terminal :</p>
+        <code className={code}>{command}</code>
+        <CopyButton text={command}>Copier la commande</CopyButton>
+        <p>Puis dans Claude Code : <code>/mcp</code> → piklo → « Authenticate » : la page d&apos;autorisation s&apos;ouvre dans le navigateur.</p>
+      </section>
+    </div>
+    <p className="text-xs text-neutral-500">Les IA travaillent en brouillon : rien n&apos;est mis en ligne sans l&apos;accès « publier ». Un accès se retire avec « Révoquer » ci-dessous.</p>
+  </div>;
 }
 
 /** Actions d'un site depuis le tableau de bord : dupliquer, archiver (réversible), restaurer, supprimer définitivement (nom à taper). */

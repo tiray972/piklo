@@ -48,7 +48,7 @@ Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE
 |---|---|
 | `/` | Accueil de Piklo (blanc et rose, titres serif, comme les sites Gustave) |
 | `/ugm` | Page de partenariat Piklo × UGM Communication (couleurs UGM : violet, vert, cyan, bleu nuit) |
-| `/admin`, `/admin/connexion` | Back-office : connexion Nexus, workspace, liste des sites (dupliquer, archiver, supprimer), sites archivés (restaurer), assistants IA |
+| `/admin`, `/admin/connexion` | Back-office : connexion Nexus, workspace, liste des sites (dupliquer, archiver, supprimer), sites archivés (restaurer), bloc « Connecter Claude ou ChatGPT » (adresse MCP complète à copier, étapes Claude.ai/Desktop, ChatGPT, commande Claude Code ; OAuth, aucune clé), assistants autorisés (révoquer) |
 | `/admin/nouveau` | Création en 3 étapes : métier → identité → mise en ligne (site actif ou démo) |
 | `/admin/prospection` | Prospection en lot : une ligne par prospect → une landing de démo personnalisée par ligne ; suivi des landings (visites, « Je veux ce site », liaison au CRM) |
 | `/s/<slug>/…` | Site servi sur l'application, tout de suite (non indexé) |

@@ -5,7 +5,7 @@ import { getStore } from '@/platform/server';
 import { listSites } from '@/platform/core/sites';
 import { listGrants } from '@/platform/auth/oauth';
 import { AdminBar } from '@/platform/brand/Ugm';
-import { AssistantsList, CopyButton, LogoutButton, SiteActions, WorkspacePicker, btnGhost, btnPrimary } from '@/platform/admin/client';
+import { AiConnect, AssistantsList, CopyButton, LogoutButton, SiteActions, WorkspacePicker, btnGhost, btnPrimary } from '@/platform/admin/client';
 
 export const dynamic = 'force-dynamic';
 
@@ -66,8 +66,10 @@ export default async function Admin() {
     </details>}
 
     <section className="space-y-3 rounded-xl border border-neutral-200 bg-white p-5">
-      <h2 className="text-lg font-semibold">Assistants IA (MCP)</h2>
-      <p className="text-sm text-neutral-600">Dans ChatGPT ou Claude, ajoutez un connecteur MCP avec l&apos;adresse <code>/api/mcp</code> de cette application : vous autoriserez ici les accès (lecture, brouillons, publication).</p>
+      <h2 className="text-lg font-semibold">Connecter Claude ou ChatGPT</h2>
+      <p className="text-sm text-neutral-600">Branchez votre IA sur Piklo : elle crée des sites et modifie les brouillons pour vous.</p>
+      <AiConnect />
+      <h3 className="pt-2 font-semibold">Assistants autorisés</h3>
       <AssistantsList grants={grants} canRevoke={canPublish} />
     </section>
   </main></>;
