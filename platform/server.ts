@@ -6,12 +6,13 @@
 import path from 'node:path';
 import { fileStore, memoryStore, type PlatformStore } from './core/store';
 import { FORBIDDEN_FIREBASE, firestoreConfigFromEnv, firestoreStore } from './core/firestore';
-import { nexusConfigFromEnv } from './auth/nexus';
+import { nexusConfigFromEnv, type NexusConfig } from './auth/nexus';
 import { authenticate, type AuthDeps } from './auth/request';
 import type { Capability, Operator } from './auth/nexus';
 import { buildFixtures } from './fixtures';
 import type { AuthResult } from './auth/request';
-import { pageOfferFromEnv, type BillingDeps } from './core/billing';
+import { pageOfferOf, type BillingDeps } from './core/billing';
+import { platformSettings, tierOf } from './core/settings';
 import { siteAccess } from './core/access';
 import { appHosts } from './core/hosts';
 import { vercelFromEnv, type DomainDeps } from './core/domains';
@@ -39,7 +40,19 @@ export function getStore(): PlatformStore {
   return store;
 }
 
-export const authDeps = (): AuthDeps => ({ store: getStore(), nexus: nexusConfigFromEnv() });
+/** Connexion à Nexus, avec le niveau des workspaces lu dans les réglages de la plateforme (piklo_settings). */
+export function nexusConfig(): NexusConfig | null {
+  const config = nexusConfigFromEnv();
+  return config ? { ...config, tierOf: async (workspaceId) => tierOf(await platformSettings(getStore()), workspaceId) } : null;
+}
+
+/** Réglages de la plateforme en vigueur (cache de 15 s). */
+export const settingsNow = () => platformSettings(getStore());
+
+/** Libre-service ouvert (création de compte et de landings par les clients). */
+export const selfServeOpen = async () => (await settingsNow()).selfServe;
+
+export const authDeps = (): AuthDeps => ({ store: getStore(), nexus: nexusConfig() });
 
 /**
  * Opérateur de la requête (Nexus ou OAuth selon la route), avec la capacité demandée. Sur une route d'un projet
@@ -69,13 +82,14 @@ export const isSelfServeOperator = (operator: Pick<Operator, 'tier'>) => operato
 
 export const domainDeps = (): DomainDeps => ({ baseHost: sitesBaseHost(), appHosts: appHosts(), vercel: vercelFromEnv() });
 
-/** Paiement, tarif, registrar et domaines, d'après les variables d'environnement. */
-export function billingDeps(appOrigin: string): BillingDeps {
+/** Paiement et registrar (secrets : environnement), tarif et marge (réglages de la plateforme), domaines. */
+export async function billingDeps(appOrigin: string): Promise<BillingDeps> {
   const payments = paymentsFromEnv();
   const reg = registrarFromEnv();
+  const settings = await settingsNow();
   return {
-    provider: payments.provider, paymentsMissing: payments.missing, offer: pageOfferFromEnv(),
-    registrar: reg.registrar, registrarMissing: reg.missing, marginCents: reg.marginCents, autoRenew: reg.autoRenew,
+    provider: payments.provider, paymentsMissing: payments.missing, offer: pageOfferOf(settings),
+    registrar: reg.registrar, registrarMissing: reg.missing, marginCents: settings.domainMarginCents, autoRenew: reg.autoRenew,
     appOrigin, domains: domainDeps(), subdomains: process.env.PIKLO_SUBDOMAINS === '1',
   };
 }

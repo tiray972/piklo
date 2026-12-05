@@ -41,7 +41,10 @@ Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE
 - Domaines automatiques : `PIKLO_VERCEL_TOKEN` (jeton Vercel), `PIKLO_VERCEL_PROJECT` (défaut `e-com-maker`),
   `PIKLO_VERCEL_TEAM_ID` facultatif. Sans jeton, le domaine s'ajoute à la main dans Vercel.
 - Mode agence : `PIKLO_ALLOWED_WORKSPACES` limite le back-office et l'API à ces workspaces Nexus.
-- Libre-service (`PIKLO_SELF_SERVE=1`, lot 12) : tout autre compte Nexus crée ses landings en brouillon privé
+- Réglages de la plateforme (`platform/core/settings.ts`, collection `piklo_settings`, page `/admin/plateforme`) : agence,
+  ouverture du libre-service, tarif d'une landing, marge sur les domaines, modifiables sans redéployer par les admins
+  de l'agence. Comptes, workspaces et rôles restent dans Nexus Core ; les secrets restent dans Vercel.
+- Libre-service (ouvert dans les réglages de la plateforme, lot 12) : tout autre compte Nexus crée ses landings en brouillon privé
   (`site.selfServe`), les débloque par un paiement Stripe confirmé par webhook (`platform/core/billing.ts`,
   `payments.ts`), choisit son adresse (Piklo, domaine connecté, achat de domaine via `registrar.ts`, fermé tant
   qu'aucun registrar n'est relié) et peut inviter l'agence UGM avec des permissions (`platform/core/access.ts`,
@@ -53,6 +56,7 @@ Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE
 |---|---|
 | `/` | Accueil de Piklo (blanc et rose, titres serif, comme les sites Gustave) |
 | `/ugm` | Page de partenariat Piklo × UGM Communication (couleurs UGM : violet, vert, cyan, bleu nuit) |
+| `/admin/plateforme` | Réglages Piklo (admins de l'agence) : workspaces de l'agence, libre-service, tarif, marge ; état des secrets de Vercel |
 | `/admin/inscription` | Création de compte client (libre-service) : nom, e-mail, mot de passe → compte et workspace Nexus |
 | `/admin`, `/admin/connexion` | Back-office : connexion Nexus, workspace, liste des sites (dupliquer, archiver, supprimer), sites archivés (restaurer), bloc « Connecter Claude ou ChatGPT » (adresse MCP complète à copier, étapes Claude.ai/Desktop, ChatGPT, commande Claude Code ; OAuth, aucune clé), assistants autorisés (révoquer) |
 | `/admin/nouveau` | Création en 3 étapes : métier → identité → mise en ligne (site actif ou démo) |
@@ -87,7 +91,8 @@ Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE
 | `GET/POST …/articles` (`?activer=1`), `PUT/POST …/articles/<articleId>` (`status`) | Blog natif du site |
 | `GET/PUT …/draft` (`rev` : 409 si le brouillon a changé entre-temps), `POST …/publish`, `PATCH …/modules`, `POST …/activate`, `GET …/interests` | Brouillon, publication, modules, démo → site, demandes |
 | `POST/DELETE /api/platform/session`, `POST /api/platform/session/workspace` | Connexion / déconnexion / choix du workspace |
-| `POST /api/platform/session/inscription` | Création de compte en libre-service (`PIKLO_SELF_SERVE=1`, 5 par heure et par IP) |
+| `POST /api/platform/session/inscription` | Création de compte en libre-service (si ouvert dans les réglages, 5 par heure et par IP) |
+| `GET/PUT /api/platform/settings` | Réglages de la plateforme (admins et propriétaires d'un workspace de l'agence, jamais un assistant IA) |
 | `GET/POST …/billing` (`action` page, cancel, quote, domain) | Libre-service : état du paiement et des commandes ; payer la page, annuler, devis et paiement d'un domaine (propriétaire seul) |
 | `POST /api/platform/billing/webhook` | Webhook Stripe signé : seule source du déblocage d'une page et de l'achat d'un domaine |
 | `GET/POST/DELETE …/access` (`{workspaceId, permission}`, `?workspace=`) | Accès de l'agence à un projet : lister, inviter ou changer la permission (lecture, modification, publication), retirer (propriétaire seul) |
@@ -111,12 +116,12 @@ CRM, pack ni accès ; projet d'un autre client = 404.
 (siteId, status pending|verified, canonical), `piklo_demos/{siteId}` (expiration, code d'accès haché, référence et coordonnées du prospect, visites — jamais
 publics), `piklo_workspaces/{ws}` (clé du suivi des landings, automatisations installées), `piklo_interests`, `piklo_events`, `piklo_oauth_{clients,codes,grants,tokens}` (jetons hachés),
 `piklo_orders` (paiements du libre-service : page ou domaine, statut, montant, session Stripe), `piklo_shares/{siteId}__{workspace}`
-(accès d'une agence à un projet). `piklo_sites.selfServe` = { ownerUserId, unlockedAt, orderId }.
+(accès d'une agence à un projet), `piklo_settings/platform` (réglages de la plateforme). `piklo_sites.selfServe` = { ownerUserId, unlockedAt, orderId }.
 
 ## Développement
 
 ```bash
-npm test                       # 102 tests
+npm test                       # 109 tests
 npm run typecheck:platform
 node scripts/dev/faux-nexus.mjs   # faux Nexus local (comptes fictifs), puis NEXUS_API_URL=http://127.0.0.1:4555
 node scripts/verifier-firestore.mjs   # lecture seule du vrai Firestore

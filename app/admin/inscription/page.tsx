@@ -1,14 +1,14 @@
 // Création de compte en libre-service (PIKLO_SELF_SERVE=1) : le client crée son compte puis sa landing en brouillon privé.
 import { notFound, redirect } from 'next/navigation';
 import { adminSession } from '@/platform/auth/session';
-import { selfServeEnabled } from '@/platform/auth/nexus';
+import { selfServeOpen } from '@/platform/server';
 import { AdminBar } from '@/platform/brand/Ugm';
 import { SignupForm } from '@/platform/admin/client';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Inscription() {
-  if (!selfServeEnabled()) notFound();
+  if (!(await selfServeOpen())) notFound();
   const session = await adminSession();
   if (session.operator) redirect('/admin');
   return <><AdminBar /><main className="mx-auto max-w-sm space-y-6 px-4 py-16">

@@ -10,7 +10,7 @@ import { NextResponse } from 'next/server';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
-  const deps = billingDeps(requestOrigin(request));
+  const deps = await billingDeps(requestOrigin(request));
   if (!deps.provider) return NextResponse.json({ ok: false, error: 'Paiement non configuré' }, { status: 503 });
   const raw = await request.text();
   let event;

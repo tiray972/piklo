@@ -2,7 +2,8 @@
 // cookie httpOnly sur l'hôte de l'application. Un seul workspace : il est choisi d'office.
 // DELETE /api/platform/session — déconnexion.
 import { NextResponse } from 'next/server';
-import { nexusConfigFromEnv, nexusLogin, nexusOperator, nexusWorkspaces } from '@/platform/auth/nexus';
+import { nexusLogin, nexusOperator, nexusWorkspaces } from '@/platform/auth/nexus';
+import { nexusConfig } from '@/platform/server';
 import { sameOrigin } from '@/platform/auth/request';
 import { clearSession, setSession, setWorkspace } from '@/platform/auth/cookies';
 
@@ -12,7 +13,7 @@ const attempts = new Map<string, { start: number; count: number }>();
 
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return NextResponse.json({ ok: false, error: 'Origine refusée' }, { status: 403 });
-  const nexus = nexusConfigFromEnv();
+  const nexus = nexusConfig();
   if (!nexus) return NextResponse.json({ ok: false, error: 'Authentification Nexus non configurée (NEXUS_API_URL)' }, { status: 503 });
   const body = await request.json().catch(() => ({}));
   const email = String(body.email || '').trim().toLowerCase().slice(0, 200), password = String(body.password || '').slice(0, 200);

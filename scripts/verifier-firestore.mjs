@@ -19,7 +19,7 @@ const db = getFirestore(app);
 const cols = await db.listCollections();
 console.log(`Projet : ${projectId}`);
 console.log(`Collections à la racine : ${cols.length} (${cols.map((c) => c.id).join(', ') || 'aucune'})`);
-for (const name of ['sites', 'domains', 'demos', 'interests', 'events', 'orders', 'shares', 'oauth_clients', 'oauth_codes', 'oauth_grants', 'oauth_tokens']) {
+for (const name of ['sites', 'domains', 'demos', 'interests', 'events', 'orders', 'shares', 'settings', 'oauth_clients', 'oauth_codes', 'oauth_grants', 'oauth_tokens']) {
   const n = (await db.collection(`piklo_${name}`).count().get()).data().count;
   console.log(`  piklo_${name} : ${n} document(s)`);
 }

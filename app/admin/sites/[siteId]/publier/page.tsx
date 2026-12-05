@@ -25,7 +25,7 @@ export default async function Publier(props: { params: Promise<{ siteId: string 
   let detail, status;
   try {
     detail = await getSiteDetail(getStore(), op.workspaceId, siteId);
-    status = await billingStatus(getStore(), op, siteId, billingDeps(origin));
+    status = await billingStatus(getStore(), op, siteId, await billingDeps(origin));
   } catch (e) { if (e instanceof PlatformError) notFound(); throw e; }
   if (!status.selfServe) redirect(`/admin/sites/${siteId}`);
   const back = q.paiement === 'retour' || q.paiement === 'annule' ? q.paiement : null;

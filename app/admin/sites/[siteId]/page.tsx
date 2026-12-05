@@ -29,7 +29,7 @@ export default async function SitePage(props: { params: Promise<{ siteId: string
     const h = await headers();
     const origin = `${h.get('x-forwarded-proto') || 'https'}://${h.get('x-forwarded-host') || h.get('host')}`;
     const site = await getStore().get<Site>('sites', siteId);
-    url = detail.selfServe.unlocked && site ? await publicUrlOf(getStore(), site, billingDeps(origin)) : null;
+    url = detail.selfServe.unlocked && site ? await publicUrlOf(getStore(), site, await billingDeps(origin)) : null;
   }
   return <><AdminBar /><main className="mx-auto max-w-[1920px] space-y-3 px-4 py-4">
     <nav className="flex flex-wrap items-center justify-between gap-2 text-sm"><a className="text-neutral-600 hover:underline" href="/admin">← Tous les sites</a>

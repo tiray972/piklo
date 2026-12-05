@@ -7,7 +7,7 @@ Le lot 11 (moteurs branchés) reste proposé : ce lot prend le numéro 12 pour n
 
 ## Parcours du client
 
-1. **Compte.** `/admin/inscription` (si `PIKLO_SELF_SERVE=1`) : nom, e-mail, mot de passe. Nexus crée le compte et son
+1. **Compte.** `/admin/inscription` (si le libre-service est ouvert dans les réglages de la plateforme) : nom, e-mail, mot de passe. Nexus crée le compte et son
    workspace (`POST /api/auth/register`) ; la session s'ouvre. Un compte existant se connecte par `/admin/connexion`.
 2. **Création.** `/admin/nouveau` crée une landing en **brouillon privé**. Pour un client, toute demande de création
    (API, MCP, assistant) devient une landing privée : jamais de démo, de site actif ni de prospection.
@@ -35,7 +35,7 @@ Le lot 11 (moteurs branchés) reste proposé : ce lot prend le numéro 12 pour n
 - Chaque personne a son propre compte Nexus : le client dans son workspace, UGM dans le workspace de l'agence.
 - Le projet appartient au client (`site.selfServe.ownerUserId`). Les autres membres de son workspace ne peuvent que le
   lire.
-- **Réglages → Accès de l'agence** (propriétaire seulement) : inviter une agence de l'annuaire (`PIKLO_AGENCIES`),
+- **Réglages → Accès de l'agence** (propriétaire seulement) : inviter une agence (workspaces de l'agence déclarés dans les réglages de la plateforme),
   choisir ses permissions, les changer, retirer l'accès. Le retrait prend effet tout de suite.
 
   | Permission | L'agence peut |
@@ -91,7 +91,8 @@ Règles de paiement :
 
 ## Vérifié
 
-- Tests : `platform/core/lot12.test.ts`, 17 tests (102 au total), `npm run typecheck:platform`.
+- Tests : `platform/core/lot12.test.ts` (17 tests) et `platform/core/settings.test.ts` (7 tests : réglages en base, niveaux,
+  droits d'écriture, validation, secrets jamais exposés, niveau relu à chaque connexion), 109 au total, `npm run typecheck:platform`.
   - brouillon privé ;
   - paiement confirmé (et rejoué) ;
   - webhooks refusés : montant, session, mode, paiement différé ;
@@ -121,14 +122,37 @@ Règles de paiement :
     - publier, payer, ajouter un domaine, gérer les accès, voir le CRM, supprimer → 403 ;
     - réglages : « réservés au client » ;
   - retrait de l'accès par le client → UGM reçoit une 404 et ne voit plus le projet.
+- Réglages de la plateforme, dans le navigateur (local) : page `/admin/plateforme` en agence ; libre-service ouvert,
+  prix 49 € et nom « UGM Communication » enregistrés → inscription ouverte, prix et nom de l'agence affichés au client
+  sans redémarrer ; libre-service refermé → inscription en 404 et client refusé ; client → réglages 403/404.
 - **Non vérifié** : un vrai paiement Stripe (pas de clé de test disponible ici), un vrai achat de domaine, l'HTTPS
   d'un vrai domaine.
 
+## Réglages de la plateforme (en base, sans redéployer)
+
+Les comptes, workspaces, membres et rôles restent gérés par **Nexus Core**. Ce que Piklo doit savoir en plus est
+enregistré dans la collection `piklo_settings` (document `platform`, `platform/core/settings.ts`) et se règle dans le
+back-office : **Réglages Piklo** (`/admin/plateforme`), réservé aux admins et propriétaires d'un workspace de l'agence.
+
+| Réglage | Effet |
+|---|---|
+| Agence | workspaces Nexus de l'agence : toutes les fonctions, et invitables par les clients. Ajout en un clic parmi ses propres workspaces Nexus, ou par identifiant |
+| Libre-service | ouvre `/admin/inscription` ; tout autre workspace Nexus devient client (landings payantes). Fermé : les clients sont refusés |
+| Tarif | prix (paiement unique), devise, nom sur le reçu Stripe, liste « ce que comprend le déblocage » ; sans prix, le paiement est fermé |
+| Marge sur les domaines | ajoutée au prix du registrar pour un domaine acheté |
+
+- Effet immédiat (cache de 15 s par instance), journalisé (`settings.updated`).
+- `PIKLO_ALLOWED_WORKSPACES` reste le point de départ : ces workspaces sont toujours l'agence et ne peuvent pas être
+  retirés depuis l'écran (on ne peut pas s'enfermer dehors). On ne peut pas non plus retirer son propre workspace, ni
+  ouvrir le libre-service sans aucune agence.
+- Tant que les réglages n'ont jamais été enregistrés, ils reprennent `PIKLO_SELF_SERVE`, `PIKLO_AGENCIES`,
+  `PIKLO_PAGE_*` et `PIKLO_DOMAIN_MARGIN_CENTS` (compatibilité).
+- Les **secrets restent dans Vercel** (clés Stripe, jeton Vercel) : l'écran affiche seulement s'ils sont posés.
+
 ## À configurer (de ton côté)
 
-1. **Tarif** : `PIKLO_PAGE_PRICE_CENTS` (ex. `4900` = 49,00 €) et `PIKLO_PAGE_CURRENCY` dans Vercel → e-com-maker →
-   Settings → Environment Variables. Le texte de « ce que comprend le déblocage » est dans `PAGE_INCLUDES`
-   (`platform/core/billing.ts`) ; le nom du produit dans `PIKLO_PAGE_PRODUCT_NAME` (facultatif).
+1. **Réglages Piklo** (`/admin/plateforme`, connecté avec un compte admin d'UGM) : nom de l'agence, prix, puis
+   « Ouvrir l'inscription aux clients » quand Stripe est prêt.
 2. **Stripe (mode test)** :
    - `PIKLO_STRIPE_SECRET_KEY=sk_test_…` ;
    - webhook Stripe → `https://e-com-maker.vercel.app/api/platform/billing/webhook`, avec les événements
@@ -137,9 +161,7 @@ Règles de paiement :
    - son secret dans `PIKLO_STRIPE_WEBHOOK_SECRET`.
 
    Ces noms sont distincts de `STRIPE_SECRET_KEY`, qui sert à l'ancienne boutique archivée.
-3. **Ouvrir le libre-service** : `PIKLO_SELF_SERVE=1` et `PIKLO_AGENCIES=<id du workspace UGM>=UGM Communication`.
-   `PIKLO_ALLOWED_WORKSPACES` garde UGM en mode agence. Sans `PIKLO_SELF_SERVE`, rien ne change pour les autres comptes
-   (refusés).
+3. **Vérifier `PIKLO_ALLOWED_WORKSPACES`** dans Vercel : le workspace Nexus d'UGM (mode agence, accès aux réglages).
 4. **Domaines connectés automatiquement** : `PIKLO_VERCEL_TOKEN` (PIK-08). Sans lui, le client voit « l'équipe Piklo
    active le domaine » et UGM doit l'ajouter à la main dans Vercel.
 5. **Sous-domaines** : domaine joker (PIK-03), puis `PIKLO_SUBDOMAINS=1`. En attendant, le lien public est
@@ -148,7 +170,7 @@ Règles de paiement :
    1. un moyen de paiement sur l'équipe Vercel ;
    2. `PIKLO_VERCEL_TOKEN` avec droit d'achat ;
    3. un premier achat réel validé à la main : unités de prix de l'API, coordonnées, rattachement ;
-   4. `PIKLO_REGISTRAR=vercel` et, si besoin, `PIKLO_DOMAIN_MARGIN_CENTS`.
+   4. `PIKLO_REGISTRAR=vercel` et, si besoin, la marge dans les réglages de la plateforme.
 
    Reste aussi à brancher la **facturation du renouvellement** annuel au client : rien n'est facturé après la première
    année. `PIKLO_DOMAIN_AUTORENEW=1` ferait payer le renouvellement par l'équipe Vercel.
@@ -164,18 +186,20 @@ Règles de paiement :
    - `PIKLO_STRIPE_WEBHOOK_SECRET` par ce `whsec_…`.
 
    Démarrer l'entrée (elle lance le faux Nexus sur le port 4556).
-3. Sur `/admin/inscription` :
+3. Se connecter avec `admin@exemple.invalid` (faux Nexus), ouvrir **Réglages Piklo** : nom de l'agence, prix,
+   « Ouvrir l'inscription aux clients », Enregistrer. Se déconnecter.
+4. Sur `/admin/inscription` :
    1. créer un compte `@example.test`, puis une landing ;
    2. vérifier que `/s/<slug>` répond 404 ;
    3. « Débloquer et publier » → carte `4242 4242 4242 4242` ;
    4. au retour, le message d'attente puis le lien public apparaissent. La ligne `checkout.session.completed` s'affiche
       dans `stripe listen`.
-4. Recommencer avec une autre landing et « ← Retour » sur Stripe : « Paiement annulé », la page reste privée.
-5. Modifier la page payée, « Publier » : version 2, aucun nouveau paiement.
-6. Réglages → « Connecter mon domaine » sur un domaine de test que tu possèdes → DNS → « Vérifier » → HTTPS.
-7. Réglages → « Accès de l'agence » : inviter UGM, se connecter avec `admin@exemple.invalid` (faux Nexus), vérifier
+5. Recommencer avec une autre landing et « ← Retour » sur Stripe : « Paiement annulé », la page reste privée.
+6. Modifier la page payée, « Publier » : version 2, aucun nouveau paiement.
+7. Réglages → « Connecter mon domaine » sur un domaine de test que tu possèdes → DNS → « Vérifier » → HTTPS.
+8. Réglages → « Accès de l'agence » : inviter UGM, se connecter avec `admin@exemple.invalid` (faux Nexus), vérifier
    ce qui est permis, puis retirer l'accès.
-8. En production (après les variables ci-dessus et ton accord pour pousser) : mêmes étapes, webhook Stripe de test
+9. En production (après les réglages ci-dessus et ton accord pour pousser) : mêmes étapes, webhook Stripe de test
    pointé sur l'application.
 
 ## Limites

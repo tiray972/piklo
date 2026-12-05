@@ -1,7 +1,8 @@
 // POST /api/platform/session/inscription { name, email, password } — création de compte d'un client en libre-service
 // (PIKLO_SELF_SERVE=1) : Nexus crée l'utilisateur et son workspace ; la session s'ouvre sur ce workspace.
 import { NextResponse } from 'next/server';
-import { nexusConfigFromEnv, nexusOperator, nexusRegister, nexusWorkspaces, selfServeEnabled } from '@/platform/auth/nexus';
+import { nexusOperator, nexusRegister, nexusWorkspaces } from '@/platform/auth/nexus';
+import { nexusConfig, selfServeOpen } from '@/platform/server';
 import { sameOrigin } from '@/platform/auth/request';
 import { setSession, setWorkspace } from '@/platform/auth/cookies';
 
@@ -12,8 +13,8 @@ const no = (status: number, error: string) => NextResponse.json({ ok: false, err
 
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return no(403, 'Origine refusée');
-  if (!selfServeEnabled()) return no(404, 'Création de compte fermée : Piklo est réservé à l\'agence pour le moment.');
-  const nexus = nexusConfigFromEnv();
+  if (!(await selfServeOpen())) return no(404, 'Création de compte fermée : Piklo est réservé à l\'agence pour le moment.');
+  const nexus = nexusConfig();
   if (!nexus) return no(503, 'Authentification Nexus non configurée (NEXUS_API_URL)');
   const body = await request.json().catch(() => ({}));
   const name = String(body.name || '').trim().slice(0, 100);

@@ -45,6 +45,11 @@ export interface NexusConfig {
   fetcher?: typeof fetch;
   /** Durée de cache d'une vérification réussie (défaut 60 s). */
   cacheMs?: number;
+  /**
+   * Niveau d'un workspace d'après les réglages de la plateforme (piklo_settings, voir `platform/server.ts`) ; à défaut,
+   * d'après l'environnement seul (`workspaceTier`).
+   */
+  tierOf?: (workspaceId: string) => Promise<Tier | null>;
 }
 
 export const WORKSPACE_ID = /^[A-Za-z0-9_-]{3,64}$/;
@@ -82,6 +87,8 @@ async function call(config: NexusConfig, path: string, init: RequestInit): Promi
 
 /** Vérifie un jeton Nexus pour un workspace donné ; null si refusé (jeton invalide, pas membre, autre workspace). */
 /**
+ * Version « environnement seul » (tests, scripts). En production, le niveau vient des réglages de la plateforme
+ * (`platform/core/settings.ts` → `tierOf`), qui reprennent ces variables tant qu'ils n'ont pas été enregistrés.
  * Mode agence : si `PIKLO_ALLOWED_WORKSPACES` est posé (ids Nexus séparés par des virgules), seuls ces workspaces ouvrent
  * le back-office et l'API (les autres membres Nexus sont refusés, même avec un compte valide). Vide = tous les workspaces.
  */
@@ -104,12 +111,15 @@ export function workspaceTier(workspaceId: string, env: string | undefined = pro
 
 export const selfServeEnabled = (env: NodeJS.ProcessEnv = process.env) => env.PIKLO_SELF_SERVE === '1';
 
+const tierFor = (workspaceId: string, config: NexusConfig) => (config.tierOf ? config.tierOf(workspaceId) : Promise.resolve(workspaceTier(workspaceId)));
+
 export async function nexusOperator(token: string, workspaceId: string, config: NexusConfig): Promise<Operator | null> {
-  const tier = WORKSPACE_ID.test(workspaceId) ? workspaceTier(workspaceId) : null;
+  const tier = WORKSPACE_ID.test(workspaceId) ? await tierFor(workspaceId, config) : null;
   if (!isNexusToken(token) || !tier) return null;
   const key = `${sha(token)}|${workspaceId}`;
   const hit = cache.get(key);
-  if (hit && hit.expiresAt > Date.now()) return hit.operator;
+  // Le niveau est relu à chaque fois (réglages modifiés : effet sans attendre la fin du cache).
+  if (hit && hit.expiresAt > Date.now()) return { ...hit.operator, tier };
   const { status, body } = await call(config, '/api/auth/me', {
     headers: { Authorization: `Bearer ${token}`, 'x-workspace-id': workspaceId, 'x-app-id': 'piklo' },
   });
@@ -160,14 +170,17 @@ export async function nexusRegister(input: { email: string; password: string; na
   return { ok: false, status: 502, error: 'La création du compte a échoué, réessayez.' };
 }
 
-/** Workspaces de l'utilisateur (possédés ou membre). */
-export async function nexusWorkspaces(token: string, config: NexusConfig): Promise<Array<{ id: string; name: string }> | null> {
+/** Workspaces de l'utilisateur (possédés ou membre) qui ouvrent Piklo ; `all` : tous, sans ce filtre. */
+export async function nexusWorkspaces(token: string, config: NexusConfig, opts: { all?: boolean } = {}): Promise<Array<{ id: string; name: string }> | null> {
   if (!isNexusToken(token)) return null;
   const { status, body } = await call(config, '/api/workspaces', { headers: { Authorization: `Bearer ${token}` } });
   if (status !== 200 || !body?.success || !Array.isArray(body.data)) return null;
-  return body.data
-    .filter((w: any) => w && WORKSPACE_ID.test(String(w.id || '')) && workspaceAllowed(String(w.id)))
+  const rows = body.data
+    .filter((w: any) => w && WORKSPACE_ID.test(String(w.id || '')))
     .map((w: any) => ({ id: String(w.id), name: String(w.name || w.id).slice(0, 100) }));
+  if (opts.all) return rows;
+  const tiers = await Promise.all(rows.map((w: { id: string }) => tierFor(w.id, config)));
+  return rows.filter((_: unknown, i: number) => tiers[i] !== null);
 }
 
 export const can = (operator: Pick<Operator, 'capabilities'>, capability: Capability) => operator.capabilities.includes(capability);

@@ -2,11 +2,11 @@
 import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { adminSession } from '@/platform/auth/session';
-import { billingDeps, getStore, sitesBaseHost, operatorForSite } from '@/platform/server';
+import { billingDeps, getStore, sitesBaseHost, operatorForSite, settingsNow } from '@/platform/server';
 import { billingStatus, syncSiteDomainOrders } from '@/platform/core/billing';
 import { AddressChoice } from '@/platform/admin/AddressChoice';
 import { SharingPanel } from '@/platform/admin/SharingPanel';
-import { agencyDirectory, listShares, SHARE_PERMISSIONS } from '@/platform/core/access';
+import { listShares, SHARE_PERMISSIONS } from '@/platform/core/access';
 import { getSiteDetail } from '@/platform/core/sites';
 import { crmStatus, pendingLeadIds } from '@/platform/core/leads';
 import { listDomains, vercelFromEnv } from '@/platform/core/domains';
@@ -47,7 +47,7 @@ export default async function Reglages(props: { params: Promise<{ siteId: string
   // Landing en libre-service : choix de l'adresse (Piklo, achat, domaine existant), propriétaire seul.
   let billing = null;
   if (detail.selfServe) {
-    const deps = billingDeps(appOrigin);
+    const deps = await billingDeps(appOrigin);
     await syncSiteDomainOrders(store, siteId, deps).catch(() => undefined);
     billing = JSON.parse(JSON.stringify(await billingStatus(store, op, siteId, deps)));
   }
@@ -56,7 +56,7 @@ export default async function Reglages(props: { params: Promise<{ siteId: string
     <nav className="text-sm"><a className="text-neutral-600 hover:underline" href={`/admin/sites/${siteId}`}>← {detail.name}</a></nav>
     <h1 className="text-2xl font-bold text-ugm-nuit">Réglages du site</h1>
     {billing && !billing.owner && <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">Seul le propriétaire de cette page peut modifier ses réglages et lui connecter un domaine.</p>}
-    {billing && billing.owner && <SharingPanel siteId={siteId} agencies={agencyDirectory()} initial={JSON.parse(JSON.stringify(await listShares(store, op, siteId)))} />}
+    {billing && billing.owner && <SharingPanel siteId={siteId} agencies={(await settingsNow()).agencies} initial={JSON.parse(JSON.stringify(await listShares(store, op, siteId)))} />}
     {billing && <AddressChoice siteId={siteId} view={billing} domains={domains} domainsAuto={Boolean(vercel)} canAct={canWrite} returned={paiement === 'retour'} canceledOrder={paiement === 'annule' && commande && /^ord_[a-f0-9]{16}$/.test(commande) ? commande : null} />}
     <SettingsPanel siteId={siteId} slug={detail.slug} appOrigin={appOrigin} canPublish={canWrite}
       crm={crm} domains={domains} domainsAuto={Boolean(vercel)} pending={pending.length} showDomains={!billing} privateDraft={Boolean(billing && !billing.unlocked)} />

@@ -17,7 +17,7 @@ export async function GET(request: Request, ctx: Ctx) {
   if (!auth.ok) return denied(auth);
   try {
     const { siteId } = await ctx.params;
-    const deps = billingDeps(requestOrigin(request));
+    const deps = await billingDeps(requestOrigin(request));
     await syncSiteDomainOrders(getStore(), siteId, deps).catch(() => undefined);
     return json(await billingStatus(getStore(), auth.operator, siteId, deps));
   } catch (error) { return fail(error); }
@@ -30,7 +30,7 @@ export async function POST(request: Request, ctx: Ctx) {
     const { siteId } = await ctx.params;
     const op = auth.operator;
     const body = await request.json().catch(() => ({})) as { action?: string; orderId?: string; domain?: string; contact?: unknown };
-    const deps = billingDeps(requestOrigin(request));
+    const deps = await billingDeps(requestOrigin(request));
     switch (body.action) {
       case 'page': return json(await startPageCheckout(getStore(), op, siteId, deps));
       case 'cancel': return json(await cancelCheckout(getStore(), op, siteId, String(body.orderId ?? ''), deps));

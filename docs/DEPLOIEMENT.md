@@ -37,14 +37,12 @@ Les domaines propres d'un client (`www.boulangerie-martin.fr`) viendront ensuite
 | `NEXUS_API_URL` | adresse de nexus-core en production (ex. `https://nexus-core-ecru.vercel.app`) | non |
 | `PLATFORM_APP_HOSTS` | `app.<domaine>` (les adresses `*.vercel.app` du déploiement sont ajoutées d'office) | non |
 | `PLATFORM_SITES_BASE_HOST` | `<domaine>` | non |
-| `PIKLO_ALLOWED_WORKSPACES` | ids des workspaces Nexus autorisés (mode agence), séparés par des virgules ; vide = tous | non |
-| `PIKLO_SELF_SERVE` | `1` : tout autre compte Nexus entre en libre-service (landings payantes, inscription `/admin/inscription`) — [lot 12](LOT12-LIBRE-SERVICE.md) | non |
-| `PIKLO_AGENCIES` | agences que les clients peuvent inviter : `ws_id=UGM Communication` (sinon la liste ci-dessus) | non |
-| `PIKLO_PAGE_PRICE_CENTS`, `PIKLO_PAGE_CURRENCY` | **tarif d'une landing** (centimes, ex. `4900`) et devise (défaut `eur`) ; sans tarif, le paiement est fermé | non |
+| `PIKLO_ALLOWED_WORKSPACES` | workspace(s) Nexus de départ de l'agence (toujours agence, ouvrent `/admin/plateforme`) ; les autres agences s'ajoutent dans **Réglages Piklo** | oui en production |
+| `PIKLO_SELF_SERVE`, `PIKLO_AGENCIES`, `PIKLO_PAGE_PRICE_CENTS`, `PIKLO_PAGE_CURRENCY`, `PIKLO_DOMAIN_MARGIN_CENTS` | **plus nécessaires** : libre-service, agences, tarif et marge se règlent dans le back-office (`/admin/plateforme`, collection `piklo_settings`) ; ces variables ne servent que de valeurs de départ tant que les réglages n'ont jamais été enregistrés — [lot 12](LOT12-LIBRE-SERVICE.md) | non |
 | `PIKLO_STRIPE_SECRET_KEY` | clé Stripe **de test** `sk_test_…` (une clé live est refusée sans `PIKLO_STRIPE_LIVE=1`) | **oui** |
 | `PIKLO_STRIPE_WEBHOOK_SECRET` | secret `whsec_…` du webhook `https://<application>/api/platform/billing/webhook` | **oui** |
 | `PIKLO_SUBDOMAINS` | `1` quand le domaine joker est posé : le lien public devient `<slug>.<domaine>` au lieu de `/s/<slug>` | non |
-| `PIKLO_REGISTRAR`, `PIKLO_DOMAIN_MARGIN_CENTS`, `PIKLO_DOMAIN_AUTORENEW` | achat de domaines : `vercel` (après un premier achat réel validé), marge en centimes, renouvellement auto | non |
+| `PIKLO_REGISTRAR`, `PIKLO_DOMAIN_AUTORENEW` | achat de domaines : `vercel` (après un premier achat réel validé), renouvellement auto | non |
 | `NEXT_PUBLIC_FIREBASE_*` | ancien prototype boutique (pages `/`, `/auth`, `/dashboard`) : piklo-3edb2 | non |
 
 Ne jamais mettre `builder-next-97206` : `next.config.js` et le noyau refusent de démarrer.

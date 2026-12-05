@@ -17,6 +17,7 @@
 import { siteOf } from './sites';
 import { PlatformError, type PlatformStore, type StoreReader } from './store';
 import type { Site } from './types';
+import { settingsFromEnv, type AgencyEntry } from './settings';
 import type { Capability, Operator } from '../auth/nexus';
 
 export type SharePermission = 'lecture' | 'modification' | 'publication';
@@ -39,20 +40,13 @@ export interface Share {
   updatedAt: string;
 }
 
-export interface Agency { workspaceId: string; name: string }
+export type Agency = AgencyEntry;
 
 /**
- * Agences que le client peut inviter : PIKLO_AGENCIES = « ws_id=Nom,ws_id2=Nom 2 » ; sinon les workspaces de la
- * liste PIKLO_ALLOWED_WORKSPACES (nommés « Agence UGM »).
+ * Agences que le client peut inviter : les workspaces de l'agence déclarés dans les réglages de la plateforme
+ * (`settingsNow().agencies`). Version « environnement seul » pour les tests et la compatibilité.
  */
-export function agencyDirectory(env: Record<string, string | undefined> = process.env): Agency[] {
-  const named = String(env.PIKLO_AGENCIES || '').split(',').map((x) => x.trim()).filter(Boolean).map((x) => {
-    const [id, ...name] = x.split('=');
-    return { workspaceId: id.trim(), name: name.join('=').trim() || 'Agence UGM' };
-  });
-  const list = named.length ? named : String(env.PIKLO_ALLOWED_WORKSPACES || '').split(',').map((x) => x.trim()).filter(Boolean).map((id) => ({ workspaceId: id, name: 'Agence UGM' }));
-  return list.filter((a) => /^[A-Za-z0-9_-]{3,64}$/.test(a.workspaceId)).slice(0, 10);
-}
+export const agencyDirectory = (env: Record<string, string | undefined> = process.env): Agency[] => settingsFromEnv(env).agencies;
 
 export const shareId = (siteId: string, workspaceId: string) => `${siteId}__${workspaceId}`;
 

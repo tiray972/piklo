@@ -2,8 +2,8 @@
 // invite ou change les permissions (lecture, modification, publication) ; DELETE ?workspace=<id> retire l'accès.
 // Écritures : propriétaire du projet seulement (operatorFor refuse l'agence sur « access », le noyau vérifie le
 // propriétaire).
-import { getStore, operatorFor } from '@/platform/server';
-import { agencyDirectory, grantShare, listShares, revokeShare } from '@/platform/core/access';
+import { getStore, operatorFor, settingsNow } from '@/platform/server';
+import { grantShare, listShares, revokeShare } from '@/platform/core/access';
 import { json, fail, denied } from '@/platform/http';
 
 export const dynamic = 'force-dynamic';
@@ -12,7 +12,7 @@ type Ctx = { params: Promise<{ siteId: string }> };
 export async function GET(request: Request, ctx: Ctx) {
   const auth = await operatorFor(request, 'read');
   if (!auth.ok) return denied(auth);
-  try { return json({ agencies: agencyDirectory(), shares: await listShares(getStore(), auth.operator, (await ctx.params).siteId) }); } catch (error) { return fail(error); }
+  try { return json({ agencies: (await settingsNow()).agencies, shares: await listShares(getStore(), auth.operator, (await ctx.params).siteId) }); } catch (error) { return fail(error); }
 }
 
 export async function POST(request: Request, ctx: Ctx) {
@@ -20,7 +20,7 @@ export async function POST(request: Request, ctx: Ctx) {
   if (!auth.ok) return denied(auth);
   try {
     const body = await request.json().catch(() => ({})) as { workspaceId?: string; permission?: string };
-    return json(await grantShare(getStore(), auth.operator, (await ctx.params).siteId, { workspaceId: String(body.workspaceId ?? ''), permission: String(body.permission ?? '') }, agencyDirectory()));
+    return json(await grantShare(getStore(), auth.operator, (await ctx.params).siteId, { workspaceId: String(body.workspaceId ?? ''), permission: String(body.permission ?? '') }, (await settingsNow()).agencies));
   } catch (error) { return fail(error); }
 }
 

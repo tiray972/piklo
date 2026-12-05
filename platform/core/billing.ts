@@ -18,6 +18,7 @@ import { PlatformError, type PlatformStore, type StoreReader, type StoreTx } fro
 import type { Domain, Order, OrderStatus, PlatformEvent, Site } from './types';
 import type { PaymentEvent, PaymentProvider } from './payments';
 import type { RegistrantContact, Registrar } from './registrar';
+import { DEFAULT_INCLUDES, settingsFromEnv, type PlatformSettings } from './settings';
 
 type Env = Record<string, string | undefined>;
 
@@ -25,25 +26,21 @@ type Env = Record<string, string | undefined>;
 
 export interface PageOffer { amount: number; currency: string; name: string; includes: string[] }
 
-/** Ce que comprend le déblocage d'une landing (affiché avant le paiement). */
-export const PAGE_INCLUDES = [
-  'La mise en ligne de cette landing page sur une adresse Piklo, en HTTPS.',
-  'Les modifications et republications de cette page, sans limite et sans repayer.',
-  'Les formulaires de la page : les demandes arrivent dans Piklo (et dans votre CRM si vous le reliez).',
-  'La connexion de votre propre nom de domaine (l\'achat d\'un domaine est facultatif et payé à part).',
-];
+/** Ce que comprend le déblocage d'une landing (affiché avant le paiement) ; modifiable dans les réglages de la plateforme. */
+export const PAGE_INCLUDES = DEFAULT_INCLUDES;
 
 /**
- * Tarif d'une landing : PIKLO_PAGE_PRICE_CENTS (entier, centimes, 0,50 à 10 000) et PIKLO_PAGE_CURRENCY (défaut eur).
- * null tant qu'il n'est pas posé : le bouton de paiement reste fermé (aucun prix par défaut).
+ * Tarif d'une landing, tiré des réglages de la plateforme (`/admin/plateforme`, collection piklo_settings ; à défaut
+ * PIKLO_PAGE_PRICE_CENTS / PIKLO_PAGE_CURRENCY). null tant qu'aucun prix n'est fixé : le paiement reste fermé.
  */
-export function pageOfferFromEnv(env: Env = process.env): PageOffer | null {
-  const raw = String(env.PIKLO_PAGE_PRICE_CENTS ?? '').trim();
-  const amount = /^\d+$/.test(raw) ? Number(raw) : NaN;
-  const currency = String(env.PIKLO_PAGE_CURRENCY || 'eur').trim().toLowerCase();
-  if (!Number.isInteger(amount) || amount < 50 || amount > 1_000_000 || !/^[a-z]{3}$/.test(currency)) return null;
-  return { amount, currency, name: String(env.PIKLO_PAGE_PRODUCT_NAME || 'Landing page Piklo').slice(0, 80), includes: PAGE_INCLUDES };
+export function pageOfferOf(settings: Pick<PlatformSettings, 'page'>): PageOffer | null {
+  const { priceCents, currency, productName, includes } = settings.page;
+  if (!Number.isInteger(priceCents) || (priceCents as number) < 50 || (priceCents as number) > 1_000_000 || !/^[a-z]{3}$/.test(currency)) return null;
+  return { amount: priceCents as number, currency, name: productName, includes };
 }
+
+/** Tarif d'après l'environnement seul (tests, compatibilité). */
+export const pageOfferFromEnv = (env: Env = process.env) => pageOfferOf(settingsFromEnv(env));
 
 export const formatMoney = (amount: number, currency: string) =>
   new Intl.NumberFormat('fr-FR', { style: 'currency', currency: currency.toUpperCase() }).format(amount / 100);
@@ -123,7 +120,7 @@ export async function billingStatus(reader: StoreReader, op: { userId: string; w
     unlockedAt: site.selfServe?.unlockedAt ?? null,
     publishedVersion: site.published?.version ?? null,
     offer: deps.offer ? { ...deps.offer, price: formatMoney(deps.offer.amount, deps.offer.currency) } : null,
-    payments: { ready: Boolean(deps.provider && deps.offer), test: deps.provider ? !deps.provider.live : null, missing: [...(deps.offer ? [] : ['PIKLO_PAGE_PRICE_CENTS (tarif de la page, en centimes)']), ...(deps.paymentsMissing ?? [])] },
+    payments: { ready: Boolean(deps.provider && deps.offer), test: deps.provider ? !deps.provider.live : null, missing: [...(deps.offer ? [] : ['le prix de la page (Réglages de la plateforme, /admin/plateforme)']), ...(deps.paymentsMissing ?? [])] },
     lastPageOrder: page[0] ? orderView(page[0]) : null,
     domainOrders: orders.filter((o) => o.kind === 'domain').slice(0, 10).map(orderView),
     registrar: { ready: Boolean(deps.registrar && deps.provider), missing: [...(deps.registrarMissing ?? []), ...(deps.provider ? [] : ['paiement Stripe (voir plus haut)'])] },

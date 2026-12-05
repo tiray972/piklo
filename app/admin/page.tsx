@@ -6,6 +6,7 @@ import { listSites } from '@/platform/core/sites';
 import { listGrants } from '@/platform/auth/oauth';
 import { sharedWith, SHARE_PERMISSIONS } from '@/platform/core/access';
 import { AdminBar } from '@/platform/brand/Ugm';
+import { canEditSettings } from '@/platform/core/settings';
 import { AiConnect, AssistantsList, CopyButton, LogoutButton, SiteActions, WorkspacePicker, btnGhost, btnPrimary } from '@/platform/admin/client';
 
 export const dynamic = 'force-dynamic';
@@ -27,7 +28,7 @@ export default async function Admin() {
   const selfServe = op.tier === 'libre';
   const statusOf = (s: (typeof sites)[number]) => s.selfServe ? (s.selfServe.unlocked ? 'En ligne (payée)' : 'Brouillon privé') : STATUS[s.status];
   const locked = (s: (typeof sites)[number]) => Boolean(s.selfServe && !s.selfServe.unlocked);
-  return <><AdminBar><span className="hidden text-white/70 sm:inline">{op.workspaceName || op.workspaceId} · {op.name}</span><a className="rounded-md px-2 py-1 text-white/80 hover:bg-white/10 hover:text-white" href="/admin/connexion?suite=/admin">Changer de workspace</a><LogoutButton /></AdminBar>
+  return <><AdminBar><span className="hidden text-white/70 sm:inline">{op.workspaceName || op.workspaceId} · {op.name}</span>{canEditSettings(op) && <a className="rounded-md px-2 py-1 text-white/80 hover:bg-white/10 hover:text-white" href="/admin/plateforme">Réglages Piklo</a>}<a className="rounded-md px-2 py-1 text-white/80 hover:bg-white/10 hover:text-white" href="/admin/connexion?suite=/admin">Changer de workspace</a><LogoutButton /></AdminBar>
   <main className="mx-auto max-w-6xl space-y-8 px-4 py-8">
     <h1 className="text-2xl font-bold text-ugm-nuit">Tableau de bord</h1>
 
