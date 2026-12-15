@@ -23,7 +23,7 @@ const PALETTES: Array<{ name: string; primary: string; accent: string }> = [
   { name: 'Terre', primary: '#5c3d2e', accent: '#e07a5f' }, { name: 'Violet', primary: '#2e1065', accent: '#8b5cf6' },
 ];
 
-type Created = { siteId: string; slug: string; url: string; expiresAt: string | null };
+type Created = { warning?:string; siteId: string; slug: string; url: string; expiresAt: string | null };
 
 function Steps({ step }: { step: number }) {
   const names = ['Métier', 'Identité', 'Mise en ligne'];
@@ -32,7 +32,7 @@ function Steps({ step }: { step: number }) {
 
 export function Onboarding({ presets, canCreate, domainReady, selfServe = false }: { presets: Array<{ id: string; label: string }>; canCreate: boolean; domainReady: boolean; selfServe?: boolean }) {
   const [step, setStep] = useState(0);
-  const [form, setForm] = useState({ preset: '', name: '', palette: 0, kind: 'site' as 'site' | 'demo', expiresInDays: 14, accessCode: '', prospectRef: '' });
+  const [form, setForm] = useState({ preset: '', shop:false, brief:'', generate:false, name: '', palette: 0, kind: 'site' as 'site' | 'demo', expiresInDays: 14, accessCode: '', prospectRef: '' });
   const [state, setState] = useState<{ busy: boolean; error: string; created: Created | null }>({ busy: false, error: '', created: null });
   if (!canCreate) return <p className="text-sm text-neutral-500">Votre rôle permet de consulter les sites, pas d&apos;en créer.</p>;
 
@@ -42,7 +42,8 @@ export function Onboarding({ presets, canCreate, domainReady, selfServe = false 
       <p className="text-sm text-neutral-700">C&apos;est un <strong>brouillon privé</strong> : vous seul la voyez. Modifiez-la et prévisualisez-la autant que vous voulez ;
         quand elle vous plaît, « Débloquer et publier » affiche le prix et la met en ligne après le paiement.</p>
       <div className="flex flex-wrap gap-2">
-        <a className={btnPrimary} href={`/admin/sites/${state.created.siteId}`}>Personnaliser ma page</a>
+        <a className={btnGhost} href={`/admin/sites/${state.created.siteId}/apercu`}>Voir le résultat</a>{state.created.warning&&<p role="status">{state.created.warning}</p>}
+        <a className={btnPrimary} href={`/admin/sites/${state.created.siteId}`}>Personnaliser mon site</a>
         <a className={btnGhost} href="/admin">Retour au tableau de bord</a>
       </div>
     </div>;
@@ -68,7 +69,7 @@ export function Onboarding({ presets, canCreate, domainReady, selfServe = false 
     setState({ ...state, busy: true, error: '' });
     const p = PALETTES[form.palette];
     const body = {
-      preset: form.preset, name: form.name.trim(), kind: form.kind,
+      preset: form.preset, shop:form.shop, brief:form.brief, generate:form.generate, name: form.name.trim(), kind: form.kind,
       colors: { primary: p.primary || undefined, accent: p.accent || undefined },
       expiresInDays: form.expiresInDays, accessCode: form.accessCode || undefined, prospectRef: form.prospectRef || undefined,
     };
@@ -90,6 +91,13 @@ export function Onboarding({ presets, canCreate, domainReady, selfServe = false 
     {step === 1 && <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); if (form.name.trim()) setStep(2); }}>
       <div><label className={label} htmlFor="nom">Nom du site</label>
         <input id="nom" autoFocus className={`${input} text-lg`} required maxLength={80} placeholder="Ex. Boulangerie Martin" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
+       {selfServe&&<section className="space-y-3 rounded-xl border p-4">
+        <h2 className={label}>Que souhaitez-vous faire ?</h2>
+        <div className="grid gap-3 sm:grid-cols-2">{['Présenter mon activité','Vendre en ligne · test'].map((title,i)=><button type="button" className="rounded-lg border p-3 aria-pressed:bg-pink-100" key={title} aria-pressed={form.shop===!!i} onClick={()=>setForm({...form,shop:!!i})}>{title}</button>)}</div>
+        <label className={label}>Activité, ville, services et clientèle
+          <textarea className={input} value={form.brief} maxLength={1200} onChange={e=>setForm({...form,brief:e.target.value})} placeholder="Atelier de réparation de vélos à Antibes. Révisions et freins sur rendez-vous."/></label>
+        <label className="block text-sm"><input type="checkbox" checked={form.generate} onChange={e=>setForm({...form,generate:e.target.checked})}/> Préparer le titre, le texte d’introduction et la description SEO avec l’IA. Seuls le nom et cette description seront transmis à OpenAI. Ne saisissez aucune donnée confidentielle.</label>
+      </section>}
       <div><span className={label}>Couleurs</span><div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
         {PALETTES.map((p, i) => <button type="button" key={p.name} onClick={() => setForm({ ...form, palette: i })}
           className={`rounded-lg border-2 p-2 text-xs font-semibold ${form.palette === i ? 'border-ugm-nuit' : 'border-neutral-200'}`}>

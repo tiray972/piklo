@@ -1,3 +1,4 @@
+import {enabled} from '@/platform/core/studio';
 // Libre-service d'une landing : GET état (tarif, ce qu'il comprend, déblocage, commandes, adresse publique) ;
 // POST { action: 'page' } → paiement de la page (adresse du prestataire) ; { action: 'cancel', orderId } → paiement
 // annulé (la page reste privée) ; { action: 'quote', domain } → disponibilité et prix d'un domaine ;
@@ -32,7 +33,7 @@ export async function POST(request: Request, ctx: Ctx) {
     const body = await request.json().catch(() => ({})) as { action?: string; orderId?: string; domain?: string; contact?: unknown };
     const deps = await billingDeps(requestOrigin(request));
     switch (body.action) {
-      case 'page': return json(await startPageCheckout(getStore(), op, siteId, deps));
+      case 'page': if(enabled())throw new PlatformError('CONFLICT','Utilisez la formule par abonnement'); return json(await startPageCheckout(getStore(), op, siteId, deps));
       case 'cancel': return json(await cancelCheckout(getStore(), op, siteId, String(body.orderId ?? ''), deps));
       case 'quote': return json(await quoteDomain(getStore(), op, siteId, String(body.domain ?? ''), deps));
       case 'domain': return json(await startDomainCheckout(getStore(), op, siteId, { domain: String(body.domain ?? ''), contact: body.contact }, deps));

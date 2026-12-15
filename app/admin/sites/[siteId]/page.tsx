@@ -1,3 +1,4 @@
+import {StudioPanel} from '@/platform/admin/StudioPanel';
 // Édition d'un site : brouillon, aperçu, publication ; demandes « Je veux ce site » d'une démo.
 import { notFound, redirect } from 'next/navigation';
 import { adminSession } from '@/platform/auth/session';
@@ -42,6 +43,7 @@ export default async function SitePage(props: { params: Promise<{ siteId: string
       <h2 className="font-semibold">« Je veux ce site » ({interests.length})</h2>
       <ul>{interests.map((i) => <li key={i.id}>{new Date(i.at).toLocaleString('fr-FR')} — {i.name} &lt;{i.email}&gt;{i.message ? ` : ${i.message}` : ''}</li>)}</ul>
     </section>}
+    {detail.selfServe?.ownerUserId===op.userId&&!access.shared&&<StudioPanel id={siteId}/>}
     <SiteEditor capabilities={op.capabilities} site={{
       siteId: detail.siteId, name: detail.name, url, status: detail.status, selfServe: detail.selfServe ? { unlocked: detail.selfServe.unlocked } : null, publishedVersion: detail.publishedVersion,
       unpublishedChanges: detail.unpublishedChanges, draft: detail.draft, demo: detail.demo, draftRev: detail.draftRev, library: detail.library,

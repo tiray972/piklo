@@ -386,6 +386,7 @@ export async function deleteSite(store: PlatformStore, workspaceId: string, site
 // ─── Création ───────────────────────────────────────────────────────────────
 
 export interface CreateSiteInput {
+  shop?:boolean; brief?:string;
   /** Workspace (Nexus) qui possède le site. */
   workspaceId: string;
   createdBy: string;
@@ -433,7 +434,7 @@ export async function createSite(store: PlatformStore, input: CreateSiteInput, n
   return store.transaction(async (tx) => {
     const { slug, hostname } = await freeSlug(tx, name, base);
     const site: Site = {
-      siteId, workspaceId: input.workspaceId, slug, preset: { id: input.preset.id, version: input.preset.version },
+      siteId, ...(input.shop?{shop:true}:{}), ...(input.brief?{brief:input.brief}:{}), workspaceId: input.workspaceId, slug, preset: { id: input.preset.id, version: input.preset.version },
       status: input.kind === 'demo' ? 'demo' : 'active', locale: 'fr', modules, draft,
       published: input.kind === 'self' ? null : { version: 1, publishedAt: nowIso(now), content: draft },
       ...(input.kind === 'self' ? { selfServe: { ownerUserId: input.createdBy, unlockedAt: null } } : {}),
@@ -549,6 +550,8 @@ export type Resolution =
 
 /** Ce que le rendu public reçoit : jamais le brouillon, jamais la référence prospect ni l'id du workspace. */
 export interface PublicSite {
+  catalog?: import('./studio').Product[];
+  slug?:string;
   siteId: string;
   status: 'demo' | 'active';
   noindex: boolean;
@@ -567,7 +570,7 @@ export async function resolveHost(reader: StoreReader, rawHost: string, opts: { 
   const site = await reader.get<Site>('sites', domain.siteId);
   if (!site || !site.published || site.status === 'archived' || site.status === 'paused') return { kind: 'not_found' };
   // Landing en libre-service non payée : brouillon privé, même si une version publiée traînait.
-  if (site.selfServe && !site.selfServe.unlockedAt) return { kind: 'not_found' };
+  if (site.selfServe && (!site.selfServe.unlockedAt || (site.membership && (site.membership.until||0)*1000 <= (opts.now||new Date()).getTime()))) return { kind: 'not_found' };
   if (!domain.canonical) {
     const canonical = (await reader.find<Domain>('domains', 'siteId', site.siteId, 20)).find((d) => d.canonical && d.status === 'verified');
     if (canonical) return { kind: 'redirect', to: canonical.hostname };
@@ -584,6 +587,7 @@ export async function resolveHost(reader: StoreReader, rawHost: string, opts: { 
 export function toPublicSite(site: Site, content: SiteContent, version: number): PublicSite {
   return {
     siteId: site.siteId, status: site.status === 'demo' ? 'demo' : 'active', noindex: site.status === 'demo',
+    ...(site.shop&&site.catalog?.length?{catalog:site.catalog,slug:site.slug}:{}),
     content, version,
     modules: site.modules.filter((m) => m.enabled).map((m) => ({ id: m.id, settings: m.settings })),
   };

@@ -4,7 +4,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { appHosts, normalizeHost } from './platform/core/hosts';
 
 // Routes publiques du noyau ouvertes sur les sites (formulaires, intérêt d'une démo, visite, réservation SimplyMeet).
-const PUBLIC_API = new Set(['/api/platform/interest', '/api/platform/lead', '/api/platform/track', '/api/platform/booking']);
+const PUBLIC_API = new Set(['/api/platform/shop','/api/platform/interest', '/api/platform/lead', '/api/platform/track', '/api/platform/booking']);
 
 export function middleware(request: NextRequest) {
   const host = normalizeHost(request.headers.get('x-forwarded-host') || request.headers.get('host'));

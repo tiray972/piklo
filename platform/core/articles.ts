@@ -90,13 +90,14 @@ async function uniqueSlug(tx: StoreTx, siteId: string, wanted: string, selfId: s
 }
 
 /** Crée (sans `articleId`) ou modifie un article. Un nouvel article est un brouillon ; le statut change via `setArticleStatus`. */
-export async function saveArticle(store: PlatformStore, workspaceId: string, siteId: string, input: unknown, opts: { articleId?: string; by: string; now?: Date }) {
+export async function saveArticle(store: PlatformStore, workspaceId: string, siteId: string, input: unknown, opts: { articleId?: string; by: string; now?: Date; guard?:(tx:StoreTx,site:import("./types").Site)=>Promise<void>;publishGenerated?:boolean }) {
   const v = validate(input);
   const now = opts.now ?? new Date();
   return store.transaction(async (tx) => {
     const site = await siteOf(tx, workspaceId, siteId);
     if (site.status === 'archived') throw new PlatformError('CONFLICT', 'Site archivé');
     if (!site.modules.some((m) => m.id === 'blog' && m.enabled !== false)) throw new PlatformError('CONFLICT', 'Le module Blog n\'est pas activé sur ce site');
+    await opts.guard?.(tx,site);
     let current: SiteArticle | null = null;
     if (opts.articleId) {
       current = idOk(opts.articleId) ? await tx.get<SiteArticle>(COL(siteId), opts.articleId) : null;
@@ -114,6 +115,11 @@ export async function saveArticle(store: PlatformStore, workspaceId: string, sit
       ...(current?.publishedAt ? { publishedAt: current.publishedAt } : {}),
       createdBy: current?.createdBy ?? opts.by,
     }));
+    if(opts.guard&&opts.publishGenerated&&!current){
+      article.status='published';
+      article.publishedAt=nowIso(now);
+      emit(tx,{type:'article.published',workspaceId,siteId,data:{articleId:id}},now);
+    }
     tx.set(COL(siteId), id, article as unknown as Record<string, unknown>);
     return article;
   });
@@ -144,7 +150,7 @@ const toPublic = (a: SiteArticle): PublicArticle => JSON.parse(JSON.stringify({
 }));
 
 export async function publicArticles(reader: StoreReader, siteId: string, limit = 12): Promise<PublicArticle[]> {
-  const rows = await reader.find<SiteArticle>(COL(siteId), 'status', 'published', MAX_ARTICLES);
+  const rows = reader.latestPublished ? await reader.latestPublished<SiteArticle>(COL(siteId), Math.min(Math.max(limit,1),100)) : await reader.find<SiteArticle>(COL(siteId), 'status', 'published', MAX_ARTICLES);
   return rows.filter((a) => a.siteId === siteId)
     .sort((a, b) => String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')))
     .slice(0, Math.min(Math.max(limit, 1), 100)).map(toPublic);

@@ -59,7 +59,7 @@ export function UnlockPanel({ siteId, initial, back, orderId }: { siteId: string
   }
 
   if (view.unlocked) return <div className="space-y-5">
-    <p className="text-sm text-neutral-700">✓ Paiement confirmé{view.unlockedAt ? ` le ${new Date(view.unlockedAt).toLocaleDateString('fr-FR')}` : ''}. Votre page est publique{view.publishedVersion ? ` (version ${view.publishedVersion})` : ''}.
+    <p className="text-sm text-neutral-700">✓ Paiement confirmé{view.unlockedAt ? ` le ${new Date(view.unlockedAt).toLocaleDateString('fr-FR')}` : ''}. {view.publishedVersion ? `Votre site est en ligne (version ${view.publishedVersion}).` : 'Vérifiez puis publiez votre brouillon.'}
       Vous pouvez continuer à la modifier : « Publier » dans l&apos;éditeur met vos changements en ligne, sans repayer.</p>
     {view.publicUrl && <LiveLink url={view.publicUrl} />}
     <div className="flex flex-wrap gap-2">

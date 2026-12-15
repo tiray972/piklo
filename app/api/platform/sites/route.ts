@@ -1,3 +1,5 @@
+import {siteOf} from '@/platform/core/sites';
+import {fillHome} from '@/platform/core/editorial';
 // GET /api/platform/sites — sites du workspace de l'opérateur, puis pages de ses clients (lien « espace » ou partage
 // d'une page).
 // POST /api/platform/sites — créer un site depuis un preset : { preset, name, kind: 'demo'|'site', colors?: {primary,
@@ -26,6 +28,12 @@ export async function POST(request: Request) {
   if (!auth.ok) return denied(auth);
   try {
     const body = await request.json().catch(() => ({}));
-    return json(await createSite(getStore(), createInputFrom(body, auth.operator, sitesBaseHost())), 201);
+    const input=createInputFrom(body,auth.operator,sitesBaseHost());
+    const created=await createSite(getStore(),input);
+    if(input.kind==='self'&&body.generate===true){
+      try{await fillHome(getStore(),await siteOf(getStore(),input.workspaceId,created.siteId))}
+      catch{return json({...created,warning:'Le modèle est prêt. Rédaction IA indisponible ou description manquante. Vérifiez les textes avant publication.'},201)}
+    }
+    return json(created,201);
   } catch (error) { return fail(error); }
 }

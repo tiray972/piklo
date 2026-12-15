@@ -1,3 +1,4 @@
+import { Storefront } from './Storefront';
 /**
  * Rendu public d'une page de site (composants serveur). Le thème passe par des variables CSS et une feuille de style
  * commune (`pk-…`) : un design sur mesure = un autre thème, d'autres variantes ou d'autres sections, jamais une
@@ -576,7 +577,7 @@ export function LegalPage({ site, kind, ctx = {} }: { site: PublicSite; kind: ke
 
 export function SitePage({ site, page, articles, properties, query, ctx = {} }: { site: PublicSite; page: PageDef; articles: ArticleSummary[]; properties?: PublicProperty[]; query?: string; ctx?: RenderCtx }) {
   const data: SectionData = { articles, properties, query };
-  return <Shell site={site} ctx={ctx}>{page.sections.map((s, i) => <Section key={s.id} s={s} site={site} data={data} ctx={ctx} index={i} />)}{ctx.preview && <FocusSection />}</Shell>;
+  return <Shell site={site} ctx={ctx}>{page.sections.map((s, i) => <Section key={s.id} s={s} site={site} data={data} ctx={ctx} index={i} />)}{!page.path && <Storefront site={site} ctx={ctx} />}{ctx.preview && <FocusSection />}</Shell>;
 }
 
 /** Aperçu d'une seule section (bibliothèque de l'éditeur) : thème du site, sans en-tête ni pied de page. */

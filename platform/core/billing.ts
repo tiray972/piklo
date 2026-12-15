@@ -167,6 +167,7 @@ async function openCheckout(store: PlatformStore, order: Order, deps: BillingDep
 /** « Débloquer et publier » : commande + session de paiement. Ne débloque rien. */
 export async function startPageCheckout(store: PlatformStore, op: { userId: string; workspaceId: string; email?: string | null }, siteId: string, deps: BillingDeps) {
   const site = await ownedSelfServe(store, op, siteId);
+  if (site.membership) throw new PlatformError('CONFLICT','Ce site est géré par abonnement.');
   if (site.selfServe.unlockedAt) throw new PlatformError('CONFLICT', 'Cette page est déjà débloquée : publiez vos modifications sans repayer.');
   if (!deps.offer) throw new PlatformError('CONFLICT', 'Le tarif des pages n\'est pas encore configuré : le paiement est fermé.');
   if (!deps.provider) throw new PlatformError('CONFLICT', 'Le paiement n\'est pas encore configuré : rien ne peut être débité.');

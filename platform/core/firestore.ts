@@ -49,6 +49,20 @@ export function firestoreStore(config: FirestoreConfig, db: Firestore = getFires
 
   return {
     kind: 'firestore',
+    async dueJobs<T>(today:string,limit:number) {
+      const snap=await col('editorial').where('due','<=',today).orderBy('due').limit(limit).get();
+      return snap.docs.map(d=>d.data() as T);
+    },
+    async latestPublished<T>(c: Collection,limit:number) {
+      try {
+        const snap=await col(c).where('status','==','published').orderBy('publishedAt','desc').limit(limit).get();
+        return snap.docs.map(d=>d.data() as T);
+      } catch(error) {
+        if((error as {code?:number}).code!==9)throw error;
+        const snap=await query(c,'status','published',300).get();
+        return snap.docs.map(d=>d.data() as T);
+      }
+    },
     async get<T>(c: Collection, id: string) {
       const snap = await col(c).doc(id).get();
       return (snap.exists ? (snap.data() as T) : null);

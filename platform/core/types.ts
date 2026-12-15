@@ -80,6 +80,11 @@ export interface ModuleConfig {
 }
 
 export interface Site {
+  membership?: import('./studio').Membership;
+  shop?: boolean;
+  catalog?: import('./studio').Product[];
+  brief?: string;
+
   /** Identifiant stable : il ne change pas entre démo et site payant. */
   siteId: string;
   workspaceId: string;

@@ -15,7 +15,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 
 export const COLLECTIONS = [
-  'sites', 'domains', 'demos', 'interests', 'events', 'workspaces', 'orders', 'shares', 'settings', 'links', 'invites', 'agency_requests',
+  'usage','editorial','sites', 'domains', 'demos', 'interests', 'events', 'workspaces', 'orders', 'shares', 'settings', 'links', 'invites', 'agency_requests',
   'oauth_clients', 'oauth_codes', 'oauth_grants', 'oauth_tokens',
 ] as const;
 export type RootCollection = (typeof COLLECTIONS)[number];
@@ -25,7 +25,7 @@ export type RootCollection = (typeof COLLECTIONS)[number];
  * Le cloisonnement vient du chemin : une requête sur un site ne peut pas renvoyer les données d'un autre, même avec le
  * SDK Admin et même si un filtre est oublié.
  */
-export const SITE_COLLECTIONS = ['properties', 'articles', 'leads', 'private', 'media'] as const;
+export const SITE_COLLECTIONS = ['properties', 'articles', 'leads', 'private', 'media', 'sales'] as const;
 export type SiteCollection = (typeof SITE_COLLECTIONS)[number];
 export type ScopedCollection = `sites/${string}/${SiteCollection}`;
 export type Collection = RootCollection | ScopedCollection;
@@ -48,6 +48,9 @@ export type Doc = Record<string, unknown>;
 export type FieldValue = string | number | boolean | null;
 
 export interface StoreReader {
+  dueJobs?<T>(today:string,limit:number):Promise<T[]>;
+  latestPublished?<T>(col: Collection,limit:number):Promise<T[]>;
+
   get<T = Doc>(col: Collection, id: string): Promise<T | null>;
   /** Documents dont `field` vaut `value` (égalité simple : aucun index composite nécessaire). */
   find<T = Doc>(col: Collection, field: string, value: FieldValue, limit?: number): Promise<T[]>;
