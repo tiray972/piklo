@@ -1,8 +1,9 @@
 // GET /api/platform/sites/<siteId> — détail (brouillon, adresses, état) ; DELETE — archiver (le site n'est plus servi) ;
 // POST { action: 'restore' } — restaurer un site archivé ; { action: 'delete', confirmName } — supprimer définitivement ;
-// { action: 'duplicate', name, kind } — dupliquer (droit « edit ») ; { action: 'slug', slug } — changer l'adresse /s/<slug>.
+// { action: 'duplicate', name, kind } — dupliquer (droit « edit ») ; { action: 'slug', slug } — changer l'adresse /s/<slug> ;
+// { action: 'demo', code?: string | null, extendDays? } — lien de la démo : changer ou retirer le code, prolonger.
 import { getStore, isSelfServeOperator, operatorFor, sitesBaseHost } from '@/platform/server';
-import { archiveSite, changeSlug, deleteSite, duplicateSite, getSiteDetail, restoreSite } from '@/platform/core/sites';
+import { archiveSite, changeSlug, deleteSite, duplicateSite, getSiteDetail, restoreSite, updateDemoLink } from '@/platform/core/sites';
 import { can } from '@/platform/auth/nexus';
 import { listDomains, vercelFromEnv } from '@/platform/core/domains';
 import { appHosts } from '@/platform/core/hosts';
@@ -30,7 +31,7 @@ export async function POST(request: Request, ctx: Ctx) {
   try {
     const { siteId } = await ctx.params;
     const op = auth.operator;
-    const body = await request.json().catch(() => ({})) as { action?: string; confirmName?: string; name?: string; kind?: string; slug?: string };
+    const body = await request.json().catch(() => ({})) as { action?: string; confirmName?: string; name?: string; kind?: string; slug?: string; code?: string | null; extendDays?: number };
     if (body.action === 'duplicate') {
       // Client en libre-service : la copie est une nouvelle landing en brouillon privé (à débloquer à son tour).
       const kind = isSelfServeOperator(op) ? 'self' : body.kind === 'site' && can(op, 'publish') ? 'site' : 'demo';
@@ -45,7 +46,11 @@ export async function POST(request: Request, ctx: Ctx) {
       for (const d of own) await vercel!.remove(d.hostname).catch((e) => console.error('[site] retrait du domaine', d.hostname, e));
       return json(out);
     }
+    if (body.action === 'demo') return json(await updateDemoLink(getStore(), op.workspaceId, siteId, {
+      ...(body.code !== undefined ? { code: body.code === null ? null : String(body.code) } : {}),
+      ...(body.extendDays !== undefined ? { extendDays: Number(body.extendDays) } : {}),
+    }));
     if (body.action === 'slug') return json(await changeSlug(getStore(), op.workspaceId, siteId, String(body.slug ?? ''), sitesBaseHost()));
-    throw new PlatformError('INVALID', 'Action inconnue (duplicate, slug, restore ou delete)');
+    throw new PlatformError('INVALID', 'Action inconnue (duplicate, slug, demo, restore ou delete)');
   } catch (error) { return fail(error); }
 }

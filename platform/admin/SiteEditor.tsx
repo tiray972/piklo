@@ -388,7 +388,7 @@ export function SiteEditor({ site, capabilities }: { site: EditorSite; capabilit
       <span className="text-sm text-neutral-600" role="status">{saveState}</span>
       {conflict && <button className={btnGhost} onClick={() => void reload()}>Recharger le brouillon</button>}
       <span className="ml-auto flex flex-wrap items-center gap-2">
-        <a className={btnGhost} href={`/admin/sites/${site.siteId}/apercu/${page.path}`} target="_blank" rel="noreferrer" title="Aperçu du brouillon enregistré, en plein écran">Aperçu ↗</a>
+        <a className={btnGhost} href={`/admin/sites/${site.siteId}/apercu/${page.path}`} target="_blank" rel="noreferrer" title="Aperçu du brouillon enregistré, réservé à votre compte : pour un prospect, utilisez « Lien à envoyer au prospect »">Aperçu privé ↗</a>
         {site.url && <><a className={btnGhost} href={site.url} target="_blank" rel="noreferrer">Voir en ligne</a><CopyButton text={site.url} /></>}
         {canPublish && (locked
           ? <a className={btnPrimary} href={`/admin/sites/${site.siteId}/publier`} onClick={async (e) => { if (dirty) { e.preventDefault(); if (await save(draft, rev)) window.location.assign(`/admin/sites/${site.siteId}/publier`); } }}>🔓 Débloquer et publier</a>

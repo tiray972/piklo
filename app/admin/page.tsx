@@ -65,13 +65,13 @@ export default async function Admin() {
             <div className="min-w-0">
               <a className="font-semibold hover:underline" href={`/admin/sites/${s.siteId}`}>{s.name}</a>
               <p className="text-xs text-neutral-500">{statusOf(s)}{s.demo ? ` · ${s.demo.expired ? 'expirée' : `jusqu'au ${new Date(s.demo.expiresAt).toLocaleDateString('fr-FR')}`}` : ''} · {s.preset} · version {s.publishedVersion ?? '—'}{s.unpublishedChanges ? ' · brouillon non publié' : ''}</p>
-              {s.status !== 'archived' && !locked(s) && <a className="block break-all text-sm text-ugm-violet hover:underline" href={`/s/${s.slug}`} target="_blank" rel="noreferrer">/s/{s.slug}</a>}
+              {s.status !== 'archived' && !locked(s) && <a className="block break-all text-sm text-ugm-violet hover:underline" href={`/s/${s.slug}${s.demo?.code ? `?code=${encodeURIComponent(s.demo.code)}` : ''}`} target="_blank" rel="noreferrer">/s/{s.slug}</a>}
               {s.url && !s.selfServe && <span className="block break-all text-xs text-neutral-500">{s.url}</span>}
             </div>
             <div className="flex flex-wrap gap-2">{s.url && !s.selfServe && <CopyButton text={s.url}>Copier le sous-domaine</CopyButton>}
               {locked(s) ? <a className={btnGhost} href={`/admin/sites/${s.siteId}/publier`}>🔓 Débloquer et publier</a>
                 : s.selfServe ? <a className={btnGhost} href={`/admin/sites/${s.siteId}/publier`}>Lien public</a>
-                : <a className={btnGhost} href={`/s/${s.slug}`} target="_blank" rel="noreferrer">Voir</a>}<a className={btnGhost} href={`/admin/sites/${s.siteId}`}>Modifier</a>{op.capabilities.includes('edit') && <SiteActions siteId={s.siteId} name={s.name} archived={false} canPublish={canPublish} />}</div>
+                : <a className={btnGhost} href={`/s/${s.slug}${s.demo?.code ? `?code=${encodeURIComponent(s.demo.code)}` : ''}`} target="_blank" rel="noreferrer">Voir</a>}<a className={btnGhost} href={`/admin/sites/${s.siteId}`}>Modifier</a>{op.capabilities.includes('edit') && <SiteActions siteId={s.siteId} name={s.name} archived={false} canPublish={canPublish} />}</div>
           </li>)}
         </ul>}
     </section>

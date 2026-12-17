@@ -78,7 +78,8 @@ describe('serveur MCP', () => {
     expect(a).toMatchObject({ ok: true, preset: 'artisan', published: true, liveUrl: 'https://app.piklo.test/s/plomberie-durand' });
     expect(a.emailLine).toContain('https://app.piklo.test/s/plomberie-durand');
     expect(b).toMatchObject({ ok: true, preset: 'salon' });
-    expect(b.emailLine).toContain('code d\'accès : elise');
+    expect(b.emailLine).toContain('https://app.piklo.test/s/salon-elise?code=elise'); // lien direct, code inclus
+    expect(b.emailLine).toContain('code d\'accès si demandé : elise');
     const pub = await resolveHost(store, 'plomberie-durand.piklo.test');
     expect(pub.kind).toBe('site');
     if (pub.kind !== 'site') return;

@@ -4,6 +4,7 @@
  * par le back-office (/admin/prospection). La fiche prospect (e-mail, référence CRM) reste côté serveur : jamais
  * affichée sur la page.
  */
+import { demoShareUrl } from './core/demo-link';
 import { can, type Operator } from './auth/nexus';
 import { PlatformError, type PlatformStore } from './core/store';
 import { createSite, editDraft, publish } from './core/sites';
@@ -154,7 +155,8 @@ export async function createProspectLandings(deps: ProspectDeps, prospects: Pros
       const liveUrl = `${deps.appOrigin.replace(/\/$/, '')}/s/${created.slug}`;
       results.push({
         company, ok: true, siteId: created.siteId, slug: created.slug, preset, liveUrl, url: created.url, expiresAt: created.expiresAt, published,
-        emailLine: `J'ai préparé une maquette de site pour ${company} : ${liveUrl}${p.accessCode ? ` (code d'accès : ${p.accessCode})` : ''}`,
+        // Lien direct : le code voyage dans l'adresse (?code=), le prospect n'a rien à saisir ; il reste rappelé au cas où.
+        emailLine: `J'ai préparé une maquette de site pour ${company} : ${p.accessCode ? demoShareUrl(liveUrl, p.accessCode) : liveUrl}${p.accessCode ? ` (code d'accès si demandé : ${p.accessCode})` : ''}`,
       });
     } catch (error) {
       results.push({ company, ok: false, error: error instanceof PlatformError ? error.message : 'Erreur interne' });

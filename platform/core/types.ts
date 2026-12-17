@@ -173,6 +173,9 @@ export interface Demo {
   prospectRef: string | null;
   /** Mot de passe d'aperçu (haché) ; null = lien public non indexé. */
   accessCodeHash: string | null;
+  /** Le même code en clair, pour l'agence seulement (à recopier dans le message au prospect). Serveur uniquement :
+   *  jamais servi au public. Absent pour les démos créées avant le 17/12/2026 (seul le hachage existait). */
+  accessCode?: string | null;
   archivedAt: string | null;
   /** Coordonnées du prospect (landing de démarchage). Serveur uniquement. */
   prospect?: ProspectContact;

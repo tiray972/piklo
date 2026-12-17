@@ -3,6 +3,7 @@
  * thème, pages) et publie — dans le workspace de l'opérateur, avec ses droits (lecture / édition / publication).
  * Un serveur est construit par requête (sans état). Annotations `readOnlyHint` sur CHAQUE outil (exigé par ChatGPT).
  */
+import { demoShareUrl } from '../core/demo-link';
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { can, type Capability, type Operator } from '../auth/nexus';
@@ -163,7 +164,11 @@ export function buildMcpServer(operator: Operator, deps: McpDeps) {
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   }, (input) => run('edit', async () => {
     const out = await createSite(deps.store, createInputFrom(input as Record<string, unknown>, operator, deps.baseHost));
-    return selfServe ? { ...out, url: null, private: true, previewUrl: previewUrl(out.siteId, ''), unlockUrl: `${origin}/admin/sites/${out.siteId}/publier` } : out;
+    if (selfServe) return { ...out, url: null, private: true, previewUrl: previewUrl(out.siteId, ''), unlockUrl: `${origin}/admin/sites/${out.siteId}/publier` };
+    // Démo : lien à envoyer au prospect, code d'accès inclus (les liens d'aperçu de l'admin ne s'ouvrent pas sans compte).
+    return out.status === 'demo'
+      ? { ...out, shareUrl: demoShareUrl(`${origin}/s/${out.slug}`, typeof input.accessCode === 'string' ? input.accessCode.trim() || null : null), note: 'Envoyer shareUrl au prospect ; previewUrl et les liens /admin sont réservés à l\'agence.' }
+      : out;
   }));
 
   server.registerTool('update_section', {

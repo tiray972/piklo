@@ -153,7 +153,8 @@ export interface SiteSummary {
   publishedVersion: number | null;
   unpublishedChanges: boolean;
   updatedAt: string;
-  demo: { expiresAt: string; expired: boolean; accessCode: boolean } | null;
+  /** `code` : le code d'accès en clair (agence seulement) ; null si aucun code ou code ancien illisible. */
+  demo: { expiresAt: string; expired: boolean; accessCode: boolean; code: string | null } | null;
   /** Landing en libre-service : débloquée (payée) ou brouillon privé ; null pour un site de l'agence. */
   selfServe: { unlocked: boolean; ownerUserId: string } | null;
 }
@@ -172,7 +173,7 @@ async function summarize(reader: StoreReader, site: Site, now: Date): Promise<Si
     publishedVersion: site.published?.version ?? null,
     unpublishedChanges: !site.published || !sameContent(site.draft, site.published.content),
     updatedAt: site.updatedAt,
-    demo: demo ? { expiresAt: demo.expiresAt, expired: Boolean(demo.archivedAt) || Date.parse(demo.expiresAt) <= now.getTime(), accessCode: Boolean(demo.accessCodeHash) } : null,
+    demo: demo ? { expiresAt: demo.expiresAt, expired: Boolean(demo.archivedAt) || Date.parse(demo.expiresAt) <= now.getTime(), accessCode: Boolean(demo.accessCodeHash), code: demo.accessCodeHash ? demo.accessCode ?? null : null } : null,
     selfServe: site.selfServe ? { unlocked: Boolean(site.selfServe.unlockedAt), ownerUserId: site.selfServe.ownerUserId } : null,
   };
 }
@@ -449,6 +450,7 @@ export async function createSite(store: PlatformStore, input: CreateSiteInput, n
         siteId, createdBy: input.createdBy, createdAt: nowIso(now), expiresAt,
         prospectRef: input.prospectRef ? String(input.prospectRef).slice(0, 120) : null,
         accessCodeHash: input.accessCode ? hashCode(input.accessCode) : null,
+        accessCode: input.accessCode ? input.accessCode : null,
         archivedAt: null,
       };
       tx.set('demos', siteId, demo as unknown as Record<string, unknown>);
@@ -544,7 +546,7 @@ export async function recordInterest(store: PlatformStore, siteId: string, input
 export type Resolution =
   | { kind: 'not_found' }
   | { kind: 'expired'; siteName: string }
-  | { kind: 'locked'; siteId: string }
+  | { kind: 'locked'; siteId: string; wrongCode?: boolean }
   | { kind: 'redirect'; to: string }
   | { kind: 'site'; site: PublicSite };
 
@@ -558,6 +560,40 @@ export interface PublicSite {
   content: SiteContent;
   modules: { id: string; settings: Record<string, unknown> }[];
   version: number;
+}
+
+/** Code d'accès d'une démo : 3 à 64 caractères imprimables, espaces de bord retirés. */
+export function cleanAccessCode(raw: unknown): string {
+  const code = String(raw ?? '').trim();
+  if (code.length < 3 || code.length > 64 || /[\u0000-\u001f\u007f]/.test(code)) throw new PlatformError('INVALID', 'Code d\'accès : 3 à 64 caractères');
+  return code;
+}
+
+/**
+ * Lien de la démo pour l'agence : changer le code (`code`, une chaîne), le retirer (`code: null`), prolonger
+ * (`extendDays`, depuis la date la plus tardive entre maintenant et l'échéance, 90 jours au plus devant soi).
+ * Démo du workspace seulement ; une démo activée ou archivée ne bouge plus.
+ */
+export async function updateDemoLink(store: PlatformStore, workspaceId: string, siteId: string, input: { code?: string | null; extendDays?: number }, now = new Date()) {
+  return store.transaction(async (tx) => {
+    const site = await siteOf(tx, workspaceId, siteId);
+    const demo = site.status === 'demo' ? await tx.get<Demo>('demos', siteId) : null;
+    if (!demo || demo.archivedAt) throw new PlatformError('CONFLICT', 'Ce site n\'est pas une démo en cours');
+    const next: Demo = { ...demo };
+    if (input.code !== undefined) {
+      const code = input.code === null ? null : cleanAccessCode(input.code);
+      next.accessCodeHash = code ? hashCode(code) : null;
+      next.accessCode = code;
+    }
+    if (input.extendDays !== undefined) {
+      const days = Math.round(Number(input.extendDays));
+      if (!Number.isFinite(days) || days < 1 || days > 90) throw new PlatformError('INVALID', 'Prolongation : 1 à 90 jours');
+      const from = Math.max(now.getTime(), Date.parse(demo.expiresAt) || 0);
+      next.expiresAt = new Date(Math.min(from + days * 86_400_000, now.getTime() + 90 * 86_400_000)).toISOString();
+    }
+    tx.set('demos', siteId, next as unknown as Record<string, unknown>);
+    return { expiresAt: next.expiresAt, accessCode: Boolean(next.accessCodeHash), code: next.accessCode ?? null };
+  });
 }
 
 /** Lit seulement le domaine, le site et (démo) sa fiche de démo. */
@@ -578,7 +614,7 @@ export async function resolveHost(reader: StoreReader, rawHost: string, opts: { 
   if (site.status === 'demo') {
     const demo = await reader.get<Demo>('demos', site.siteId);
     if (!demo || demo.archivedAt || Date.parse(demo.expiresAt) <= now.getTime()) return { kind: 'expired', siteName: site.published.content.name };
-    if (demo.accessCodeHash && (!opts.accessCode || hashCode(opts.accessCode) !== demo.accessCodeHash)) return { kind: 'locked', siteId: site.siteId };
+    if (demo.accessCodeHash && (!opts.accessCode || (hashCode(opts.accessCode) !== demo.accessCodeHash && hashCode(opts.accessCode.trim()) !== demo.accessCodeHash))) return { kind: 'locked', siteId: site.siteId, wrongCode: Boolean(opts.accessCode) };
   }
   return { kind: 'site', site: toPublicSite(site, site.published.content, site.published.version) };
 }

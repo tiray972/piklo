@@ -72,7 +72,8 @@ Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE
 | `/s/<slug>/…` | Site servi sur l'application, tout de suite (non indexé) |
 | `/admin/sites/<id>` | Éditeur visuel en 3 colonnes : pages et sections, canevas (textes modifiés dans la page, glisser-déposer), réglages ; publication, activation, archivage |
 | `/admin/sites/<id>/canevas?p=…` | Canevas de l'éditeur (iframe chargée une fois, pilotée par messages ; brouillon rendu dans le navigateur) |
-| `/admin/sites/<id>/apercu/…` | Aperçu serveur du brouillon enregistré, en plein écran |
+| `/admin/sites/<id>/apercu/…` | Aperçu **privé** du brouillon enregistré, en plein écran (connexion requise : ne jamais l'envoyer à un prospect) |
+| `/admin/sites/<id>` (démo) | Bloc « Lien à envoyer au prospect » (`platform/admin/DemoShare.tsx`) : lien public `/s/<slug>` avec le code inclus (`?code=`), message prêt à copier, code lisible, changer / retirer le code, prolonger de 14 jours (90 jours au plus). Un lien `?code=` est gardé en cookie par le middleware : les autres pages de la démo s'ouvrent sans le redemander |
 | `/admin/sites/<id>/section?type=…` ou `?lib=…` | Aperçu d'une section (exemple ou section enregistrée) avant insertion |
 | `/admin/sites/<id>/articles` | Blog du site : écrire, publier, retirer, archiver ; activer le blog |
 | `/admin/sites/<id>/reglages` | Adresse `/s/<slug>`, domaines propres (DNS, vérification, HTTPS), connexion au CRM en un clic, pack métier ; libre-service : « Adresse de votre page » (3 choix) et « Accès des agences à cette page » (propriétaire seul, exceptions au lien) ; agence : « Transférer au client » |
@@ -125,7 +126,7 @@ jamais paiements, domaines, CRM, pack ni accès ; projet d'un autre client = 404
 
 `piklo_sites/{siteId}/{properties,articles,leads,private,media}` (données d'un site, cloisonnées par le chemin ; `media` = images en base64, 650 Ko au plus),
 `piklo_sites/{siteId}` (workspaceId, slug, status, preset, modules, draft, draftRev, library, published), `piklo_domains/{hôte}`
-(siteId, status pending|verified, canonical), `piklo_demos/{siteId}` (expiration, code d'accès haché, référence et coordonnées du prospect, visites — jamais
+(siteId, status pending|verified, canonical), `piklo_demos/{siteId}` (expiration, code d'accès haché + en clair pour l'agence depuis le 17/12/2026, référence et coordonnées du prospect, visites — jamais
 publics), `piklo_workspaces/{ws}` (clé du suivi des landings, automatisations installées), `piklo_interests`, `piklo_events`, `piklo_oauth_{clients,codes,grants,tokens}` (jetons hachés),
 `piklo_orders` (paiements du libre-service : page ou domaine, statut, montant, session Stripe), `piklo_shares/{siteId}__{workspace}`
 (accès d'une agence à une page, exception au lien), `piklo_settings/platform` (réglages de la plateforme), `piklo_links/{client}__{agence}`

@@ -45,8 +45,15 @@ export async function PublicRoute(req: PublicRequest) {
     return <main style={{ fontFamily: 'sans-serif', padding: 40, textAlign: 'center' }}><h1>Cette démonstration a expiré</h1><p>{resolution.siteName}</p></main>;
   }
   if (resolution.kind === 'locked') {
-    return <main style={{ fontFamily: 'sans-serif', padding: 40, textAlign: 'center' }}><h1>Aperçu confidentiel</h1>
-      <form method="get"><input name="code" placeholder="Code d'accès" style={{ padding: 8 }} /> <button type="submit">Voir</button></form></main>;
+    return <main style={{ fontFamily: 'system-ui, sans-serif', padding: '64px 24px', maxWidth: 480, margin: '0 auto', textAlign: 'center', color: '#111' }}>
+      <h1 style={{ fontSize: 26, marginBottom: 8 }}>Maquette confidentielle</h1>
+      <p style={{ color: '#555', lineHeight: 1.5 }}>Cette maquette a été préparée pour vous. Saisissez le code d&apos;accès indiqué dans le message qui vous a transmis ce lien.</p>
+      {resolution.wrongCode && <p role="alert" style={{ color: '#b42318', fontWeight: 600 }}>Ce code ne correspond pas. Vérifiez-le (majuscules comprises) et réessayez.</p>}
+      <form method="get" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center', marginTop: 20 }}>
+        <label htmlFor="piklo-code" style={{ position: 'absolute', left: -9999 }}>Code d&apos;accès</label>
+        <input id="piklo-code" name="code" autoComplete="off" autoFocus placeholder="Code d'accès" style={{ padding: '10px 12px', border: '1px solid #ccc', borderRadius: 8, fontSize: 16 }} />
+        <button type="submit" style={{ padding: '10px 18px', borderRadius: 8, border: 0, background: '#111', color: '#fff', fontWeight: 600, fontSize: 16 }}>Voir la maquette</button>
+      </form></main>;
   }
   const site = resolution.site;
   const blog = site.modules.find((m) => m.id === 'blog');

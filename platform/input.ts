@@ -24,6 +24,6 @@ export function createInputFrom(body: Record<string, unknown>, operator: Operato
     workspaceId: operator.workspaceId, createdBy: operator.userId, shop:kind==="self" && body.shop===true, brief: String(body.brief||"").trim().slice(0,1200), preset, name, theme, kind, baseHost,
     prospectRef: kind === 'demo' && body.prospectRef ? String(body.prospectRef).slice(0, 120) : null,
     expiresInDays: Number(body.expiresInDays) || 14,
-    accessCode: kind === 'demo' && body.accessCode ? String(body.accessCode).slice(0, 64) : null,
+    accessCode: kind === 'demo' && body.accessCode ? String(body.accessCode).trim().slice(0, 64) || null : null,
   };
 }
