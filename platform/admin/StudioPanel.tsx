@@ -2,9 +2,12 @@
 import React, { useEffect, useState } from 'react';
 import { api, btnPrimary, btnGhost, input } from './client';
 import type { Membership, Sale, Product } from '../core/studio';
+import { OFFERS, offerPrice, type Offer } from '../core/offers';
 import type { Editorial } from '../core/editorial';
 type State = {
   payments: boolean;
+  live?: boolean;
+  offers?: Offer[];
   ai: boolean;
   brief?: string;
   shop: boolean;
@@ -83,25 +86,28 @@ export function StudioPanel({ id, billing = false }: { id: string; billing?: boo
       {busy && <p role="status">Traitement en cours…</p>}
       {billing ? (
         <>
-          <h2 className="text-xl font-bold">Abonnement par site · test Stripe</h2>
+          <h2 className="text-xl font-bold">{(state.offers?.length || 0) > 1 ? 'Choisissez votre formule' : 'Votre formule'}</h2>
           <p>
-            Abonnements mensuels avec renouvellement automatique. Gérez la résiliation depuis le portail. Les
-            contenus IA sont générés en texte seul.
+            Paiement sécurisé par carte. Les frais de mise en place éventuels sont payés une fois avec le premier mois,
+            puis la mensualité se renouvelle automatiquement ; résiliation depuis le portail. Les contenus IA sont
+            générés en texte seul.
           </p>
+          {!state.live && (
+            <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              Mode test : aucun vrai paiement (carte de test Stripe 4242 4242 4242 4242).
+            </p>
+          )}
           {m?.status === 'pending' && (
             <p role="status">
               Paiement en attente. Reprenez la même formule ou attendez l’expiration de la session pour
               changer de tarif.
             </p>
           )}
-          <p>
-            Toutes les pages et le blog manuel sont inclus. Domaine et publicité en supplément. Aucun débit
-            réel.
-          </p>
+          <p>Toutes les pages et le blog manuel sont inclus. Nom de domaine et budget publicitaire en supplément.</p>
           {m?.subscription && !['canceled', 'incomplete_expired'].includes(m.status) ? (
             <>
               <p>
-                {m.plan} · {m.status === 'active' ? 'Abonnement actif' : m.status}
+                {OFFERS[m.plan]?.label ?? m.plan} · {m.status === 'active' ? 'Abonnement actif' : m.status}
               </p>
               <button className={btnPrimary} onClick={() => act('portal')}>
                 Gérer ma formule et mes factures
@@ -109,29 +115,25 @@ export function StudioPanel({ id, billing = false }: { id: string; billing?: boo
             </>
           ) : (
             <div className="grid gap-3 sm:grid-cols-3">
-              {[
-                ['site', 'Site', '19', 'Blog manuel'],
-                ['ia', 'Site + IA', '39', '2 articles par mois'],
-                ['studio', 'Studio', '69', '6 articles par mois'],
-              ].map(([key, title, price, copy]) => (
+              {(state.offers ?? (['site', 'ia', 'studio'] as Offer[])).map((key) => (
                 <button
                   key={key}
                   className="rounded-xl border p-4 text-left hover:border-pink-500 disabled:opacity-50"
-                  disabled={!state.payments || (key !== 'site' && !state.ai)}
+                  disabled={!state.payments || (OFFERS[key].articles > 0 && !state.ai)}
                   onClick={() => {
                     if (
                       confirm(
-                        'Avez-vous vérifié les textes d’exemple, avis, chiffres, prix, horaires et coordonnées ? La confirmation du paiement test publiera cette version.',
+                        'Avez-vous vérifié les textes d’exemple, avis, chiffres, prix, horaires et coordonnées ? La confirmation du paiement publiera cette version.',
                       )
                     )
                       act('subscribe', { plan: key, reviewed: true });
                   }}
                 >
-                  <b>{title}</b>
-                  <span className="my-2 block text-xl">{price} € HT/mois</span>
-                  {copy}
+                  <b>{OFFERS[key].label}</b>
+                  <span className="my-2 block text-xl">{offerPrice(key)}</span>
+                  {OFFERS[key].detail}
                   <br />
-                  Tester le paiement →
+                  {state.live ? 'Payer et publier →' : 'Tester le paiement →'}
                 </button>
               ))}
             </div>

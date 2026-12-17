@@ -8,6 +8,7 @@ import { normalizeHost, slugify } from './hosts';
 import { MODULES, SECTION_MODULE, validateModuleSettings, validateSection, type SectionType } from './registry';
 import { validateStyle } from './style';
 import { PlatformError, SITE_COLLECTIONS, siteCol, type PlatformStore, type StoreReader, type StoreTx } from './store';
+import { isOffer } from './offers';
 import type { Demo, DemoInterest, Domain, ModuleConfig, PageDef, PlatformEvent, Site, SiteContent } from './types';
 import type { Preset } from '../presets';
 
@@ -201,6 +202,7 @@ export async function getSiteDetail(reader: StoreReader, workspaceId: string, si
     modules: site.modules.map((m) => ({ id: m.id, enabled: m.enabled })),
     domains: domains.map((d) => ({ hostname: d.hostname, status: d.status, canonical: d.canonical })),
     prospectRef: demo?.prospectRef ?? null,
+    offer: site.offer ?? null,
   };
 }
 
@@ -576,6 +578,20 @@ export function cleanAccessCode(raw: unknown): string {
  * (`extendDays`, depuis la date la plus tardive entre maintenant et l'échéance, 90 jours au plus devant soi).
  * Démo du workspace seulement ; une démo activée ou archivée ne bouge plus.
  */
+/**
+ * Offre que le client paiera pour ce site (grille ./offers.ts), fixée par l'agence avant l'envoi ; null = le client
+ * choisit une formule Piklo. Impossible une fois l'abonnement souscrit (à changer depuis le portail).
+ */
+export async function setSiteOffer(store: PlatformStore, workspaceId: string, siteId: string, offer: unknown, now = new Date()) {
+  if (offer !== null && !isOffer(offer)) throw new PlatformError('INVALID', 'Offre inconnue');
+  return store.transaction(async (tx) => {
+    const site = await siteOf(tx, workspaceId, siteId);
+    if (site.membership?.subscription || site.selfServe?.unlockedAt) throw new PlatformError('CONFLICT', 'Le client a déjà payé : la formule se change depuis son portail.');
+    tx.set('sites', siteId, { ...site, offer, updatedAt: now.toISOString() } as unknown as Record<string, unknown>);
+    return { offer };
+  });
+}
+
 export async function updateDemoLink(store: PlatformStore, workspaceId: string, siteId: string, input: { code?: string | null; extendDays?: number; checkout?: { enabled: boolean; by: string; byName: string } }, now = new Date()) {
   return store.transaction(async (tx) => {
     const site = await siteOf(tx, workspaceId, siteId);

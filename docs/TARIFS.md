@@ -14,8 +14,9 @@ Prix par site et par mois, sans frais de création. Une seule formule par site.
 | Piklo Site + IA | 39 € | Site + jusqu'à 2 articles IA par mois |
 | Piklo Studio | 69 € | Site + jusqu'à 6 articles IA par mois au total |
 
-Les trois prix existent dans Stripe (circuit d'abonnement nexus-core, `PIKLO_PRICE_SITE/IA/STUDIO`, aujourd'hui en
-mode test seulement : `docs/PIKLO-NEXUS-STUDIO.md`). Vérifier que la formule est ouverte et ses fonctions actives avant
+Les trois prix existent dans Stripe (circuit d'abonnement nexus-core, `PIKLO_PRICE_SITE/IA/STUDIO` ; réel seulement
+avec `PIKLO_LIVE=1` : `docs/PIKLO-NEXUS-STUDIO.md`). Payables en ligne aujourd'hui : les trois formules Piklo, la
+landing UGM et le site vitrine UGM (catalogue `platform/core/offers.ts`, identique à nexus-core). Le reste : sur devis. Vérifier que la formule est ouverte et ses fonctions actives avant
 de proposer un paiement. Pas de visuels IA, de relecture humaine ni de résultat commercial promis.
 
 ## UGM Communication (prestations gérées)

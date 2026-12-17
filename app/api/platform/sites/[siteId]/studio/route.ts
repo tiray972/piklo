@@ -4,7 +4,8 @@ import { getStore, operatorFor, nexusConfig } from '@/platform/server';
 import { json, denied, fail } from '@/platform/http';
 import { PlatformError, siteCol } from '@/platform/core/store';
 import { siteOf, enableModule } from '@/platform/core/sites';
-import { bridge, enabled, plan, reserve, product, type Sale } from '@/platform/core/studio';
+import { bridge, enabled, live, plan, plans, reserve, product, type Sale } from '@/platform/core/studio';
+import { offersFor } from '@/platform/core/offers';
 import { generate, fillHome, allowance, configured, type Editorial } from '@/platform/core/editorial';
 export const maxDuration = 90;
 type Ctx = { params: Promise<{ siteId: string }> };
@@ -35,6 +36,8 @@ async function handle(req: Request, ctx: Ctx) {
         used: usage?.count || 0,
         ai: configured(),
         payments: enabled(),
+        live: live(),
+        offers: offersFor(site),
         membership: site.membership,
       });
     }
@@ -77,7 +80,7 @@ async function handle(req: Request, ctx: Ctx) {
       );
       return json({});
     }
-    if (!enabled()) throw new PlatformError('CONFLICT', 'Paiement test non configuré');
+    if (!enabled()) throw new PlatformError('CONFLICT', 'Paiement non configuré');
     if (b.action === 'connect' && site.shop) {
       if (!['owner', 'admin'].includes(op.role))
         throw new PlatformError('FORBIDDEN', 'Administrateur Nexus requis.');
@@ -133,11 +136,14 @@ async function handle(req: Request, ctx: Ctx) {
     if (b.action === 'subscribe') {
       if (b.reviewed !== true) throw new PlatformError('INVALID', 'Vérifiez votre aperçu avant le paiement.');
       const chosen = plan.parse(b.plan);
-      if (chosen !== 'site' && !configured()) throw new PlatformError('CONFLICT', 'IA non configurée');
+      if (plans[chosen] > 0 && !configured()) throw new PlatformError('CONFLICT', 'IA non configurée');
       const m = await store.transaction(async (tx) => {
         const current = await siteOf(tx, ws, siteId);
         if (current.selfServe?.ownerUserId !== op.userId)
           throw new PlatformError('FORBIDDEN', 'Propriétaire uniquement');
+        // Offre fixée par l'agence : le client ne peut pas en choisir une autre (ni une offre UGM sans l'agence).
+        if (!offersFor(current).includes(chosen))
+          throw new PlatformError('FORBIDDEN', 'Cette formule n’est pas proposée pour ce site.');
         const open = await tx.find<{ status: string; kind: string }>('orders', 'siteId', siteId, 500);
         if (open.some((o) => o.kind === 'page' && o.status === 'open'))
           throw new PlatformError('CONFLICT', 'Paiement ponctuel encore ouvert');

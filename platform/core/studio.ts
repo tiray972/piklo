@@ -4,9 +4,11 @@ import { PlatformError, siteCol, type PlatformStore } from './store';
 import { siteOf, validateContent } from './sites';
 import type { Site } from './types';
 
-export const plans = { site: 0, ia: 2, studio: 6 };
-export const plan = z.enum(['site', 'ia', 'studio']);
-export type Plan = z.infer<typeof plan>;
+import { OFFERS, OFFER_IDS, type Offer } from './offers';
+/** Articles IA par mois selon l'offre payée (catalogue commun avec nexus-core : ./offers.ts). */
+export const plans = Object.fromEntries(OFFER_IDS.map((id) => [id, OFFERS[id].articles])) as Record<Offer, number>;
+export const plan = z.enum(OFFER_IDS as [Offer, ...Offer[]]);
+export type Plan = Offer;
 export type Membership = {
   reference: string;
   plan: Plan;
@@ -35,8 +37,14 @@ export type Sale = {
   account?: string;
   email?: string;
 };
+/**
+ * Paiements des pages encaissés par Nexus Core. PIKLO_NEXUS_PAYMENTS=1 (ancien nom : PIKLO_NEXUS_TEST=1) et le secret
+ * partagé ; le mode réel se décide côté Nexus (PIKLO_LIVE=1 + clé sk_live_) et s'affiche ici avec PIKLO_LIVE=1.
+ */
 export const enabled = () =>
-  process.env.PIKLO_NEXUS_TEST === '1' && (process.env.PIKLO_BRIDGE_SECRET?.length || 0) >= 32;
+  (process.env.PIKLO_NEXUS_PAYMENTS === '1' || process.env.PIKLO_NEXUS_TEST === '1') &&
+  (process.env.PIKLO_BRIDGE_SECRET?.length || 0) >= 32;
+export const live = () => process.env.PIKLO_LIVE === '1';
 export const entitlement = (site: Site, now = Date.now()) =>
   site.membership?.status === 'active' &&
   (site.membership.until || 0) * 1000 > now &&
@@ -44,7 +52,7 @@ export const entitlement = (site: Site, now = Date.now()) =>
 export async function bridge(body: object) {
   const base = process.env.NEXUS_API_URL?.replace(/\/+$/, '');
   if (!enabled() || !base || !/^https:\/\//.test(base))
-    throw new PlatformError('CONFLICT', 'Nexus test non configuré');
+    throw new PlatformError('CONFLICT', 'Paiements Nexus non configurés');
   const result = await fetch(base + '/api/piklo/checkout', {
     method: 'POST',
     headers: {

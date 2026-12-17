@@ -1,10 +1,11 @@
 // GET /api/platform/sites/<siteId> — détail (brouillon, adresses, état) ; DELETE — archiver (le site n'est plus servi) ;
 // POST { action: 'restore' } — restaurer un site archivé ; { action: 'delete', confirmName } — supprimer définitivement ;
 // { action: 'duplicate', name, kind } — dupliquer (droit « edit ») ; { action: 'slug', slug } — changer l'adresse /s/<slug> ;
+// { action: 'offer', offer: <offre de ./offers.ts> | null } — formule que le client paiera (agences seulement).
 // { action: 'demo', code?: string | null, extendDays?, checkout?: boolean } — lien de la démo : changer ou retirer le
 // code, prolonger, ouvrir le paiement en ligne (« Mettre ce site en ligne » : compte du prospect, transfert, paiement).
 import { getStore, isSelfServeOperator, operatorFor, sitesBaseHost } from '@/platform/server';
-import { archiveSite, changeSlug, deleteSite, duplicateSite, getSiteDetail, restoreSite, updateDemoLink } from '@/platform/core/sites';
+import { archiveSite, changeSlug, deleteSite, duplicateSite, getSiteDetail, restoreSite, updateDemoLink, setSiteOffer } from '@/platform/core/sites';
 import { can } from '@/platform/auth/nexus';
 import { listDomains, vercelFromEnv } from '@/platform/core/domains';
 import { appHosts } from '@/platform/core/hosts';
@@ -34,7 +35,7 @@ export async function POST(request: Request, ctx: Ctx) {
   try {
     const { siteId } = await ctx.params;
     const op = auth.operator;
-    const body = await request.json().catch(() => ({})) as { action?: string; confirmName?: string; name?: string; kind?: string; slug?: string; code?: string | null; extendDays?: number; checkout?: boolean };
+    const body = await request.json().catch(() => ({})) as { action?: string; confirmName?: string; name?: string; kind?: string; slug?: string; code?: string | null; extendDays?: number; checkout?: boolean; offer?: string | null };
     if (body.action === 'duplicate') {
       // Client en libre-service : la copie est une nouvelle landing en brouillon privé (à débloquer à son tour).
       const kind = isSelfServeOperator(op) ? 'self' : body.kind === 'site' && can(op, 'publish') ? 'site' : 'demo';
@@ -56,6 +57,10 @@ export async function POST(request: Request, ctx: Ctx) {
       // Paiement en ligne depuis la démo : réservé aux agences (le transfert crée un lien agence ↔ client).
       ...(body.checkout !== undefined ? { checkout: { enabled: body.checkout === true, by: op.userId, byName: op.workspaceName || op.name || '' } } : {}),
     }));
+    if (body.action === 'offer') {
+      if (!agencyOk(op)) throw new PlatformError('FORBIDDEN', 'Formule du client : réservée aux agences.');
+      return json(await setSiteOffer(getStore(), op.workspaceId, siteId, body.offer ?? null));
+    }
     if (body.action === 'slug') return json(await changeSlug(getStore(), op.workspaceId, siteId, String(body.slug ?? ''), sitesBaseHost()));
     throw new PlatformError('INVALID', 'Action inconnue (duplicate, slug, demo, restore ou delete)');
   } catch (error) { return fail(error); }

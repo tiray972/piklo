@@ -81,6 +81,8 @@ export interface ModuleConfig {
 
 export interface Site {
   membership?: import('./studio').Membership;
+  /** Offre que le client paiera, fixée par l'agence (sinon : formules Piklo au choix du client). Suit le site au transfert. */
+  offer?: import('./offers').Offer | null;
   shop?: boolean;
   catalog?: import('./studio').Product[];
   brief?: string;

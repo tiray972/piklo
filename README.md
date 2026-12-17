@@ -46,8 +46,12 @@ Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE
   ouverture du libre-service, tarif d'une landing, marge sur les domaines, demandes de statut agence, modifiables sans
   redéployer par les admins de la plateforme. Comptes, workspaces et rôles restent dans Nexus Core ; les secrets restent dans Vercel.
 - Libre-service (ouvert dans les réglages de la plateforme, lot 12) : tout autre compte Nexus crée ses landings en brouillon privé
-  (`site.selfServe`), les débloque par un paiement Stripe confirmé par webhook (`platform/core/billing.ts`,
-  `payments.ts`), choisit son adresse (Piklo, domaine connecté, achat de domaine via `registrar.ts`, fermé tant
+  (`site.selfServe`), les débloque par un paiement **encaissé par Nexus Core** (cœur des paiements : `platform/core/studio.ts`,
+  `bridge` → `nexus-core /api/piklo/checkout`, confirmation par `/api/platform/piklo-events` ; `PIKLO_NEXUS_PAYMENTS=1`).
+  Formules du catalogue commun `platform/core/offers.ts` (grille `docs/TARIFS.md`) : Piklo 19/39/69 €/mois au choix du
+  client, ou offre UGM (mise en place + mensualité) fixée par l'agence pour le site. Ancien paiement ponctuel du lot 12
+  (`billing.ts`, `payments.ts`, propre Stripe de Piklo) : utilisé seulement si Nexus n'est pas branché, à retirer ; il
+  sert encore à l'achat de domaine. Choisit son adresse (Piklo, domaine connecté, achat de domaine via `registrar.ts`, fermé tant
   qu'aucun registrar n'est relié) et peut inviter l'agence UGM avec des permissions (`platform/core/access.ts`,
   contrôle `siteAccess` sur toutes les routes et pages d'un projet). Détail : [docs/LOT12-LIBRE-SERVICE.md](docs/LOT12-LIBRE-SERVICE.md).
 - Espaces client, agence et plateforme (lot 13, `platform/core/spaces.ts`) : lien agence ↔ client PAR CLIENT (droits sur
@@ -77,7 +81,7 @@ Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE
 | `/admin/sites/<id>/section?type=…` ou `?lib=…` | Aperçu d'une section (exemple ou section enregistrée) avant insertion |
 | `/admin/sites/<id>/articles` | Blog du site : écrire, publier, retirer, archiver ; activer le blog |
 | `/admin/sites/<id>/reglages` | Adresse `/s/<slug>`, domaines propres (DNS, vérification, HTTPS), connexion au CRM en un clic, pack métier ; libre-service : « Adresse de votre page » (3 choix) et « Accès des agences à cette page » (propriétaire seul, exceptions au lien) ; agence : « Transférer au client » |
-| `/admin/sites/<id>/publier` | Libre-service : prix et contenu du déblocage, paiement Stripe, attente de la confirmation serveur, lien public à copier |
+| `/admin/sites/<id>/publier` | Libre-service : formule(s) payable(s) et prix (mise en place + mensualité), paiement par Nexus Core, attente de la confirmation serveur, lien public à copier |
 | `/admin/sites/<id>/biens` | Biens du site (module Biens) : création, photos, disponibilité, mise en ligne, archivage |
 | `/admin/sites/<id>/demandes` | Demandes reçues (filtres, état d'envoi au CRM, renvoi) |
 | `/mentions-legales`, `/confidentialite`, `/sitemap.xml`, `/robots.txt` (sur le site) | Pages légales générées depuis les coordonnées, fichiers de référencement |
@@ -113,6 +117,7 @@ Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE
 | `/api/mcp` | Serveur MCP (jeton OAuth, ou JWT Nexus + `x-workspace-id`) |
 | `/api/oauth/{register,token,authorize}`, `/.well-known/oauth-*` | Serveur d'autorisation OAuth 2.1 |
 | `POST /api/platform/interest` | « Je veux ce site » (hôte d'une démo ; démo protégée : code lu dans le cookie du lien) |
+| `POST /api/platform/sites/<id>` `{action:'offer', offer}` | Formule que le client paiera (agences seulement ; `null` = formules Piklo au choix) ; suit la page au transfert, refus une fois payé |
 | `POST /api/platform/demo-activate` | « Mettre ce site en ligne » (démo dont l'agence a ouvert le **paiement en ligne**) : lien de transfert créé au nom de l'agence (`startDemoActivation`, 10 par démo et par 24 h), réponse = page `/admin/rejoindre/<jeton>` où le prospect crée son compte, accepte, puis arrive sur « Payer et publier » |
 | `POST /api/platform/track` | « Maquette ouverte » (démo, une fois par session ; opérateur connecté exclu) → CRM d'UGM |
 | `GET/POST /api/platform/booking` | Créneaux libres d'un agenda SimplyMeet publié sur le site ; réservation ferme (`service`, `slotId`, coordonnées) |
