@@ -112,7 +112,8 @@ Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE
 | `GET/DELETE /api/platform/assistants` | Assistants autorisés / révocation |
 | `/api/mcp` | Serveur MCP (jeton OAuth, ou JWT Nexus + `x-workspace-id`) |
 | `/api/oauth/{register,token,authorize}`, `/.well-known/oauth-*` | Serveur d'autorisation OAuth 2.1 |
-| `POST /api/platform/interest` | « Je veux ce site » (hôte d'une démo) |
+| `POST /api/platform/interest` | « Je veux ce site » (hôte d'une démo ; démo protégée : code lu dans le cookie du lien) |
+| `POST /api/platform/demo-activate` | « Mettre ce site en ligne » (démo dont l'agence a ouvert le **paiement en ligne**) : lien de transfert créé au nom de l'agence (`startDemoActivation`, 10 par démo et par 24 h), réponse = page `/admin/rejoindre/<jeton>` où le prospect crée son compte, accepte, puis arrive sur « Payer et publier » |
 | `POST /api/platform/track` | « Maquette ouverte » (démo, une fois par session ; opérateur connecté exclu) → CRM d'UGM |
 | `GET/POST /api/platform/booking` | Créneaux libres d'un agenda SimplyMeet publié sur le site ; réservation ferme (`service`, `slotId`, coordonnées) |
 | `POST /api/platform/lead` | Contact, newsletter, demande sur un bien, rendez-vous (site actif) → demande du site → CRM Nexus du workspace |

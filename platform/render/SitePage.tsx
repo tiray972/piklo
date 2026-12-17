@@ -12,6 +12,7 @@ import type { ArticleSummary } from '../modules/blog';
 import type { PublicProperty } from '../core/properties';
 import { formatPrice } from '../core/view';
 import { DemoInterestForm } from './DemoInterestForm';
+import { DemoActivate } from './DemoActivate';
 import { DemoTracker } from './DemoTracker';
 import { SimplyMeetBooking } from './SimplyMeetBooking';
 import { LeadForm } from './LeadForm';
@@ -516,6 +517,7 @@ function Shell({ site, ctx, children }: { site: PublicSite; ctx: RenderCtx; chil
     {site.status === 'active' && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(site) }} />}
     {site.status === 'demo' && <div data-bandeau="demo" className="pk-demo">
       <span>Site de démonstration : contenus d&apos;exemple, formulaires désactivés.</span>
+      {site.activation && !ctx.preview && <DemoActivate siteSlug={ctx.siteSlug} />}
       <DemoInterestForm siteSlug={ctx.siteSlug} />
       {!ctx.preview && <DemoTracker siteSlug={ctx.siteSlug} />}
     </div>}

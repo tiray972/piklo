@@ -5,9 +5,9 @@ import { useState } from 'react';
 import { api, btnGhost, btnPrimary, CopyButton, input, label } from './client';
 import { demoShareMessage, demoShareUrl } from '../core/demo-link';
 
-type Demo = { expiresAt: string; expired: boolean; accessCode: boolean; code: string | null };
+type Demo = { expiresAt: string; expired: boolean; accessCode: boolean; code: string | null; checkout: boolean };
 
-export function DemoShare({ siteId, name, publicUrl, demo, canEdit }: { siteId: string; name: string; publicUrl: string; demo: Demo; canEdit: boolean }) {
+export function DemoShare({ siteId, name, publicUrl, demo, canEdit, isAgency }: { siteId: string; name: string; publicUrl: string; demo: Demo; canEdit: boolean; isAgency: boolean }) {
   const [state, setState] = useState(demo);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(demo.code ?? '');
@@ -17,7 +17,7 @@ export function DemoShare({ siteId, name, publicUrl, demo, canEdit }: { siteId: 
   const link = demoShareUrl(publicUrl, state.code);
   const send = async (body: Record<string, unknown>) => {
     setBusy(true); setError('');
-    const r = await api<{ expiresAt: string; accessCode: boolean; code: string | null }>(`/api/platform/sites/${siteId}`, { method: 'POST', body: { action: 'demo', ...body } });
+    const r = await api<{ expiresAt: string; accessCode: boolean; code: string | null; checkout: boolean }>(`/api/platform/sites/${siteId}`, { method: 'POST', body: { action: 'demo', ...body } });
     setBusy(false);
     if (!r.ok) { setError(r.error); return false; }
     setState({ ...state, ...r.data, expired: Date.parse(r.data.expiresAt) <= Date.now() });
@@ -49,6 +49,10 @@ export function DemoShare({ siteId, name, publicUrl, demo, canEdit }: { siteId: 
         {state.accessCode && <button type="button" className={btnGhost} disabled={busy} onClick={() => void send({ code: null })}>Retirer le code</button>}
         <button type="button" className={btnGhost} disabled={busy} onClick={() => void send({ extendDays: 14 })}>Prolonger de 14 jours</button>
       </div>}
+      {isAgency && <label className="flex items-start gap-2 rounded-md bg-neutral-50 p-3">
+        <input type="checkbox" className="mt-1" checked={state.checkout} disabled={busy} onChange={(e) => void send({ checkout: e.target.checked })} />
+        <span><strong>Paiement en ligne</strong> : la démo affiche « Mettre ce site en ligne ». Le prospect crée son compte, la page passe à son nom (vous gardez l&apos;accès « Modifier et publier »), puis il paie et elle est en ligne, sans action de votre part. Le prix est celui de la plateforme (Réglages Piklo).</span>
+      </label>}
       {error && <p role="alert" className="text-red-700">{error}</p>}
     </div>}
   </section>;

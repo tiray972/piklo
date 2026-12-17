@@ -3,7 +3,7 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { PublicRoute, publicMetadata } from '@/platform/render/publicRoute';
-import { DEMO_CODE_COOKIE } from '@/platform/core/demo-link';
+import { demoCodeCookie } from '@/platform/core/demo-link';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,7 +12,7 @@ type Props = { params: Promise<{ host: string; path?: string[] }>; searchParams:
 async function request(props: Props) {
   const { host, path = [] } = await props.params;
   const { code, q } = await props.searchParams;
-  const kept = (await cookies()).get(DEMO_CODE_COOKIE)?.value; // code gardé par le middleware (lien ?code=)
+  const kept = (await cookies()).get(demoCodeCookie(null))?.value; // code gardé par le middleware (lien ?code=)
   return { host: decodeURIComponent(host), path: path.join('/'), code: code ?? kept ?? null, q };
 }
 

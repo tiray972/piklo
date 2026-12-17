@@ -154,7 +154,7 @@ export interface SiteSummary {
   unpublishedChanges: boolean;
   updatedAt: string;
   /** `code` : le code d'accès en clair (agence seulement) ; null si aucun code ou code ancien illisible. */
-  demo: { expiresAt: string; expired: boolean; accessCode: boolean; code: string | null } | null;
+  demo: { expiresAt: string; expired: boolean; accessCode: boolean; code: string | null; checkout: boolean } | null;
   /** Landing en libre-service : débloquée (payée) ou brouillon privé ; null pour un site de l'agence. */
   selfServe: { unlocked: boolean; ownerUserId: string } | null;
 }
@@ -173,7 +173,7 @@ async function summarize(reader: StoreReader, site: Site, now: Date): Promise<Si
     publishedVersion: site.published?.version ?? null,
     unpublishedChanges: !site.published || !sameContent(site.draft, site.published.content),
     updatedAt: site.updatedAt,
-    demo: demo ? { expiresAt: demo.expiresAt, expired: Boolean(demo.archivedAt) || Date.parse(demo.expiresAt) <= now.getTime(), accessCode: Boolean(demo.accessCodeHash), code: demo.accessCodeHash ? demo.accessCode ?? null : null } : null,
+    demo: demo ? { expiresAt: demo.expiresAt, expired: Boolean(demo.archivedAt) || Date.parse(demo.expiresAt) <= now.getTime(), accessCode: Boolean(demo.accessCodeHash), code: demo.accessCodeHash ? demo.accessCode ?? null : null, checkout: Boolean(demo.checkout?.enabled) } : null,
     selfServe: site.selfServe ? { unlocked: Boolean(site.selfServe.unlockedAt), ownerUserId: site.selfServe.ownerUserId } : null,
   };
 }
@@ -560,6 +560,8 @@ export interface PublicSite {
   content: SiteContent;
   modules: { id: string; settings: Record<string, unknown> }[];
   version: number;
+  /** Démo dont l'agence a ouvert le paiement en ligne : bouton « Mettre ce site en ligne » dans le bandeau. */
+  activation?: boolean;
 }
 
 /** Code d'accès d'une démo : 3 à 64 caractères imprimables, espaces de bord retirés. */
@@ -574,7 +576,7 @@ export function cleanAccessCode(raw: unknown): string {
  * (`extendDays`, depuis la date la plus tardive entre maintenant et l'échéance, 90 jours au plus devant soi).
  * Démo du workspace seulement ; une démo activée ou archivée ne bouge plus.
  */
-export async function updateDemoLink(store: PlatformStore, workspaceId: string, siteId: string, input: { code?: string | null; extendDays?: number }, now = new Date()) {
+export async function updateDemoLink(store: PlatformStore, workspaceId: string, siteId: string, input: { code?: string | null; extendDays?: number; checkout?: { enabled: boolean; by: string; byName: string } }, now = new Date()) {
   return store.transaction(async (tx) => {
     const site = await siteOf(tx, workspaceId, siteId);
     const demo = site.status === 'demo' ? await tx.get<Demo>('demos', siteId) : null;
@@ -591,8 +593,13 @@ export async function updateDemoLink(store: PlatformStore, workspaceId: string, 
       const from = Math.max(now.getTime(), Date.parse(demo.expiresAt) || 0);
       next.expiresAt = new Date(Math.min(from + days * 86_400_000, now.getTime() + 90 * 86_400_000)).toISOString();
     }
+    if (input.checkout) {
+      next.checkout = input.checkout.enabled
+        ? { enabled: true, by: input.checkout.by, byName: String(input.checkout.byName || '').slice(0, 100), permission: 'publication', at: nowIso(now) }
+        : null;
+    }
     tx.set('demos', siteId, next as unknown as Record<string, unknown>);
-    return { expiresAt: next.expiresAt, accessCode: Boolean(next.accessCodeHash), code: next.accessCode ?? null };
+    return { expiresAt: next.expiresAt, accessCode: Boolean(next.accessCodeHash), code: next.accessCode ?? null, checkout: Boolean(next.checkout?.enabled) };
   });
 }
 
@@ -615,6 +622,7 @@ export async function resolveHost(reader: StoreReader, rawHost: string, opts: { 
     const demo = await reader.get<Demo>('demos', site.siteId);
     if (!demo || demo.archivedAt || Date.parse(demo.expiresAt) <= now.getTime()) return { kind: 'expired', siteName: site.published.content.name };
     if (demo.accessCodeHash && (!opts.accessCode || (hashCode(opts.accessCode) !== demo.accessCodeHash && hashCode(opts.accessCode.trim()) !== demo.accessCodeHash))) return { kind: 'locked', siteId: site.siteId, wrongCode: Boolean(opts.accessCode) };
+    if (demo.checkout?.enabled) return { kind: 'site', site: { ...toPublicSite(site, site.published.content, site.published.version), activation: true } };
   }
   return { kind: 'site', site: toPublicSite(site, site.published.content, site.published.version) };
 }

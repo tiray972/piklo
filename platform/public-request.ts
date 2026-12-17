@@ -1,18 +1,30 @@
 // Routes publiques d'un site : retrouver le site par le nom d'hôte (sous-domaine, domaine propre) ou, sur l'application,
 // par l'adresse /s/<slug> envoyée dans le corps. Jamais par un identifiant de site envoyé par le navigateur.
+import { demoCodeCookie } from './core/demo-link';
 import { getStore, hostForSlug, resolvePublic } from './server';
 import { appHosts, normalizeHost } from './core/hosts';
 import { SESSION_COOKIE } from './auth/request';
 import { requestOrigin } from './auth/oauth';
 
+function cookieOf(request: Request, name: string): string | null {
+  for (const part of (request.headers.get('cookie') || '').split(/;\s*/)) {
+    const i = part.indexOf('=');
+    if (i > 0 && part.slice(0, i) === name) { try { return decodeURIComponent(part.slice(i + 1)); } catch { return null; } }
+  }
+  return null;
+}
+
 export async function publicSiteOf(request: Request, siteSlug: unknown) {
   let host = normalizeHost(request.headers.get('x-forwarded-host') || request.headers.get('host'));
+  let slug: string | null = null;
   if (appHosts().has(host)) {
-    const resolved = await hostForSlug(String(siteSlug || ''));
+    slug = String(siteSlug || '');
+    const resolved = await hostForSlug(slug);
     if (!resolved) return null;
     host = resolved;
   }
-  const resolution = await resolvePublic(host, null);
+  // Démo protégée : le code gardé par le middleware (lien ?code=) ; sans lui, la démo reste fermée à ces appels.
+  const resolution = await resolvePublic(host, cookieOf(request, demoCodeCookie(slug)));
   return resolution.kind === 'site' ? resolution.site : null;
 }
 

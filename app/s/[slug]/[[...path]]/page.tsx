@@ -5,7 +5,7 @@ import { notFound } from 'next/navigation';
 import { hostForSlug } from '@/platform/server';
 import { cookies } from 'next/headers';
 import { PublicRoute, publicMetadata } from '@/platform/render/publicRoute';
-import { DEMO_CODE_COOKIE } from '@/platform/core/demo-link';
+import { demoCodeCookie } from '@/platform/core/demo-link';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,7 +17,7 @@ async function request(props: Props) {
   const host = await hostForSlug(slug);
   if (!host) notFound();
   // Code saisi ou reçu dans le lien (?code=), sinon celui gardé par le middleware pour cette démo.
-  const kept = (await cookies()).get(DEMO_CODE_COOKIE)?.value;
+  const kept = (await cookies()).get(demoCodeCookie(slug))?.value;
   return { host, path: path.join('/'), code: code ?? kept ?? null, q, ctx: { base: `/s/${slug}`, siteSlug: slug } };
 }
 

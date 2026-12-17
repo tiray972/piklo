@@ -46,7 +46,7 @@ export default async function SitePage(props: { params: Promise<{ siteId: string
     <h1 className="text-2xl font-bold">{detail.name}</h1>
     {access.shared && <p className="rounded-md bg-ugm-cyan/20 px-3 py-2 text-sm text-ugm-nuit">Page {access.shared.clientName ? `de ${access.shared.clientName}` : 'd\'un client'}, partagée avec votre agence : accès « {SHARE_PERMISSIONS[access.shared.permission].label} ». Les paiements, les domaines et les accès restent entre ses mains.{detail.selfServe && !detail.selfServe.unlocked ? <> Pour la mettre en ligne : <a className="font-semibold underline" href={`/admin/sites/${siteId}/publier`}>envoyer le lien « Payer et publier »</a>.</> : null}</p>}
     {detail.selfServe && !detail.selfServe.unlocked && <p className="rounded-md bg-ugm-violet/20 px-3 py-2 text-sm text-ugm-nuit">🔒 Brouillon privé : personne d&apos;autre que vous ne voit cette page. Modifiez-la librement ; « Débloquer et publier » affiche le prix et la met en ligne après le paiement.</p>}
-    {detail.status === 'demo' && detail.demo && !access.shared && <DemoShare siteId={siteId} name={detail.name} demo={detail.demo} canEdit={can(op, 'publish')}
+    {detail.status === 'demo' && detail.demo && !access.shared && <DemoShare siteId={siteId} name={detail.name} demo={detail.demo} canEdit={can(op, 'publish')} isAgency={op.tier === 'agence'}
       publicUrl={`${await appOrigin()}/s/${detail.slug}`} />}
     {interests.length > 0 && <section className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm">
       <h2 className="font-semibold">« Je veux ce site » ({interests.length})</h2>

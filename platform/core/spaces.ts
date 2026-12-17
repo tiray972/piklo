@@ -244,6 +244,39 @@ export async function cancelInvite(store: PlatformStore, op: Operator, inviteId:
   return pendingInvites(store, op.workspaceId, now);
 }
 
+/**
+ * « Mettre ce site en ligne » depuis une démo dont l'agence a ouvert le paiement en ligne : lien de transfert créé au
+ * nom de l'agence (permission choisie par elle), sans action de sa part. Le prospect crée son compte (ou se connecte),
+ * accepte, la page passe à son nom en brouillon privé puis il paie (« Payer et publier »). Démo active et visible
+ * seulement (l'appelant a déjà vérifié le code d'accès) ; 10 liens par démo et par 24 h au plus.
+ */
+export async function startDemoActivation(store: PlatformStore, siteId: string, agencies: Agency[], now = new Date()) {
+  const token = `pkinv_${randomBytes(24).toString('hex')}`;
+  const id = inviteIdOf(token);
+  await store.transaction(async (tx) => {
+    const site = await tx.get<Site>('sites', siteId);
+    const demo = site && site.status === 'demo' ? await tx.get<Demo>('demos', siteId) : null;
+    if (!site || !demo || demo.archivedAt || Date.parse(demo.expiresAt) <= now.getTime() || !demo.checkout?.enabled) {
+      throw new PlatformError('NOT_FOUND', 'Cette démo ne peut pas être mise en ligne en ligne directe : contactez l\'agence.');
+    }
+    const recent = await tx.find<Invite>('invites', 'siteId', siteId, 50);
+    if (recent.filter((i) => Date.parse(i.createdAt) > now.getTime() - 86_400_000).length >= 10) {
+      throw new PlatformError('CONFLICT', 'Trop de demandes pour cette démo aujourd\'hui : réessayez demain ou contactez l\'agence.');
+    }
+    // Un seul transfert en attente par page : le nouveau lien remplace l'ancien (comme « Transférer au client »).
+    for (const p of recent.filter((i) => i.status === 'pending')) tx.set('invites', p.id, { ...p, status: 'canceled' } as unknown as Record<string, unknown>);
+    const invite: Invite = {
+      id, kind: 'transfer', agencyWorkspaceId: site.workspaceId,
+      agencyName: agencies.find((a) => a.workspaceId === site.workspaceId)?.name ?? (demo.checkout.byName || 'Votre agence'),
+      siteId, siteName: site.draft.name, permission: demo.checkout.permission, email: null, status: 'pending',
+      createdBy: demo.checkout.by, createdByName: 'Lien de la démo', createdAt: iso(now), expiresAt: iso(new Date(now.getTime() + INVITE_DAYS * 86_400_000)),
+    };
+    tx.set('invites', id, invite as unknown as Record<string, unknown>);
+    evt(tx, 'demo.activation', site.workspaceId, siteId, { permission: invite.permission }, now);
+  });
+  return { token, path: `/admin/rejoindre/${token}` };
+}
+
 /** Invitation d'après son jeton (page publique d'acceptation) : nom de l'agence, page, droits ; rien d'autre. */
 export async function inviteByToken(reader: StoreReader, token: string, now = new Date()): Promise<(InviteView & { agencyWorkspaceId: string }) | null> {
   if (!TOKEN.test(token)) return null;

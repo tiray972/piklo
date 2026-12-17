@@ -176,6 +176,9 @@ export interface Demo {
   /** Le même code en clair, pour l'agence seulement (à recopier dans le message au prospect). Serveur uniquement :
    *  jamais servi au public. Absent pour les démos créées avant le 17/12/2026 (seul le hachage existait). */
   accessCode?: string | null;
+  /** Paiement en ligne depuis la démo (17/12/2026) : le prospect crée son compte, la page passe à son nom (transfert
+   *  au nom de l'agence, avec la permission indiquée) puis il paie. `by` = opérateur de l'agence qui l'a ouvert. */
+  checkout?: { enabled: boolean; by: string; byName: string; permission: 'lecture' | 'modification' | 'publication'; at: string } | null;
   archivedAt: string | null;
   /** Coordonnées du prospect (landing de démarchage). Serveur uniquement. */
   prospect?: ProspectContact;

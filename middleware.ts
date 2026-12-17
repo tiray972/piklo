@@ -2,18 +2,19 @@
 // public des sites (/sites/<hôte>/…), qui répond 404 si l'hôte n'est rattaché à aucun site vérifié.
 import { NextResponse, type NextRequest } from 'next/server';
 import { appHosts, normalizeHost } from './platform/core/hosts';
-import { DEMO_CODE_COOKIE, DEMO_CODE_MAX_AGE } from './platform/core/demo-link';
+import { DEMO_CODE_MAX_AGE, demoCodeCookie } from './platform/core/demo-link';
 
-// Démo protégée ouverte par un lien « ?code=… » : le code est gardé dans un cookie de la démo (chemin /s/<slug> sur
-// l'application, tout le site sur son propre hôte) pour que la navigation dans la maquette ne le redemande pas.
-function keepDemoCode(request: NextRequest, response: NextResponse, path: string) {
+// Démo protégée ouverte par un lien « ?code=… » : le code est gardé dans un cookie de la démo (un par démo sous
+// /s/<slug> de l'application, un seul sur l'hôte propre de la démo), pour que la navigation dans la maquette et ses
+// boutons (« Je veux ce site », « Mettre ce site en ligne ») ne le redemandent pas.
+function keepDemoCode(request: NextRequest, response: NextResponse, slug: string | null) {
   const code = request.nextUrl.searchParams.get('code');
-  if (code && code.length <= 64) response.cookies.set(DEMO_CODE_COOKIE, code, { path, httpOnly: true, sameSite: 'lax', secure: request.nextUrl.protocol === 'https:', maxAge: DEMO_CODE_MAX_AGE });
+  if (code && code.length <= 64) response.cookies.set(demoCodeCookie(slug), code, { path: '/', httpOnly: true, sameSite: 'lax', secure: request.nextUrl.protocol === 'https:', maxAge: DEMO_CODE_MAX_AGE });
   return response;
 }
 
 // Routes publiques du noyau ouvertes sur les sites (formulaires, intérêt d'une démo, visite, réservation SimplyMeet).
-const PUBLIC_API = new Set(['/api/platform/shop','/api/platform/interest', '/api/platform/lead', '/api/platform/track', '/api/platform/booking']);
+const PUBLIC_API = new Set(['/api/platform/demo-activate', '/api/platform/shop','/api/platform/interest', '/api/platform/lead', '/api/platform/track', '/api/platform/booking']);
 
 export function middleware(request: NextRequest) {
   const host = normalizeHost(request.headers.get('x-forwarded-host') || request.headers.get('host'));
@@ -22,7 +23,7 @@ export function middleware(request: NextRequest) {
     // Le rendu public n'est pas accessible directement depuis l'application.
     if (pathname === '/sites' || pathname.startsWith('/sites/')) return new NextResponse('Not found', { status: 404 });
     const demo = /^\/s\/([^/]+)/.exec(pathname);
-    if (demo) return keepDemoCode(request, NextResponse.next(), `/s/${demo[1]}`);
+    if (demo) return keepDemoCode(request, NextResponse.next(), decodeURIComponent(demo[1]));
     return NextResponse.next();
   }
   if (!host) return new NextResponse('Not found', { status: 404 });
@@ -34,7 +35,7 @@ export function middleware(request: NextRequest) {
   }
   const url = request.nextUrl.clone();
   url.pathname = `/sites/${encodeURIComponent(host)}${pathname === '/' ? '' : pathname}`;
-  return keepDemoCode(request, NextResponse.rewrite(url), '/');
+  return keepDemoCode(request, NextResponse.rewrite(url), null);
 }
 
 export const config = { matcher: ['/((?!_next/|favicon.ico).*)'] };
