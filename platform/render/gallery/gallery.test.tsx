@@ -38,3 +38,24 @@ describe('Galerie Piklo',()=>{
     expect(validateSection('gallery',{items,layout:'unknown'}).ok).toBe(false);
   });
 });
+
+describe('Vitrine 3D',()=>{
+  it('est disponible indépendamment du mode Scène et valide le nombre de projets',()=>{
+    expect(validateSection('vitrine-3d',SECTION_DEFAULTS['vitrine-3d']).ok).toBe(true);
+    expect(validateSection('vitrine-3d',{items:items.slice(1)}).ok).toBe(false);
+    expect(validateSection('vitrine-3d',{items:[...items,...items,...items]}).ok).toBe(false);
+    expect(validateSection('vitrine-3d',{items:items.map(it=>({...it,ctaHref:'javascript:void(0)'}))}).ok).toBe(false);
+  });
+  it('affiche le secteur, la fiche et le lien du projet actif',async()=>{
+    const now=new Date('2026-12-03T10:00:00Z');
+    const res=await resolveHost(memoryStore(await buildFixtures(now)), 'vitrine.localhost:3000',{now});
+    if(res.kind!=='site')throw Error(res.kind);
+    const settings={title:'Notre sélection',items:items.map(it=>({...it,eyebrow:'Architecture',description:'Détails du chantier',ctaHref:'/travaux',ctaLabel:'Visite'}))};
+    const html=renderToStaticMarkup(<SectionOnly site={res.site} section={{id:'projets',type:'vitrine-3d',settings}}/>);
+    expect(html).toContain('data-section="vitrine-3d"');
+    expect(html).toContain('Architecture');
+    expect(html).toContain('Détails du chantier');
+    expect(html).toContain('href="/travaux"');
+    expect(html).toContain('Visite');
+  });
+});

@@ -7,14 +7,16 @@ import { Showcase } from './Showcase';
 import { ProjectStage } from './ProjectStage';
 import './gallery.css';
 
-type Photo = { image: string; caption?: string; description?: string };
+type Photo = { image: string; caption?: string; description?: string; eyebrow?: string; ctaLabel?: string; ctaHref?: string };
 type Props = { items: Photo[]; layout: Exclude<GalleryLayout,'grid'>; edit?: boolean; title?: string };
 
 export function MotionGallery({items, layout, edit, title}: Props) {
   const [selected, select] = useState(0);
   const viewer = useRef<HTMLDialogElement>(null);
   const slides = useMemo(() => items.map((item, index) => ({
-    id: String(index), image: item.image, description: item.description, category: title, title: item.caption || 'Photo ' + (index + 1),
+    id: String(index), image: item.image, description: item.description, category: item.eyebrow || title,
+    href: item.ctaHref, action: item.ctaHref ? item.ctaLabel || 'Voir le projet' : undefined,
+    title: item.caption || 'Photo ' + (index + 1),
   })), [items]);
   const index = Math.min(selected, slides.length - 1);
   if (!slides.length) return null;
@@ -32,7 +34,11 @@ export function MotionGallery({items, layout, edit, title}: Props) {
   </div>;
   return <div className="pk-motion-gallery">
     {layout === 'showcase' ? <Showcase slides={slides} active={index} edit={edit} onSelect={select}
-      onOpen={()=>{if (!edit) viewer.current?.showModal()}}
+      onOpen={()=>{
+        if (edit) return;
+        if (active.href) window.location.assign(active.href);
+        else viewer.current?.showModal();
+      }}
       colors={['var(--c-accent)','var(--c-primary)','var(--c-text)']}/>
     : <><div className="pk-motion-stage">
       <ProjectStage

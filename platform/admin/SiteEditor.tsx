@@ -72,7 +72,8 @@ const newId = (type: string) => `${type.replace(/[^a-z]/g, '').slice(0, 10)}-${M
 
 function Field({ type, name, value, onChange }: { type: string; name: string; value: unknown; onChange: (v: unknown) => void }) {
   const id = `f-${name}-${Math.random().toString(36).slice(2, 7)}`;
-  const text = type === 'gallery' && name === 'description' ? 'Description (mode Scène)' : FIELD_LABELS[name] || name;
+  const vitrineFields: Record<string,string> = {caption:'Titre du projet', eyebrow:'Secteur', description:'Description courte', ctaLabel:'Texte du lien', ctaHref:'Lien vers le projet'};
+  const text = type === 'vitrine-3d' ? vitrineFields[name] || FIELD_LABELS[name] || name : type === 'gallery' && name === 'description' ? 'Description (mode Scène)' : FIELD_LABELS[name] || name;
   const choices = TYPE_CHOICES[type]?.[name] || CHOICES[name];
   if (choices) return <div><label className={label} htmlFor={id}>{text}</label><select id={id} className={input} value={String(value ?? '')} onChange={(e) => onChange(e.target.value)}>{Object.entries(choices).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>;
   if (BOOLEANS.has(name) || typeof value === 'boolean') return <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} />{text}</label>;
@@ -91,6 +92,7 @@ function ContentFields({ s, onChange }: { s: SectionInstance; onChange: (setting
   const keys = [...new Set([...Object.keys(SECTION_DEFAULTS[type] || {}), ...Object.keys(s.settings)])];
   const set = (k: string, v: unknown) => onChange({ ...s.settings, [k]: v });
   return <div className="space-y-3">
+    {type === 'vitrine-3d' && <p className="text-xs text-neutral-500">Sélectionnez 3 à 8 projets. La première image ouvre la vitrine. Sans lien, un clic agrandit la photo.</p>}
     {type === 'gallery' && <p className="text-xs text-neutral-500">Les vues 3D utilisent au moins trois images. En dessous, la galerie reste en grille. Privilégiez le format 16/9.</p>}
     {keys.map((k) => {
     const value = s.settings[k] ?? (type === 'gallery' && k === 'layout' ? 'grid' : Array.isArray(SECTION_DEFAULTS[type]?.[k]) ? [] : typeof SECTION_DEFAULTS[type]?.[k] === 'number' ? SECTION_DEFAULTS[type][k] : '');

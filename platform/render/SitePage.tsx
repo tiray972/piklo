@@ -314,6 +314,14 @@ function SectionBody({ s, site, data, ctx, index, alternate }: { s: SectionInsta
           {it.image ? <img src={it.image} alt={it.name} loading="lazy" /> : <div className="ph" />}<h3 style={{ fontSize: 19 }} {...ed(ctx, `items.${i}.name`)}>{it.name}</h3>{it.role && <p style={{ margin: 0, opacity: .7 }} {...ed(ctx, `items.${i}.role`)}>{it.role}</p>}
         </div>)}</div>
       </div></section>;
+    case 'vitrine-3d':
+      return <section data-section="vitrine-3d" className={`pk-sec${alt}`}>
+        <div className="pk-wrap"><Head title={st.title} ctx={ctx} /></div>
+        <MotionGallery layout="showcase" edit={ctx.edit} items={st.items.map((item:S)=>({
+          image:item.image, caption:item.caption, description:item.description, eyebrow:item.eyebrow,
+          ctaLabel:item.ctaLabel, ctaHref:item.ctaHref ? to(item.ctaHref,ctx) : undefined,
+        }))}/>
+      </section>;
     case 'gallery':
       if (['deck', 'ribbon', 'carousel', 'showcase'].includes(st.layout) && st.items.length >= 3) {
         return <section data-section="gallery" className={`pk-sec${alt}`}>

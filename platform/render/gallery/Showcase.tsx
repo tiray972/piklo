@@ -5,7 +5,7 @@ import { bindGalleryNavigation } from './navigation';
 import type { StageSlide } from './ProjectStage';
 import './showcase.css';
 
-type Story = StageSlide & { description?: string; category?: string };
+type Story = StageSlide & { description?: string; category?: string; href?: string; action?: string };
 type Props = {
   slides: readonly Story[];
   active: number;
@@ -15,12 +15,13 @@ type Props = {
   lang?: 'fr'|'en';
   edit?: boolean;
   fullScreen?: boolean;
+  wheelWhenCentered?: boolean;
   colors?: [string, string, string];
 };
 
 /** One controlled story at a time. Leave vertical scrolling to the host page when embedded. */
 export function Showcase({ slides, active, onOpen, onSelect, lang='fr', edit=false,
-  action, fullScreen=false, colors=['#06b6d4','#a855f7','#84cc16'] }: Props) {
+  action, fullScreen=false, wheelWhenCentered=false, colors=['#06b6d4','#a855f7','#84cc16'] }: Props) {
   const section = useRef<HTMLElement>(null);
   const position = useRef(active);
   const count = slides.length;
@@ -31,13 +32,22 @@ export function Showcase({ slides, active, onOpen, onSelect, lang='fr', edit=fal
     const host=section.current;
     if (!host || count < 2) return;
     return bindGalleryNavigation(host,delta=>onSelect((position.current+delta+count)%count),{
-      wheel:fullScreen, enabled:()=> (!fullScreen || document.documentElement.scrollHeight<=innerHeight+2) && !document.querySelector('dialog[open]'),
+      wheel:fullScreen || wheelWhenCentered, verticalTouch:fullScreen,
+      allowWheel: direction=>{
+        if(!wheelWhenCentered) return true;
+        const bounds=host.getBoundingClientRect();
+        // Keep wheel navigation local to the visible section, and release at either end.
+        return !matchMedia('(prefers-reduced-motion: reduce)').matches &&
+          bounds.top>=-32 && bounds.bottom<=innerHeight+32 &&
+          (direction>0?position.current<count-1:position.current>0);
+      },
+      enabled:()=> (!fullScreen || document.documentElement.scrollHeight<=innerHeight+2) && !document.querySelector('dialog[open]'),
     });
-  },[count,fullScreen,onSelect]);
+  },[count,fullScreen,wheelWhenCentered,onSelect]);
   if(!count)return null;
   const current = slides[index];
   const fr=lang==='fr';
-  const view=action || (fr?'Agrandir':'Enlarge');
+  const view=current.action || action || (fr?'Agrandir':'Enlarge');
   return <section ref={section} className="story-stage" data-full={fullScreen}
     style={{'--sky':colors[0],'--iris':colors[1],'--lime':colors[2]} as CSSProperties}
     onKeyDown={e=>{
@@ -47,11 +57,13 @@ export function Showcase({ slides, active, onOpen, onSelect, lang='fr', edit=fal
     <div className="story-inner">
       <div className="story-copy" aria-live="polite">
         <div className="story-label">{current.category || (fr?'Sélection':'Selected work')}</div>
-        <div key={current.id} className="story-text">
+        <div key={current.id} className="story-text" data-long={current.title.length>15}>
           <h3 data-edit={edit?'items.'+index+'.caption':undefined}>{current.title}</h3>
           {(current.description||edit)&&<p data-edit={edit?'items.'+index+'.description':undefined}>{current.description || 'Ajouter une description'}</p>}
         </div>
-        {!edit&&<button type="button" className="story-open" onClick={()=>onOpen(index)}>{view}<span aria-hidden="true">↗</span></button>}
+        {!edit && (current.href
+          ? <a className="story-open" href={current.href}>{view}<span aria-hidden="true">↗</span></a>
+          : <button type="button" className="story-open" onClick={()=>onOpen(index)}>{view}<span aria-hidden="true">↗</span></button>)}
       </div>
       <div className="story-window" onPointerMove={event=>{
         if(event.pointerType!=='mouse'||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
@@ -66,7 +78,7 @@ export function Showcase({ slides, active, onOpen, onSelect, lang='fr', edit=fal
             return <button type="button" key={slide.id} data-layer={Math.min(3,d)} aria-label={slide.title}
               aria-hidden={d>2} tabIndex={d?-1:0} onClick={()=>d?onSelect(i):onOpen(index)}>
               <div aria-hidden="true"><b/><b/><b/></div>
-              <img src={slide.image} alt="" draggable={false} loading={d<3?'eager':'lazy'}/>
+              <img src={slide.image} alt="" draggable={false} loading={fullScreen && d<3?'eager':'lazy'}/>
             </button>
           })}
         </div>
