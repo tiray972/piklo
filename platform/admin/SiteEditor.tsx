@@ -5,6 +5,7 @@
 // Annuler / rétablir, sections enregistrées et versionnées. Enregistrement automatique du BROUILLON avec révision
 // (refus si le brouillon a changé ailleurs), sans recharger l'aperçu ; la publication reste un geste séparé. Le serveur
 // revalide tout.
+import { galleryLabels } from '../core/gallery';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { SECTION_CATEGORIES, SECTION_DEFAULTS, SECTION_DOCS, type SectionType } from '../core/registry';
 import { patchStyle, resolveStyle, type SectionStyle } from '../core/style';
@@ -41,6 +42,7 @@ const CHOICES: Record<string, Record<string, string>> = {
 const BOOLEANS = new Set(['map', 'phone', 'highlighted', 'search', 'filters']);
 /** Choix propres à un type (même nom de champ, autres valeurs). */
 const TYPE_CHOICES: Record<string, Record<string, Record<string, string>>> = {
+  gallery: { layout: galleryLabels },
   cards: { layout: { grille: 'Grille', compacte: 'Compacte', vitrine: 'Vitrine (images carrées, ombre douce)', liste: 'Liste (une colonne)' } },
 };
 const FONTS: Record<string, string> = {
@@ -70,7 +72,7 @@ const newId = (type: string) => `${type.replace(/[^a-z]/g, '').slice(0, 10)}-${M
 
 function Field({ type, name, value, onChange }: { type: string; name: string; value: unknown; onChange: (v: unknown) => void }) {
   const id = `f-${name}-${Math.random().toString(36).slice(2, 7)}`;
-  const text = FIELD_LABELS[name] || name;
+  const text = type === 'gallery' && name === 'description' ? 'Description (mode Scène)' : FIELD_LABELS[name] || name;
   const choices = TYPE_CHOICES[type]?.[name] || CHOICES[name];
   if (choices) return <div><label className={label} htmlFor={id}>{text}</label><select id={id} className={input} value={String(value ?? '')} onChange={(e) => onChange(e.target.value)}>{Object.entries(choices).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>;
   if (BOOLEANS.has(name) || typeof value === 'boolean') return <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} />{text}</label>;
@@ -88,13 +90,15 @@ function ContentFields({ s, onChange }: { s: SectionInstance; onChange: (setting
   if (type === 'custom') return <BlocksEditor settings={s.settings} onChange={onChange} />;
   const keys = [...new Set([...Object.keys(SECTION_DEFAULTS[type] || {}), ...Object.keys(s.settings)])];
   const set = (k: string, v: unknown) => onChange({ ...s.settings, [k]: v });
-  return <div className="space-y-3">{keys.map((k) => {
-    const value = s.settings[k] ?? (Array.isArray(SECTION_DEFAULTS[type]?.[k]) ? [] : typeof SECTION_DEFAULTS[type]?.[k] === 'number' ? SECTION_DEFAULTS[type][k] : '');
+  return <div className="space-y-3">
+    {type === 'gallery' && <p className="text-xs text-neutral-500">Les vues 3D utilisent au moins trois images. En dessous, la galerie reste en grille. Privilégiez le format 16/9.</p>}
+    {keys.map((k) => {
+    const value = s.settings[k] ?? (type === 'gallery' && k === 'layout' ? 'grid' : Array.isArray(SECTION_DEFAULTS[type]?.[k]) ? [] : typeof SECTION_DEFAULTS[type]?.[k] === 'number' ? SECTION_DEFAULTS[type][k] : '');
     if (!Array.isArray(value)) return <Field key={k} type={type} name={k} value={value} onChange={(v) => set(k, v)} />;
     const template = ((SECTION_DEFAULTS[type]?.[k] as Record<string, unknown>[] | undefined)?.[0]) ?? {};
     return <div key={k} className="space-y-2"><span className={label}>{FIELD_LABELS[k] || k}</span>
       {(value as Record<string, unknown>[]).map((item, i) => <div key={i} className="space-y-2 rounded-md border border-dashed border-neutral-300 p-3">
-        {Object.keys({ ...template, ...item }).map((ik) => <Field key={ik} type={type} name={ik} value={item[ik] ?? ''} onChange={(v) => set(k, (value as Record<string, unknown>[]).map((x, j) => (j === i ? { ...x, [ik]: v } : x)))} />)}
+        {Object.keys({ ...template, ...item }).filter(ik => type !== 'gallery' || ik !== 'description' || s.settings.layout === 'showcase').map((ik) => <Field key={ik} type={type} name={ik} value={item[ik] ?? ''} onChange={(v) => set(k, (value as Record<string, unknown>[]).map((x, j) => (j === i ? { ...x, [ik]: v } : x)))} />)}
         <button type="button" className={btnDanger} onClick={() => set(k, (value as unknown[]).filter((_, j) => j !== i))}>Retirer l&apos;élément</button>
       </div>)}
       <button type="button" className={btnGhost} onClick={() => set(k, [...(value as unknown[]), JSON.parse(JSON.stringify(template))])}>+ Ajouter un élément</button>

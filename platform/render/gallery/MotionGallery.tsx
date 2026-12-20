@@ -1,0 +1,56 @@
+'use client';
+
+import React, { useMemo, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, X } from 'lucide-react';
+import type { GalleryLayout } from '../../core/gallery';
+import { Showcase } from './Showcase';
+import { ProjectStage } from './ProjectStage';
+import './gallery.css';
+
+type Photo = { image: string; caption?: string; description?: string };
+type Props = { items: Photo[]; layout: Exclude<GalleryLayout,'grid'>; edit?: boolean; title?: string };
+
+export function MotionGallery({items, layout, edit, title}: Props) {
+  const [selected, select] = useState(0);
+  const viewer = useRef<HTMLDialogElement>(null);
+  const slides = useMemo(() => items.map((item, index) => ({
+    id: String(index), image: item.image, description: item.description, category: title, title: item.caption || 'Photo ' + (index + 1),
+  })), [items]);
+  const index = Math.min(selected, slides.length - 1);
+  if (!slides.length) return null;
+  const active = slides[index];
+  const go = (step: number) => select((index + step + slides.length) % slides.length);
+  const controls = (inViewer: boolean) => <div className="pk-motion-controls">
+    <button type="button" aria-label="Image précédente" onClick={()=>go(-1)}><ArrowLeft size={20}/></button>
+    <div aria-live="polite" aria-atomic="true">
+      <strong data-edit={edit && !inViewer ? 'items.'+index+'.caption' : undefined}>
+        {items[index].caption || (edit ? 'Ajouter une légende' : '')}
+      </strong>
+      <span>{index + 1} / {slides.length}</span>
+    </div>
+    <button type="button" aria-label="Image suivante" onClick={()=>go(1)}><ArrowRight size={20}/></button>
+  </div>;
+  return <div className="pk-motion-gallery">
+    {layout === 'showcase' ? <Showcase slides={slides} active={index} edit={edit} onSelect={select}
+      onOpen={()=>{if (!edit) viewer.current?.showModal()}}
+      colors={['var(--c-accent)','var(--c-primary)','var(--c-text)']}/>
+    : <><div className="pk-motion-stage">
+      <ProjectStage
+        slides={slides} variant={layout} active={index} label={title || 'Galerie photos'}
+        colors={['var(--c-primary)','var(--c-accent)','var(--c-primary)']}
+        onSelect={select} onOpen={()=>{if (!edit) viewer.current?.showModal()}}
+      />
+    </div>
+    {controls(false)}</>}
+    {!edit && <dialog ref={viewer} aria-label={active.title} onKeyDown={event=>{
+      if(event.key==='ArrowRight')go(1);
+      if(event.key==='ArrowLeft')go(-1);
+    }} onClick={event=>{if(event.target===event.currentTarget) viewer.current?.close()}}>
+      <div>
+        <button type="button" className="pk-motion-close" aria-label="Fermer" onClick={()=>viewer.current?.close()}><X size={20}/></button>
+        <img src={active.image} alt={active.title} />
+        {controls(true)}
+      </div>
+    </dialog>}
+  </div>;
+}

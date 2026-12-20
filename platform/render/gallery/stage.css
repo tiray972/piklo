@@ -1,0 +1,28 @@
+.ugm-stage {
+  width:100%;height:100%;position:relative;overflow:hidden;isolation:isolate;
+  container-type:size;perspective:1150px;user-select:none;touch-action:pan-y pinch-zoom;
+}
+.ugm-stage .ugm-aura{
+  position:absolute;inset:0 -25%;pointer-events:none;transition:transform 1.25s ease;
+  background:radial-gradient(ellipse 29% 47% at 27% 55%,color-mix(in srgb,var(--hue-a) 30%,transparent),transparent),
+    radial-gradient(ellipse 28% 50% at 69% 52%,color-mix(in srgb,var(--hue-b) 27%,transparent),transparent),
+    radial-gradient(ellipse 25% 19% at 51% 80%,color-mix(in srgb,var(--hue-c) 15%,transparent),transparent);
+}
+.ugm-stage .ugm-shot {
+  --card:min(55cqw,153cqh,1050px);
+  display:block;position:absolute;top:50%;left:50%;width:var(--card);aspect-ratio:16/9;cursor:pointer;
+  border:none;padding:0;border-radius:12px;background:#111;box-shadow:0 0 0 1px #ffffff42,0 3px 0 #35363a,0 18px 56px #000b;
+  transition:transform .88s cubic-bezier(.22,.74,.18,1),opacity .7s,filter .6s;
+  filter:brightness(var(--brightness));backface-visibility:hidden;
+}
+.ugm-stage[data-mode=deck] .ugm-shot{--card:min(49cqw,130cqh,980px)}
+.ugm-stage .ugm-shot img{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit;pointer-events:none}
+.ugm-stage .ugm-shot:hover{filter:brightness(1)}
+.ugm-stage canvas{visibility:hidden;position:absolute;inset:0;width:100%;height:100%;z-index:12;cursor:pointer}
+.ugm-stage[data-curved] canvas{visibility:visible}
+.ugm-stage[data-curved] .ugm-shot{opacity:0!important;transition:none;pointer-events:none!important}
+.ugm-stage[data-curved]:focus-within canvas{outline:2px solid var(--hue-b);outline-offset:-3px}
+@container(max-width:850px){
+  .ugm-stage .ugm-shot,.ugm-stage[data-mode=deck] .ugm-shot{--card:min(76cqw,130cqh);border-radius:8px}
+}
+@media(prefers-reduced-motion:reduce){.ugm-stage .ugm-shot,.ugm-stage .ugm-aura{transition:none}}

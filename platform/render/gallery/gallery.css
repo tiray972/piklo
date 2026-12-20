@@ -1,0 +1,14 @@
+.pk-motion-gallery .pk-motion-stage { height:clamp(245px,44vw,620px) }
+.pk-motion-controls { display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:12px;align-items:center;text-align:center;max-width:740px;margin:12px auto 0;padding-inline:12px }
+.pk-motion-controls strong,.pk-motion-controls span { display:block;overflow-wrap:anywhere }
+.pk-motion-controls strong { font-family:var(--f-head);font-size:clamp(18px,2.2vw,28px);line-height:1.2 }
+.pk-motion-controls span { font-variant-numeric:tabular-nums;font-size:14px;opacity:.8;margin-top:4px }
+.pk-motion-controls button,.pk-motion-gallery .pk-motion-close { display:grid;place-items:center;cursor:pointer;background:var(--c-bg);color:var(--c-text);border:1px solid currentColor;width:44px;height:44px;border-radius:50% }
+.pk-motion-controls button:hover { border-color:var(--c-accent);background:color-mix(in srgb,var(--c-accent) 15%,var(--c-bg)) }
+.pk-motion-gallery dialog { margin:auto;padding:0;max-height:92dvh;background:var(--c-bg);color:var(--c-text);border:0;border-radius:var(--radius);width:min(92vw,1080px);overscroll-behavior:contain }
+.pk-motion-gallery dialog::backdrop { background:#000c;backdrop-filter:blur(8px) }
+.pk-motion-gallery dialog img { object-fit:contain;max-height:68dvh;width:100% }
+.pk-motion-gallery dialog .pk-motion-controls { padding-bottom:16px }
+.pk-motion-gallery .pk-motion-close { position:absolute;right:12px;top:12px }
+
+.pk-motion-gallery .story-stage { --story-btn-text:var(--c-bg) }

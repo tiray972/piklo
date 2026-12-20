@@ -6,6 +6,22 @@ d'identifiant ni d'adresse. Historique : prototype boutique « E-comMaker » (pl
 
 Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE.md), [lot 3](docs/LOT3-STUDIO.md), [lot 4 — prospection](docs/LOT4-PROSPECTION.md), [lot 5 — constructeur](docs/LOT5-BUILDER.md), [lot 6 — blog, rendez-vous, agence](docs/LOT6-BLOG-RDV-AGENCE.md), [lot 7 — site builder](docs/LOT7-SITE-BUILDER.md), [lot 8 — suite branchée](docs/LOT8-SUITE-BRANCHEE.md), [lot 12 — libre-service, espace client et agence](docs/LOT12-LIBRE-SERVICE.md), [lot 13 — espaces client, agence, plateforme](docs/LOT13-ESPACES.md), [offre et fonctions manquantes](docs/OFFRE-ET-FONCTIONS.md), [déploiement](docs/DEPLOIEMENT.md).
 
+## Galeries animées
+
+Dans l’éditeur, ouvrir **Contenu → Galerie photos → Disposition**. Ajouter au moins trois images, idéalement en 16/9. Une nouvelle galerie commence en Éventail. Les galeries précédentes sans disposition et les collections de moins de trois images gardent la grille. Le mode Scène permet de rédiger une description par image (400 caractères).
+
+| Disposition | Valeur MCP de `settings.layout` | Rendu |
+|---|---|---|
+| Grille | `grid` | Vignettes et légendes |
+| Éventail | `deck` | Cartes superposées |
+| Carrousel | `carousel` | Perspective latérale |
+| Ruban | `ribbon` | Écran courbe WebGL, carrousel de secours si WebGL ou les textures distantes sont indisponibles |
+| Scène | `showcase` | Texte et écrans synchronisés |
+
+Les champs de la section `gallery` sont déclarés dans `platform/core/registry.ts`. Les valeurs et libellés de disposition se trouvent dans `platform/core/gallery.ts`. Le sélecteur de `platform/admin/SiteEditor.tsx` et le rendu public de `platform/render/SitePage.tsx` s’appuient sur cette section. Les composants autonomes et leurs styles se trouvent dans `platform/render/gallery/`. Ils utilisent les médias de la section et les couleurs du thème. Le balayage horizontal laisse le défilement vertical de la page libre.
+
+Pour ajouter une variante, mettre à jour le registre et les libellés, raccorder son rendu dans `MotionGallery` et vérifier l’aperçu, le clavier, le tactile et le mode de mouvement réduit. Garder les anciennes dispositions disponibles. Les tests de compatibilité figurent dans `platform/render/gallery/gallery.test.tsx`.
+
 ## Fonctionnement
 
 - `middleware.ts` : hôte de l'application (`PLATFORM_APP_HOSTS`, + adresses `*.vercel.app`) → back-office et API ;

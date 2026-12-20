@@ -18,6 +18,7 @@ import { SimplyMeetBooking } from './SimplyMeetBooking';
 import { LeadForm } from './LeadForm';
 import { BookingForm } from './BookingForm';
 import { Countdown } from './Countdown';
+import { MotionGallery } from './gallery/MotionGallery';
 import { BeforeAfter } from './BeforeAfter';
 import { CardFilter } from './CardFilter';
 import { FocusSection } from './FocusSection';
@@ -314,6 +315,12 @@ function SectionBody({ s, site, data, ctx, index, alternate }: { s: SectionInsta
         </div>)}</div>
       </div></section>;
     case 'gallery':
+      if (['deck', 'ribbon', 'carousel', 'showcase'].includes(st.layout) && st.items.length >= 3) {
+        return <section data-section="gallery" className={`pk-sec${alt}`}>
+          <div className="pk-wrap"><Head title={st.title} ctx={ctx} /></div>
+          <MotionGallery items={st.items} layout={st.layout} title={st.title} edit={ctx.edit} />
+        </section>;
+      }
       return <section data-section="gallery" className={`pk-sec${alt}`}><div className="pk-wrap"><Head title={st.title} ctx={ctx} />
         <div className="pk-gallery">{(st.items as S[]).map((it, i) => <figure key={i}><img src={it.image} alt={it.caption || ''} loading="lazy" />{it.caption && <figcaption {...ed(ctx, `items.${i}.caption`)}>{it.caption}</figcaption>}</figure>)}</div>
       </div></section>;
