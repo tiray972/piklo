@@ -5,6 +5,7 @@
 // Annuler / rétablir, sections enregistrées et versionnées. Enregistrement automatique du BROUILLON avec révision
 // (refus si le brouillon a changé ailleurs), sans recharger l'aperçu ; la publication reste un geste séparé. Le serveur
 // revalide tout.
+import { sceneDocs } from '../core/scenes';
 import { galleryLabels } from '../core/gallery';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { SECTION_CATEGORIES, SECTION_DEFAULTS, SECTION_DOCS, type SectionType } from '../core/registry';
@@ -13,6 +14,7 @@ import type { LibraryEntry, SiteContent, SectionInstance } from '../core/types';
 import { api, btnDanger, btnGhost, btnPrimary, CopyButton, Erreur, input, label } from './client';
 import { StylePanel } from './StylePanel';
 import { BlocksEditor } from './BlocksEditor';
+import { ModelField } from './ModelField';
 import { ImageField, MediaSite } from './ImageField';
 import { ServicePicker } from './ServicePicker';
 import { LibraryPicker, type Pick } from './LibraryPicker';
@@ -31,6 +33,10 @@ export interface EditorSite {
 const LONG = new Set(['text', 'subtitle', 'a', 'quote', 'features', 'hours']);
 /** Champs à choix : valeur → libellé. */
 const CHOICES: Record<string, Record<string, string>> = {
+  shape:{lampe:'Lampe',sculpture:'Sculpture',cube:'Cube illustré',glb:'Importer un objet GLB'},
+  stageSize:{small:'Compacte',normal:'Normale',large:'Grande'},
+  backdrop:{orbits:'Orbites et halos',glow:'Halos seuls',plain:'Fond uni'},
+  fit:{cover:'Remplir le cadre',contain:'Voir l’image entière'},
   variant: { plein: 'Fond de couleur', centre: 'Centré, fond clair', image: 'Photo en fond', split: 'Texte + photo', degrade: 'Dégradé animé' },
   network: { instagram: 'Instagram', facebook: 'Facebook', linkedin: 'LinkedIn', tiktok: 'TikTok', youtube: 'YouTube', x: 'X', pinterest: 'Pinterest', site: 'Site web' },
   style: { plein: 'Fond de couleur', contour: 'Lettres en contour' },
@@ -50,6 +56,11 @@ const FONTS: Record<string, string> = {
   'Sans moderne': "'Helvetica Neue', Arial, sans-serif", 'Avenir': "'Avenir Next', 'Helvetica Neue', Arial, sans-serif", 'Système': 'system-ui, sans-serif',
 };
 const FIELD_LABELS: Record<string, string> = {
+  scrollTrigger:'Faire défiler les projets avec la page', backdrop:'Décor', autoplay:'Défilement automatique', delay:'Durée par image (s)', orbitMotion:'Animer les points',
+  backgroundColor:'Fond', inkColor:'Texte', glowOne:'Premier halo', glowTwo:'Second halo', moreLabel:'Bouton général', moreHref:'Lien général',
+  pointColor:'Repère actif', objectColor:'Finition', shape:'Objet 3D', duration:'Durée d’un tour (s)', spin:'Rotation automatique',
+  x:'Position horizontale (%)', y:'Position verticale (%)', alt:'Description de l’image', fit:'Cadrage',
+  numbered:'Numéroter les volets', stageSize:'Hauteur de la scène', showCaptions:'Afficher les légendes',
   title: 'Titre', subtitle: 'Sous-titre', ctaLabel: 'Texte du bouton', ctaHref: 'Lien du bouton', image: 'Image (https://…)', text: 'Texte',
   imageSide: 'Image à', items: 'Éléments', q: 'Question', a: 'Réponse', label: 'Texte du bouton', href: 'Lien', limit: 'Nombre maximum',
   variant: 'Style', eyebrow: 'Petite ligne au-dessus du titre', secondaryLabel: 'Texte du 2e bouton', secondaryHref: 'Lien du 2e bouton',
@@ -70,11 +81,26 @@ function clean(draft: SiteContent): SiteContent {
 
 const newId = (type: string) => `${type.replace(/[^a-z]/g, '').slice(0, 10)}-${Math.random().toString(36).slice(2, 8)}`;
 
+const paints:Record<string,string> = {backgroundColor:'#ffffff',inkColor:'#111111',glowOne:'#06b6d4',glowTwo:'#a855f7',pointColor:'#ef4387',objectColor:'#ef4387'};
+const ranges:Record<string,[number,number]> = {delay:[4,30],duration:[6,60],x:[0,100],y:[0,100]};
+const counts:Record<string,[number,number]> = {
+  'vitrine-3d':[3,8], 'text-carousel':[2,12], 'image-points':[1,8], 'image-accordion':[2,8], 'scroll-story':[2,8],
+  'photo-deck':[3,16], 'photo-carousel':[3,16], 'photo-ribbon':[3,16],
+};
+
 function Field({ type, name, value, onChange }: { type: string; name: string; value: unknown; onChange: (v: unknown) => void }) {
   const id = `f-${name}-${Math.random().toString(36).slice(2, 7)}`;
   const vitrineFields: Record<string,string> = {caption:'Titre du projet', eyebrow:'Secteur', description:'Description courte', ctaLabel:'Texte du lien', ctaHref:'Lien vers le projet'};
   const text = type === 'vitrine-3d' ? vitrineFields[name] || FIELD_LABELS[name] || name : type === 'gallery' && name === 'description' ? 'Description (mode Scène)' : FIELD_LABELS[name] || name;
   const choices = TYPE_CHOICES[type]?.[name] || CHOICES[name];
+  if (name==='modelUrl') return <ModelField value={String(value||'')} onChange={onChange}/>;
+  if (paints[name]) return <div className="flex items-center gap-2">
+    <input id={id} type="color" className="h-8 w-10 cursor-pointer" value={String(value||paints[name])} onChange={e=>onChange(e.target.value)}/>
+    <label htmlFor={id} className="flex-1 text-sm">{text}<small className="block text-neutral-500">{String(value||'Du thème')}</small></label>
+    {!!value && <button className={btnGhost} type="button" onClick={()=>onChange('')}>Réinitialiser</button>}
+  </div>;
+  if (ranges[name]) return <div><label className={label} htmlFor={id}>{text} · {String(value)}</label>
+    <input id={id} type="range" className="w-full" min={ranges[name][0]} max={ranges[name][1]} value={Number(value)} onChange={e=>onChange(Number(e.target.value))}/></div>;
   if (choices) return <div><label className={label} htmlFor={id}>{text}</label><select id={id} className={input} value={String(value ?? '')} onChange={(e) => onChange(e.target.value)}>{Object.entries(choices).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>;
   if (BOOLEANS.has(name) || typeof value === 'boolean') return <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} />{text}</label>;
   if (typeof value === 'number' || name === 'rating') return <div><label className={label} htmlFor={id}>{text}</label><input id={id} className={input} type="number" min={1} max={name === 'rating' ? 5 : 48} value={value === '' || value == null ? '' : Number(value)} onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))} /></div>;
@@ -89,21 +115,42 @@ function Field({ type, name, value, onChange }: { type: string; name: string; va
 function ContentFields({ s, onChange }: { s: SectionInstance; onChange: (settings: Record<string, unknown>) => void }) {
   const type = s.type as SectionType;
   if (type === 'custom') return <BlocksEditor settings={s.settings} onChange={onChange} />;
+  const scene = type === 'vitrine-3d' || type in sceneDocs;
+  const [min,max] = counts[type] || [0, Infinity];
   const keys = [...new Set([...Object.keys(SECTION_DEFAULTS[type] || {}), ...Object.keys(s.settings)])];
   const set = (k: string, v: unknown) => onChange({ ...s.settings, [k]: v });
   return <div className="space-y-3">
     {type === 'vitrine-3d' && <p className="text-xs text-neutral-500">Sélectionnez 3 à 8 projets. La première image ouvre la vitrine. Sans lien, un clic agrandit la photo.</p>}
+    {type === 'vitrine-3d' && s.settings.scrollTrigger===true && <p className="text-xs text-neutral-500">Testez dans l’aperçu. Le scroll remplace le minuteur et libère la page après le dernier projet.</p>}
     {type === 'gallery' && <p className="text-xs text-neutral-500">Les vues 3D utilisent au moins trois images. En dessous, la galerie reste en grille. Privilégiez le format 16/9.</p>}
     {keys.map((k) => {
-    const value = s.settings[k] ?? (type === 'gallery' && k === 'layout' ? 'grid' : Array.isArray(SECTION_DEFAULTS[type]?.[k]) ? [] : typeof SECTION_DEFAULTS[type]?.[k] === 'number' ? SECTION_DEFAULTS[type][k] : '');
+    if (type==='text-object') {
+      const shape=s.settings.shape || 'cube';
+      if(k==='shape' && !s.settings.shape) return <Field key={k} type={type} name={k} value="cube" onChange={v=>set(k,v)}/>;
+      if(k==='modelUrl' && shape!=='glb') return null;
+      if(k==='objectColor' && shape==='glb') return null;
+      if(k==='image' && shape!=='glb' && shape!=='cube') return null;
+    }
+    if (scene) {
+      if (s.settings.scrollTrigger && (k==='autoplay' || k==='delay')) return null;
+      if (k==='delay' && !s.settings.autoplay) return null;
+      if (k==='duration' && s.settings.spin===false) return null;
+      if (k==='orbitMotion' && ['plain','glow'].includes(String(s.settings.backdrop))) return null;
+      if (['glowOne','glowTwo'].includes(k) && s.settings.backdrop==='plain') return null;
+    }
+    const value = s.settings[k] ?? (scene && k!=='items' ?
+      (['autoplay','orbitMotion','scrollTrigger'].includes(k) ? false :
+        typeof SECTION_DEFAULTS[type][k]==='string' && !CHOICES[k] ? '' : SECTION_DEFAULTS[type][k]) : type === 'gallery' && k === 'layout' ? 'grid' : Array.isArray(SECTION_DEFAULTS[type]?.[k]) ? [] : typeof SECTION_DEFAULTS[type]?.[k] === 'number' ? SECTION_DEFAULTS[type][k] : '');
     if (!Array.isArray(value)) return <Field key={k} type={type} name={k} value={value} onChange={(v) => set(k, v)} />;
     const template = ((SECTION_DEFAULTS[type]?.[k] as Record<string, unknown>[] | undefined)?.[0]) ?? {};
     return <div key={k} className="space-y-2"><span className={label}>{FIELD_LABELS[k] || k}</span>
       {(value as Record<string, unknown>[]).map((item, i) => <div key={i} className="space-y-2 rounded-md border border-dashed border-neutral-300 p-3">
         {Object.keys({ ...template, ...item }).filter(ik => type !== 'gallery' || ik !== 'description' || s.settings.layout === 'showcase').map((ik) => <Field key={ik} type={type} name={ik} value={item[ik] ?? ''} onChange={(v) => set(k, (value as Record<string, unknown>[]).map((x, j) => (j === i ? { ...x, [ik]: v } : x)))} />)}
-        <button type="button" className={btnDanger} onClick={() => set(k, (value as unknown[]).filter((_, j) => j !== i))}>Retirer l&apos;élément</button>
+        {scene && <div className="flex gap-2">{[-1,1].map(delta=><button type="button" className={btnGhost} key={delta}
+          disabled={i+delta<0 || i+delta>=value.length} onClick={()=>{const list=[...value]; list.splice(i+delta,0,...list.splice(i,1)); set(k,list)}}>{delta<0?'↑ Monter':'↓ Descendre'}</button>)}</div>}
+        <button type="button" disabled={value.length<=min} className={btnDanger} onClick={() => set(k, (value as unknown[]).filter((_, j) => j !== i))}>Retirer l&apos;élément</button>
       </div>)}
-      <button type="button" className={btnGhost} onClick={() => set(k, [...(value as unknown[]), JSON.parse(JSON.stringify(template))])}>+ Ajouter un élément</button>
+      <button type="button" disabled={value.length>=max} className={btnGhost} onClick={() => set(k, [...(value as unknown[]), JSON.parse(JSON.stringify(template))])}>+ Ajouter un élément</button>
     </div>;
   })}</div>;
 }

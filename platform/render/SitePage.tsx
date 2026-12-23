@@ -18,6 +18,9 @@ import { SimplyMeetBooking } from './SimplyMeetBooking';
 import { LeadForm } from './LeadForm';
 import { BookingForm } from './BookingForm';
 import { Countdown } from './Countdown';
+import { TextObject, TextCarousel, ImagePoints, ImageAccordion, ScrollStory } from './gallery/Scenes';
+import { photoModes, type Scene } from '../core/scenes';
+import { ArticleBody } from './gallery/ArticleBody';
 import { MotionGallery } from './gallery/MotionGallery';
 import { BeforeAfter } from './BeforeAfter';
 import { CardFilter } from './CardFilter';
@@ -243,6 +246,10 @@ function Section(props: { s: SectionInstance; site: PublicSite; data: SectionDat
 function SectionBody({ s, site, data, ctx, index, alternate }: { s: SectionInstance; site: PublicSite; data: SectionData; ctx: RenderCtx; index: number; alternate: boolean }) {
   const st = s.settings as S;
   const alt = alternate && index % 2 === 1 ? ' alt' : '';
+  const surface = {
+    ...(st.backgroundColor ? { background:st.backgroundColor, '--c-bg':st.backgroundColor } : {}),
+    ...(st.inkColor ? { color:st.inkColor, '--c-text':st.inkColor, '--c-primary':st.inkColor } : {}),
+  } as CSSProperties;
   switch (s.type) {
     case 'hero': {
       const variant = ['plein', 'centre', 'image', 'split', 'degrade'].includes(st.variant) ? st.variant : 'plein';
@@ -314,10 +321,34 @@ function SectionBody({ s, site, data, ctx, index, alternate }: { s: SectionInsta
           {it.image ? <img src={it.image} alt={it.name} loading="lazy" /> : <div className="ph" />}<h3 style={{ fontSize: 19 }} {...ed(ctx, `items.${i}.name`)}>{it.name}</h3>{it.role && <p style={{ margin: 0, opacity: .7 }} {...ed(ctx, `items.${i}.role`)}>{it.role}</p>}
         </div>)}</div>
       </div></section>;
-    case 'vitrine-3d':
-      return <section data-section="vitrine-3d" className={`pk-sec${alt}`}>
+    case 'text-object':
+    case 'text-carousel':
+    case 'image-points':
+    case 'image-accordion':
+    case 'scroll-story': {
+      const content = {...st, ctaHref:st.ctaHref ? to(st.ctaHref,ctx) : undefined};
+      return <section data-section={s.type} className={`pk-sec pk-scene${alt}`} style={surface}>
+        <div className="pk-wrap">
+          {s.type==='text-object' && <TextObject config={content as Scene<'text-object'>} edit={ctx.edit}/>}
+          {s.type==='text-carousel' && <TextCarousel config={content as Scene<'text-carousel'>} edit={ctx.edit}/>}
+          {s.type==='image-points' && <ImagePoints config={st as Scene<'image-points'>} edit={ctx.edit}/>}
+          {s.type==='image-accordion' && <ImageAccordion config={st as Scene<'image-accordion'>} edit={ctx.edit}/>}
+          {s.type==='scroll-story' && <ScrollStory config={st as Scene<'scroll-story'>} edit={ctx.edit}/>}
+        </div>
+      </section>;
+    }
+    case 'photo-deck':
+    case 'photo-ribbon':
+    case 'photo-carousel':
+      return <section data-section={s.type} className={`pk-sec${alt}`} style={surface}>
         <div className="pk-wrap"><Head title={st.title} ctx={ctx} /></div>
-        <MotionGallery layout="showcase" edit={ctx.edit} items={st.items.map((item:S)=>({
+        <MotionGallery title={st.title} edit={ctx.edit} items={st.items} layout={photoModes[s.type]}
+          stageSize={st.stageSize} showCaptions={st.showCaptions}/>
+      </section>;
+    case 'vitrine-3d':
+      return <section data-section="vitrine-3d" style={surface} className={`pk-sec${alt}`}>
+        <div className="pk-wrap"><Head title={st.title} ctx={ctx} /></div>
+        <MotionGallery layout="showcase" showcase={{...st, moreHref:st.moreHref ? to(st.moreHref,ctx) : undefined}} edit={ctx.edit} items={st.items.map((item:S)=>({
           image:item.image, caption:item.caption, description:item.description, eyebrow:item.eyebrow,
           ctaLabel:item.ctaLabel, ctaHref:item.ctaHref ? to(item.ctaHref,ctx) : undefined,
         }))}/>
@@ -611,7 +642,7 @@ export function ArticlePage({ site, article, ctx = {} }: { site: PublicSite; art
     <small style={{ opacity: .6 }}>{article.date}</small>
     <h1 style={{ color: 'var(--c-primary)', fontSize: 'clamp(30px,5vw,46px)', margin: '8px 0 24px' }}>{article.title}</h1>
     {article.image && <img src={article.image} alt={article.imageAlt || ''} style={{ width: '100%', borderRadius: 'var(--radius)', margin: '0 0 28px', aspectRatio: '16/9', objectFit: 'cover' }} />}
-    <Rich text={article.body} />
+    <ArticleBody body={article.body} renderText={text=><Rich text={text}/>}/>
   </div></article></Shell>;
 }
 

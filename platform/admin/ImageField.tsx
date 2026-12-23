@@ -55,7 +55,7 @@ export function ImageField({ value, onChange, label, id }: { value: string; onCh
     if (!siteId) return;
     if (library) return setLibrary(null);
     const r = await api<Media[]>(`/api/platform/sites/${siteId}/media`);
-    if (r.ok) setLibrary(r.data); else setError(r.error);
+    if (r.ok) setLibrary(r.data.filter(item=>!item.url.endsWith('.glb'))); else setError(r.error);
   };
   return <div className="space-y-1.5">
     <label className={labelCls} htmlFor={fieldId}>{label}</label>

@@ -6,9 +6,39 @@ d'identifiant ni d'adresse. Historique : prototype boutique « E-comMaker » (pl
 
 Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE.md), [lot 3](docs/LOT3-STUDIO.md), [lot 4 — prospection](docs/LOT4-PROSPECTION.md), [lot 5 — constructeur](docs/LOT5-BUILDER.md), [lot 6 — blog, rendez-vous, agence](docs/LOT6-BLOG-RDV-AGENCE.md), [lot 7 — site builder](docs/LOT7-SITE-BUILDER.md), [lot 8 — suite branchée](docs/LOT8-SUITE-BRANCHEE.md), [lot 12 — libre-service, espace client et agence](docs/LOT12-LIBRE-SERVICE.md), [lot 13 — espaces client, agence, plateforme](docs/LOT13-ESPACES.md), [offre et fonctions manquantes](docs/OFFRE-ET-FONCTIONS.md), [déploiement](docs/DEPLOIEMENT.md).
 
+## Mouvement et 3D en local
+
+Dans **Ajouter une section → Mouvement et 3D**, chaque composant se choisit séparément. Les réglages de couleur peuvent être réinitialisés pour reprendre ceux du thème. Les collections se réordonnent avec Monter et Descendre.
+
+| Section | Type | Réglages spécifiques |
+|---|---|---|
+| Texte + objet 3D | `text-object` | Cube illustré, lampe, sculpture ou GLB importé. Rotation de 6 à 60 secondes |
+| Texte + carrousel | `text-carousel` | 2 à 12 visuels, cadrage, position et minuterie |
+| Image à points interactifs | `image-points` | 1 à 8 repères en pourcentage de la photo, couleur et légendes |
+| Accordéon illustré | `image-accordion` | 2 à 8 volets, position et numérotation |
+| Récit au défilement | `scroll-story` | 2 à 8 étapes, hauteur et position. Lecture en colonne sur mobile |
+| Éventail, Ruban et Carrousel 3D | `photo-deck`, `photo-ribbon`, `photo-carousel` | 3 à 16 photos, hauteur et légendes. Les trois entrées partagent les moteurs de galerie |
+| Vitrine 3D | `vitrine-3d` | Décor, couleurs, mouvement des orbites, lien général et navigation |
+
+Les schémas sont dans `platform/core/scenes.ts` et le rendu dans `platform/render/gallery/`. L’éditeur, les aperçus et le MCP utilisent le même registre.
+
+## Objets 3D dans les sections et articles
+
+Dans Texte + objet 3D, choisir un modèle ou « Importer un objet GLB ». Les anciennes sections sans forme gardent le cube. Un GLB 2.0 autonome se téléverse dans les médias publics du site jusqu’à 650 Ko. Pour un modèle jusqu’à 8 Mo, utiliser un lien HTTPS direct en .glb avec CORS, sans authentification. Exporter les textures intégrées en JPEG, PNG ou WebP, sans décodeur Draco, KTX2 ou Meshopt obligatoire. Le lecteur montre la géométrie au repos et permet la rotation horizontale. Il ne joue pas les clips d’animation du fichier.
+
+Dans l’éditeur d’articles, placer le curseur entre deux paragraphes et ouvrir « Insérer un objet 3D interactif ». Le texte et le MCP acceptent les blocs isolés `[[PIKLO:lampe]]`, `[[PIKLO:sculpture]]` ou `[[PIKLO:https://example.org/objet.glb]]`. Deux vues maximum, sans HTML libre. Les lecteurs peuvent tourner l’objet ou changer la finition des modèles de démonstration. Les réglages restent dans la page.
+
+Pour les sites Blog Engine équipés, la commande `node scripts/export-3d.mjs /chemin/de/sortie/index.html` génère un lecteur autonome. Le site installe ce fichier avec les affiches lampe.jpg et sculpture.jpg dans public/piklo-3d. Le code court du moteur prend en charge les deux objets de démonstration. Le lecteur est chargé sur demande.
+
+## Accueil IA en libre-service
+
+La case **Composer mon accueil avec Piklo IA** demande un descriptif. Le nom, le descriptif et le choix vitrine ou boutique sont envoyés en un seul appel au modèle configuré. Le brouillon privé reçoit une introduction, des offres, les réponses disponibles, un appel à l’action et une description SEO. Les liens et les images proviennent du modèle métier. Les autres pages restent des exemples à relire. En cas d’indisponibilité, de réponse invalide ou de modification concurrente, le brouillon est conservé. Aucune publication automatique. Les tests injectent un rédacteur simulé.
+
 ## Vitrine 3D
 
-Dans **Ajouter une section → Contenu → Vitrine 3D**, choisir trois à huit projets. Le premier ouvre la sélection. Chaque projet contient un visuel, un titre et, si nécessaire, un secteur, une description courte et un lien. Le texte du bouton est personnalisable. Sans lien, la photo peut être agrandie. Les liens internes sont résolus dans le site courant. Les flèches et le balayage horizontal changent de projet sans bloquer le défilement vertical.
+Dans **Ajouter une section → Mouvement et 3D → Vitrine 3D**, choisir trois à huit projets. Le premier ouvre la sélection. Chaque projet contient un visuel, un titre et, si nécessaire, un secteur, une description courte et un lien. Le texte du bouton est personnalisable. Sans lien, la photo peut être agrandie. Les liens internes sont résolus dans le site courant. Les flèches et le balayage horizontal changent de projet sans bloquer le défilement vertical.
+
+L’option **Faire défiler les projets avec la page** (`scrollTrigger`) garde la scène en place pendant la progression, puis libère la suite. Elle remplace la minuterie. Elle est désactivée par défaut, dans le canevas d’édition et si la réduction des animations est demandée. Essayer le geste dans l’aperçu. Les nouvelles vitrines ont une lecture automatique de huit secondes, réglable de quatre à trente secondes. Les anciennes restent manuelles. Les décors disponibles sont les orbites, les halos seuls et le fond uni.
 
 Le type MCP est `vitrine-3d`. Il utilise le composant partagé `platform/render/gallery/Showcase.tsx`. La disposition Scène de Galerie photos reste disponible indépendamment.
 

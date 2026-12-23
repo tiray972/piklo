@@ -42,7 +42,7 @@ export function Onboarding({ presets, canCreate, domainReady, selfServe = false 
       <p className="text-sm text-neutral-700">C&apos;est un <strong>brouillon privé</strong> : vous seul la voyez. Modifiez-la et prévisualisez-la autant que vous voulez ;
         quand elle vous plaît, « Débloquer et publier » affiche le prix et la met en ligne après le paiement.</p>
       <div className="flex flex-wrap gap-2">
-        <a className={btnGhost} href={`/admin/sites/${state.created.siteId}/apercu`}>Voir le résultat</a>{state.created.warning&&<p role="status">{state.created.warning}</p>}
+        <a className={btnGhost} href={`/admin/sites/${state.created.siteId}/apercu`}>Voir le résultat</a>{form.generate && !state.created.warning && <p role="status">Accueil composé. Relisez les textes, les photos et les autres pages avant de publier.</p>}{state.created.warning&&<p role="status">{state.created.warning}</p>}
         <a className={btnPrimary} href={`/admin/sites/${state.created.siteId}`}>Personnaliser mon site</a>
         <a className={btnGhost} href="/admin">Retour au tableau de bord</a>
       </div>
@@ -67,6 +67,9 @@ export function Onboarding({ presets, canCreate, domainReady, selfServe = false 
 
   async function create() {
     setState({ ...state, busy: true, error: '' });
+    if(form.generate && form.brief.trim().length<12) {
+      setStep(1); setState({busy:false,error:'Décrivez votre activité en 12 caractères minimum.',created:null}); return;
+    }
     const p = PALETTES[form.palette];
     const body = {
       preset: form.preset, shop:form.shop, brief:form.brief, generate:form.generate, name: form.name.trim(), kind: form.kind,
@@ -95,8 +98,10 @@ export function Onboarding({ presets, canCreate, domainReady, selfServe = false 
         <h2 className={label}>Que souhaitez-vous faire ?</h2>
         <div className="grid gap-3 sm:grid-cols-2">{['Présenter mon activité','Vendre en ligne · test'].map((title,i)=><button type="button" className="rounded-lg border p-3 aria-pressed:bg-pink-100" key={title} aria-pressed={form.shop===!!i} onClick={()=>setForm({...form,shop:!!i})}>{title}</button>)}</div>
         <label className={label}>Activité, ville, services et clientèle
-          <textarea className={input} value={form.brief} maxLength={1200} onChange={e=>setForm({...form,brief:e.target.value})} placeholder="Atelier de réparation de vélos à Antibes. Révisions et freins sur rendez-vous."/></label>
-        <label className="block text-sm"><input type="checkbox" checked={form.generate} onChange={e=>setForm({...form,generate:e.target.checked})}/> Préparer le titre, le texte d’introduction et la description SEO avec l’IA. Seuls le nom et cette description seront transmis à OpenAI. Ne saisissez aucune donnée confidentielle.</label>
+          <textarea className={input} required={form.generate} minLength={form.generate?12:undefined} value={form.brief} maxLength={1200} onChange={e=>setForm({...form,brief:e.target.value})} placeholder="Atelier de réparation de vélos à Antibes. Révisions et freins sur rendez-vous."/></label>
+        <label className="block text-sm"><input type="checkbox" checked={form.generate} onChange={e=>setForm({...form,generate:e.target.checked})}/> <strong>Composer mon accueil avec Piklo IA</strong></label>
+        <p className="text-sm text-neutral-600">Piklo prépare la présentation, les offres, les questions fréquentes et le référencement. Les photos et les autres pages du modèle restent à vérifier.</p>
+        <p className="text-xs text-neutral-500">Si vous activez cette option, OpenAI reçoit le nom, votre description et le choix vitrine ou boutique. Ne saisissez aucune donnée confidentielle.</p>
       </section>}
       <div><span className={label}>Couleurs</span><div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
         {PALETTES.map((p, i) => <button type="button" key={p.name} onClick={() => setForm({ ...form, palette: i })}
@@ -124,7 +129,7 @@ export function Onboarding({ presets, canCreate, domainReady, selfServe = false 
       <p className="text-sm text-neutral-600">Récapitulatif : <strong>{form.name}</strong> · {presets.find((p) => p.id === form.preset)?.label} · couleurs « {PALETTES[form.palette].name} ».</p>
       <Erreur>{state.error}</Erreur>
       <div className="flex gap-2"><button type="button" className={btnGhost} onClick={() => setStep(1)}>← Identité</button>
-        <button className={btnPrimary} disabled={state.busy} onClick={create}>{state.busy ? 'Création…' : selfServe ? 'Créer mon brouillon' : form.kind === 'site' ? 'Créer et mettre en ligne' : 'Créer la démo'}</button></div>
+        <button className={btnPrimary} disabled={state.busy} onClick={create}>{state.busy ? form.generate ? 'Piklo IA compose votre accueil…' : 'Création…' : selfServe ? 'Créer mon brouillon' : form.kind === 'site' ? 'Créer et mettre en ligne' : 'Créer la démo'}</button></div>
     </div>}
   </div>;
 }

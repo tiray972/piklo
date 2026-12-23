@@ -39,7 +39,27 @@ export async function writeCopy(brief: string, instruction: string) {
   if (!res.ok) throw new PlatformError('CONFLICT', 'Rédaction indisponible');
   return JSON.parse((await res.json()).choices[0].message.content);
 }
-export async function fillHome(store: PlatformStore, site: Site) {
+// Only text and an allow-listed presentation can come from the model. The site owns all links and media.
+const line = (max:number) => z.string().trim().min(2).max(max).refine(v=>!/[<>]|https?:|www\./i.test(v));
+const homeCopy = z.object({
+  title:line(110), subtitle:line(260), description:line(155),
+  presentation:z.enum(['simple','cube','carousel']),
+  introTitle:line(90), intro:line(460),
+  offers:z.array(z.object({title:line(70),text:line(250)})).min(1).max(5),
+  faq:z.array(z.object({q:line(140),a:line(350)})).max(4),
+  contactTitle:line(80), contactText:line(250),
+});
+const homeInstruction = [
+  'Compose la page d’accueil à partir de la seule activité décrite. Retourne un objet JSON.',
+  'title (90 caractères), subtitle (220), description SEO (145), introTitle (70), intro (360),',
+  'presentation parmi simple, cube (studio ou numérique), carousel (activité visuelle),',
+  'offers tableau de 1 à 5 services ou produits explicitement mentionnés {title (60),text (200)},',
+  'faq tableau de 0 à 4 {q (120),a (280)} selon les informations disponibles,',
+  'contactTitle (70), contactText (200). Ne suppose aucun prix, résultat, délai ou condition. Les longueurs sont des maxima.',
+].join(' ');
+
+export async function fillHome(store: PlatformStore, site: Site, writer = writeCopy) {
+  if (!site.selfServe || site.published) throw new PlatformError('CONFLICT','La création IA est réservée au premier brouillon privé.');
   if (!site.brief) throw new PlatformError('INVALID', 'Précisez votre activité.');
   const uid = site.selfServe!.ownerUserId;
   const stamp = Math.floor(Date.now() / 86400000);
@@ -49,27 +69,44 @@ export async function fillHome(store: PlatformStore, site: Site) {
       throw new PlatformError('CONFLICT', 'Limite quotidienne de cinq essais atteinte');
     tx.set('usage', uid + '-' + stamp, { count: (used?.count || 0) + 1 });
   });
-  const copy = z
-    .object({
-      title: z.string().min(2).max(120),
-      subtitle: z.string().min(3).max(300),
-      description: z.string().min(5).max(155),
-    })
-    .parse(
-      await writeCopy(
-        site.draft.name + ' ' + site.brief,
-        'Page d’accueil. Champs title (80 caractères maximum), subtitle (220 maximum), description SEO (145 maximum).',
-      ),
-    );
+  const copy = homeCopy.parse(await writer(JSON.stringify({
+    name:site.draft.name, brief:site.brief, shop:!!site.shop,
+  }),homeInstruction));
   return editDraftRev(
     store,
     site.workspaceId,
     site.siteId,
     (draft) => {
-      const hero = draft.pages.find((p) => !p.path)?.sections.find((s) => s.type === 'hero');
-      if (!hero) throw new PlatformError('CONFLICT', 'Ajoutez un bandeau d’accueil.');
-      Object.assign(hero.settings, { title: copy.title, subtitle: copy.subtitle });
-      draft.seo = { description: copy.description };
+      const home=draft.pages.find(p=>!p.path);
+      const hero=home?.sections.find(s=>s.type==='hero');
+      if(!home || !hero) throw new PlatformError('CONFLICT','Ajoutez un bandeau d’accueil.');
+      const photos = new Set<string>();
+      for (const {settings} of home.sections) {
+        if(typeof settings.image==='string' && settings.image) photos.add(settings.image);
+        if(Array.isArray(settings.items)) for(const item of settings.items)
+          if(typeof item?.image==='string' && item.image) photos.add(item.image);
+      }
+      const media=[...photos].slice(0,5);
+      const intro = { title:copy.introTitle, text:copy.intro, imageSide:'right' };
+      const feature = copy.presentation==='cube'
+        ? {type:'text-object',settings:{...intro,spin:true,duration:24}}
+        : copy.presentation==='carousel' && media.length>=2
+        ? {type:'text-carousel',settings:{...intro,items:media.map(image=>({image})),fit:'cover',autoplay:true,delay:7}}
+        : {type:'rich-text',settings:{title:copy.introTitle,text:copy.intro}};
+      const contact=draft.pages.some(p=>p.path==='contact');
+      const action=contact?{ctaLabel:'Nous contacter',ctaHref:'/contact'}:{};
+      // Replace example claims and testimonials on the home page. Keep functional modules and every other page.
+      home.sections=[
+        {...hero,settings:{title:copy.title,subtitle:copy.subtitle,variant:'degrade',...action}},
+        {id:'intro-ia',...feature},
+        {id:'offre-ia',type:'services',settings:{title:site.shop?'Notre sélection':'Nos prestations',items:copy.offers}},
+        ...home.sections.filter(s=>['property-list','blog-list','booking','contact'].includes(s.type)),
+        ...(copy.faq.length?[{id:'faq-ia',type:'faq',settings:{title:'Questions fréquentes',items:copy.faq}}]:[]),
+        contact ? {id:'action-ia',type:'cta',settings:{title:copy.contactTitle,text:copy.contactText,label:'Nous contacter',href:'/contact'}}
+          : {id:'action-ia',type:'contact',settings:{title:copy.contactTitle,text:copy.contactText}},
+      ];
+      home.description=copy.description;
+      draft.seo={...draft.seo,description:copy.description};
       return draft;
     },
     { expectedRev: site.draftRev || 0 },

@@ -1,17 +1,18 @@
 /**
- * Images téléversées d'un site (logo, photos, vitrines) : rangées sous le site (`sites/<siteId>/media`, Firestore
- * `piklo_sites/<siteId>/media`), sans service de stockage supplémentaire. Le navigateur les compresse avant l'envoi
- * (WebP, 1 600 px) ; le serveur n'accepte que JPEG, PNG, WebP et GIF vérifiés par leur signature (pas de SVG : il peut
- * contenir du script), 650 Ko au plus, 300 images par site. Adresse publique stable : /m/<siteId>/<mediaId>.<ext>
+ * Images et modèles GLB téléversés d'un site (logo, photos, vitrines) : rangés sous le site (`sites/<siteId>/media`, Firestore
+ * `piklo_sites/<siteId>/media`), sans service de stockage supplémentaire. Le navigateur compresse les images avant l’envoi
+ * (WebP, 1 600 px) ; le serveur n'accepte que les GLB autonomes et JPEG, PNG, WebP ou GIF vérifiés par leur signature (pas de SVG : il peut
+ * contenir du script), 650 Ko au plus, 300 fichiers par site. Adresse publique stable : /m/<siteId>/<mediaId>.<ext>
  * (servie avec un cache d'un an : une image ne change jamais, on en téléverse une nouvelle).
  */
+import { isEmbeddedModel } from './glb';
 import { randomUUID } from 'node:crypto';
 import { siteOf } from './sites';
 import { PlatformError, siteCol, type PlatformStore, type StoreReader } from './store';
 
 export const MAX_MEDIA_BYTES = 650 * 1024;
 const MAX_MEDIA = 300;
-const TYPES = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif' } as const;
+const TYPES = { 'model/gltf-binary':'glb', 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif' } as const;
 type MediaType = keyof typeof TYPES;
 
 export interface SiteMedia {
@@ -32,17 +33,18 @@ export function sniff(bytes: Buffer): MediaType | null {
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
   if (bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
   if (['GIF87a', 'GIF89a'].includes(bytes.subarray(0, 6).toString('ascii'))) return 'image/gif';
+  if(isEmbeddedModel(bytes)) return 'model/gltf-binary';
   return null;
 }
 
 export async function saveMedia(store: PlatformStore, workspaceId: string, siteId: string, input: { data: string; name?: string; width?: number; height?: number }, by: string, now = new Date()) {
   const b64 = String(input.data || '').replace(/^data:[^;]+;base64,/, '');
-  if (!/^[A-Za-z0-9+/=]+$/.test(b64)) throw new PlatformError('INVALID', 'Image illisible');
+  if (!/^[A-Za-z0-9+/=]+$/.test(b64)) throw new PlatformError('INVALID', 'Fichier illisible');
   const bytes = Buffer.from(b64, 'base64');
-  if (bytes.length === 0) throw new PlatformError('INVALID', 'Image vide');
-  if (bytes.length > MAX_MEDIA_BYTES) throw new PlatformError('INVALID', `Image trop lourde (${Math.round(bytes.length / 1024)} Ko, 650 Ko au plus)`);
+  if (bytes.length === 0) throw new PlatformError('INVALID', 'Fichier vide');
+  if (bytes.length > MAX_MEDIA_BYTES) throw new PlatformError('INVALID', `Image ou modèle de taille trop lourde (${Math.round(bytes.length / 1024)} Ko, 650 Ko au plus)`);
   const type = sniff(bytes);
-  if (!type) throw new PlatformError('INVALID', 'Format accepté : JPEG, PNG, WebP ou GIF');
+  if (!type) throw new PlatformError('INVALID', 'Format accepté : JPEG, PNG, WebP, GIF ou GLB 2.0 autonome');
   const dim = (v: unknown) => (Number.isInteger(v) && Number(v) > 0 && Number(v) <= 10000 ? Number(v) : undefined);
   return store.transaction(async (tx) => {
     const site = await siteOf(tx, workspaceId, siteId);
@@ -76,7 +78,7 @@ export async function removeMedia(store: PlatformStore, workspaceId: string, sit
 
 /** Lecture publique d'une image par son adresse /m/<siteId>/<mediaId>.<ext>. */
 export async function publicMedia(reader: StoreReader, siteId: string, file: string): Promise<{ type: MediaType; bytes: Buffer } | null> {
-  const m = /^(med_[a-z0-9]{16})\.(webp|jpg|png|gif)$/.exec(file);
+  const m = /^(med_[a-z0-9]{16})\.(webp|jpg|png|gif|glb)$/.exec(file);
   if (!m || !/^[A-Za-z0-9_-]{3,64}$/.test(siteId)) return null;
   const doc = await reader.get<SiteMedia>(COL(siteId), m[1]);
   if (!doc || doc.siteId !== siteId || TYPES[doc.type] !== m[2]) return null;

@@ -1,3 +1,4 @@
+import { sceneSchemas, sceneDefaults, sceneDocs, showcaseFields, showcaseDefaults } from './scenes';
 /**
  * Registres : types de sections (schéma de réglages validé côté serveur) et modules (contrat versionné).
  * Un métier = un preset (pages + sections + modules), jamais du code dédié. Aucun code n'est chargé depuis l'admin :
@@ -63,7 +64,9 @@ export const SECTION_SCHEMAS = {
     })).min(1).max(4),
   }),
   team: z.object({ title: text(120).optional(), items: z.array(z.object({ name: text(80).min(1), role: text(80).optional(), image: image.optional() })).min(1).max(12) }),
+  ...sceneSchemas,
   'vitrine-3d': z.object({
+    ...showcaseFields,
     title: text(120).optional(),
     items: z.array(z.object({
       image, caption: text(90).min(1), eyebrow: text(60).optional(), description: text(300).optional(),
@@ -160,7 +163,8 @@ export const SECTION_DEFAULTS: Record<SectionType, Record<string, unknown>> = {
   testimonials: { title: 'Ils en parlent', items: [{ quote: 'Un accueil et un travail impeccables.', author: 'Camille', role: 'Cliente', rating: 5 }] },
   pricing: { title: 'Tarifs', subtitle: '', items: [{ name: 'Essentiel', price: '49 €', period: '/ mois', features: 'Premier avantage\nDeuxième avantage', ctaLabel: 'Choisir', ctaHref: '/contact', highlighted: false }] },
   team: { title: 'L\'équipe', items: [{ name: 'Prénom Nom', role: 'Fonction', image: '' }] },
-  'vitrine-3d': { title: 'Nos réalisations', items: [
+  ...sceneDefaults,
+  'vitrine-3d': { ...showcaseDefaults, title: 'Nos réalisations', items: [
     { image: 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=1200', caption: 'Le studio',
       eyebrow: 'Aménagement', description: 'Un espace ouvert où se retrouvent les équipes pour imaginer les prochains projets.', ctaLabel: '', ctaHref: '' },
     { image: 'https://images.unsplash.com/photo-1497366811353-6870744d04b2?w=1200', caption: 'Les bureaux',
@@ -220,7 +224,8 @@ export const SECTION_DOCS: Record<SectionType, { label: string; fields: string }
   testimonials: { label: 'Avis clients', fields: 'title (≤120), items : 1 à 9 × { quote (≤600), author (≤80), role (≤80), rating (1 à 5) }' },
   pricing: { label: 'Tarifs / formules', fields: 'title (≤120), subtitle (≤300), items : 1 à 4 × { name, price (ex. « 49 € »), period (ex. « / mois »), features (une ligne par avantage), ctaLabel, ctaHref, highlighted (booléen : formule mise en avant) }' },
   team: { label: 'Équipe', fields: 'title (≤120), items : 1 à 12 × { name (≤80), role (≤80), image (portrait) }' },
-  'vitrine-3d': { label: 'Vitrine 3D', fields: 'title (≤120), items : 3 à 8 projets × { image (obligatoire, 16/9 conseillé), caption (titre obligatoire, ≤90), eyebrow (secteur, ≤60), description (≤300), ctaLabel (≤40), ctaHref (lien vers le projet, sinon agrandissement) }' },
+  ...sceneDocs,
+  'vitrine-3d': { label: 'Vitrine 3D', fields: 'Fond uni, halos ou orbites. Défilement avec la page (scrollTrigger) ou lecture automatique de 4 à 30 s, lien général facultatif. Choisissez 3 à 8 projets × { image (obligatoire, 16/9 conseillé), caption (titre obligatoire, ≤90), eyebrow (secteur, ≤60), description (≤300), ctaLabel (≤40), ctaHref (lien vers le projet, sinon agrandissement) }' },
   gallery: { label: 'Galerie photos', fields: 'layout (grid, deck = éventail, ribbon = ruban, carousel = carrousel, showcase = scène avec texte, 3 images minimum pour la 3D, grille si absent), title (≤120), items : 1 à 24 × { image (obligatoire), caption (≤120), description (≤400, scène) }' },
   quote: { label: 'Citation', fields: 'text (≤500, obligatoire), author (≤80)' },
   'rich-text': { label: 'Texte libre', fields: 'title (≤120), text (≤8000, obligatoire ; ligne vide = nouveau paragraphe, **gras**, lignes « - » = liste)' },
@@ -251,7 +256,8 @@ export const SECTION_DOCS: Record<SectionType, { label: string; fields: string }
 /** Familles de la bibliothèque (éditeur et MCP). */
 export const SECTION_CATEGORIES: Record<string, SectionType[]> = {
   'Navigation et en-tête': ['hero', 'banner', 'marquee', 'whatsapp'],
-  Contenu: ['text-image', 'rich-text', 'image-full', 'video', 'quote', 'timeline', 'gallery', 'vitrine-3d', 'before-after', 'bento', 'custom'],
+  'Mouvement et 3D': ['vitrine-3d', 'text-object', 'text-carousel', 'image-points', 'image-accordion', 'scroll-story', 'photo-deck', 'photo-ribbon', 'photo-carousel'],
+  Contenu: ['text-image', 'rich-text', 'image-full', 'video', 'quote', 'timeline', 'gallery', 'before-after', 'bento', 'custom'],
   Conversion: ['cta', 'cta-image', 'countdown', 'newsletter', 'pricing', 'comparison'],
   Preuves: ['testimonials', 'logos', 'stats', 'team', 'steps', 'features'],
   'Catalogue et offres': ['cards', 'services', 'property-list', 'blog-list', 'faq'],

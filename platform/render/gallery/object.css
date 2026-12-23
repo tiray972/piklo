@@ -1,0 +1,22 @@
+.pk-object{position:relative;display:grid;grid-template-rows:minmax(0,1fr) auto;isolation:isolate;width:100%;height:clamp(290px,42vw,470px);align-items:center}
+.pk-object:before{content:'';position:absolute;inset:auto 27% 16%;height:6%;border-radius:100%;background:#0005;filter:blur(13px);z-index:-1}
+.pk-object canvas{width:100%;height:100%;touch-action:pan-y pinch-zoom;cursor:grab}
+.pk-object canvas:active{cursor:grabbing}
+.pk-object-poster{position:absolute;inset:8%;display:grid;place-items:center;text-align:center}
+.pk-object-poster img{object-fit:contain;max-height:100%;max-width:100%}
+.pk-object-bar,.pk-lab-top,.pk-lab-bottom,.pk-lab-bottom div,.pk-lab-bottom label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pk-object-bar{justify-content:center;min-height:44px}
+.pk-object-bar button,.pk-lab select{font:500 14px/1.1 system-ui,sans-serif;cursor:pointer;background:transparent;color:inherit;padding:0 12px;border:1px solid color-mix(in srgb,currentColor 30%,transparent);border-radius:24px;min-height:42px;display:grid;place-items:center}
+.pk-object-bar button:hover,.pk-lab select:hover{background:#ffffff19}
+.pk-lab{box-sizing:border-box;font:15px/1.5 system-ui,sans-serif;padding:18px 20px;color:white;background:radial-gradient(ellipse at 50% 45%,color-mix(in srgb,var(--tone) 28%,transparent),transparent 65%),#0e0e16;border:1px solid #ffffff20;border-radius:22px;isolation:isolate}
+.pk-lab .pk-object{height:clamp(292px,52vw,370px)}
+.pk-lab .pk-object:before{background:#000c;bottom:15%}
+.pk-lab .pk-lab-top,.pk-lab .pk-lab-bottom{justify-content:space-between}
+.pk-lab-top span{color:#c6bbdf;font-size:13px;font-weight:400}
+.pk-lab select{background:#1b1924;color:white;font-size:13px;max-width:100%}
+.pk-lab-bottom{margin-top:16px;border-top:1px solid #ffffff26;padding-top:16px}
+.pk-lab-bottom button{width:30px;height:30px;border:2px solid #11111b;border-radius:100%;cursor:pointer;padding:0}
+.pk-lab-bottom button[aria-pressed=true]{outline:1.5px solid white}
+.pk-lab-bottom label{font-size:13px;color:#f1eef5}
+.pk-lab-bottom input{accent-color:var(--tone);width:105px;cursor:pointer}
+@media(max-width:520px){.pk-lab{padding:14px}.pk-lab-bottom{gap:14px}.pk-lab-top span{display:block}.pk-object-bar{gap:5px}.pk-object-bar button{padding:0 10px}}

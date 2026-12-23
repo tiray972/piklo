@@ -1,6 +1,9 @@
 'use client';
 // Blog natif : liste, écriture (brouillon), publication. Texte simple (paragraphes, **gras**, listes « - ») : pas de HTML.
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { ModelField } from './ModelField';
+import { MediaSite } from './ImageField';
+import { modelPath } from '../core/glb';
 import { api, btnDanger, btnGhost, btnPrimary, Erreur, input, label } from './client';
 
 type Article = { id: string; slug: string; title: string; excerpt: string; body: string; image?: string; imageAlt?: string; status: 'draft' | 'published' | 'archived'; updatedAt: string; publishedAt?: string };
@@ -8,6 +11,15 @@ const STATUS: Record<Article['status'], string> = { draft: 'Brouillon', publishe
 const empty = { title: '', excerpt: '', body: '', image: '', imageAlt: '' };
 
 export function ArticlesManager({ siteId, slug, enabled, canPublish, canEdit, articles: initial }: { siteId: string; slug: string; enabled: boolean; canPublish: boolean; canEdit: boolean; articles: Article[] }) {
+  const bodyRef=useRef<HTMLTextAreaElement>(null);
+  const [model,setModel]=useState('');
+  function insert(value:string){
+    const area=bodyRef.current;
+    const start=area?.selectionStart??form.body.length;
+    const snippet='\n\n[[PIKLO:'+value+']]\n\n';
+    setForm({...form,body:form.body.slice(0,start)+snippet+form.body.slice(area?.selectionEnd??start)});
+    requestAnimationFrame(()=>{area?.focus();area?.setSelectionRange(start+snippet.length,start+snippet.length)});
+  }
   const [articles, setArticles] = useState(initial);
   const [editing, setEditing] = useState<string | null>(null); // id, « nouveau » ou null
   const [form, setForm] = useState(empty);
@@ -28,7 +40,7 @@ export function ArticlesManager({ siteId, slug, enabled, canPublish, canEdit, ar
     </div>;
   }
 
-  const open = (a?: Article) => { setEditing(a ? a.id : 'nouveau'); setForm(a ? { title: a.title, excerpt: a.excerpt, body: a.body, image: a.image || '', imageAlt: a.imageAlt || '' } : empty); setError(''); };
+  const open = (a?: Article) => { setModel(''); setEditing(a ? a.id : 'nouveau'); setForm(a ? { title: a.title, excerpt: a.excerpt, body: a.body, image: a.image || '', imageAlt: a.imageAlt || '' } : empty); setError(''); };
   const save = async () => {
     setBusy(true); setError('');
     const r = editing === 'nouveau' ? await api<Article>(base, { method: 'POST', body: form }) : await api<Article>(`${base}/${editing}`, { method: 'PUT', body: form });
@@ -52,7 +64,17 @@ export function ArticlesManager({ siteId, slug, enabled, canPublish, canEdit, ar
       <h2 className="font-semibold">{editing === 'nouveau' ? 'Nouvel article (brouillon)' : 'Modifier l\'article'}</h2>
       <label className="block"><span className={label}>Titre</span><input className={input} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
       <label className="block"><span className={label}>Résumé (facultatif)</span><input className={input} value={form.excerpt} onChange={(e) => setForm({ ...form, excerpt: e.target.value })} /></label>
-      <label className="block"><span className={label}>Texte — ligne vide = nouveau paragraphe, **gras**, « - » pour une liste</span><textarea className={input} rows={12} value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} /></label>
+      <label className="block"><span className={label}>Texte — ligne vide = nouveau paragraphe, **gras**, « - » pour une liste</span><textarea ref={bodyRef} className={input} rows={12} value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} /></label>
+      <details className="space-y-3 rounded-xl border p-3">
+        <summary className="cursor-pointer font-semibold">Insérer un objet 3D interactif</summary>
+        <p className="text-sm">Placez le curseur entre deux paragraphes. Le lecteur pourra explorer la vue sans modifier votre article. Deux démonstrations maximum par article.</p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={btnGhost} onClick={()=>insert('lampe')}>+ Lampe</button>
+          <button type="button" className={btnGhost} onClick={()=>insert('sculpture')}>+ Sculpture</button>
+        </div>
+        <MediaSite siteId={siteId}><ModelField value={model} onChange={setModel}/></MediaSite>
+        <button type="button" className={btnGhost} disabled={!modelPath.test(model)} onClick={()=>insert(model)}>+ Insérer mon modèle</button>
+      </details>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block"><span className={label}>Image (https://…, facultatif)</span><input className={input} value={form.image} onChange={(e) => setForm({ ...form, image: e.target.value })} /></label>
         <label className="block"><span className={label}>Description de l&apos;image</span><input className={input} value={form.imageAlt} onChange={(e) => setForm({ ...form, imageAlt: e.target.value })} /></label>

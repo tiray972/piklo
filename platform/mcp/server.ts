@@ -555,7 +555,7 @@ export function buildMcpServer(operator: Operator, deps: McpDeps) {
 
   server.registerTool('save_article', {
     title: 'Écrire un article',
-    description: 'Crée (sans articleId) ou modifie un article en BROUILLON. body : texte simple (paragraphes séparés par une ligne vide, **gras**, listes « - »), 20 à 20 000 caractères. image : https (facultatif). Renvoie previewUrl après publication de l\'article.',
+    description: 'Crée (sans articleId) ou modifie un article en BROUILLON. body : texte simple (paragraphes séparés par une ligne vide, **gras**, listes « - »), 20 à 20 000 caractères. image : https (facultatif). Bloc sur une ligne isolée entre paragraphes : [[PIKLO:lampe]], [[PIKLO:sculpture]] ou [[PIKLO:https://example.org/objet.glb]] (2 max). Renvoie previewUrl après publication de l\'article.',
     inputSchema: {
       siteId, articleId: z.string().min(3).max(64).optional(),
       title: z.string().min(3).max(140), excerpt: z.string().max(300).optional().describe('Résumé (sinon début du texte)'),
