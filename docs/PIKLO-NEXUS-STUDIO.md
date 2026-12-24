@@ -23,8 +23,8 @@ Ce lot est limité au mode test. Un paiement de test déverrouille un vrai rendu
 Le catalogue des offres payables est commun aux deux applications : `platform/core/offers.ts` (Piklo, affichage) et
 `PIKLO_OFFERS` dans `src/lib/piklo.ts` (nexus-core, seul à fixer les montants facturés). Grille : `docs/TARIFS.md`.
 - Formules Piklo 19/39/69 €/mois : prix Stripe fixés par `PIKLO_PRICE_*`, au choix du client par défaut.
-- Offres UGM « Landing page » (29 €/mois, sans mise en place) et « Site vitrine » (590 € + 29 €/mois) : abonnement mensuel ; pour le
-  site vitrine, la première facture comprend la mise en place ; montants du catalogue, sans prix Stripe à créer.
+- Offres UGM « Landing page » (59 € + 29 €/mois) et « Site vitrine » (590 € + 29 €/mois) : abonnement mensuel dont la
+  première facture comprend la mise en place ; montants du catalogue, sans prix Stripe à créer.
 - L’agence fixe la formule d’un site (« Formule que le client paiera », bloc du lien de la démo ; action `offer` de
   `/api/platform/sites/<id>`, agences seulement). Elle suit la page au transfert ; le client ne peut payer qu’elle (refus
   serveur sinon). Changement impossible une fois payé.

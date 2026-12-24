@@ -1,6 +1,6 @@
 # Grille commerciale UGM Communication et Piklo
 
-Version du 24 décembre 2026, fournie par l'utilisateur (17/12, puis landing sans frais de départ le 24/12 : 279 € était trop
+Version du 24 décembre 2026, fournie par l'utilisateur (17/12, puis landing à 59 € de départ le 24/12 : 279 € était trop
 cher pour les nail artists et salons, qui peuvent faire leur site avec l'IA). C'est la référence des prix pour les parcours de paiement
 (voir AMELIORATIONS.md, PIK-21). Montants hors taxes pour UGM ; Piklo : 19, 39 et 69 € par mois sans TVA ajoutée, sous
 réserve du régime fiscal applicable (ne pas affirmer l'éligibilité à la franchise de TVA sans confirmation).
@@ -32,7 +32,7 @@ Mise en place facturée une fois ; le premier mois inclut la première mensualit
 
 | Prestation | Mise en place | Mensualité | Premier mois | 12 mois |
 |---|---|---|---|---|
-| Landing page sur modèle (accueil, avec ou sans page de contact ou de rendez-vous) | 0 € | 29 € | 29 € | 348 € |
+| Landing page sur modèle (accueil, avec ou sans page de contact ou de rendez-vous) | 59 € | 29 € | 88 € | 407 € |
 | Site vitrine jusqu'à 5 pages | 590 € | 29 € | 619 € | 938 € |
 | Site + SEO | dès 790 € | 149 € | dès 939 € | dès 2 578 € |
 | Site + Ads | dès 790 € | 290 € | dès 1 080 € | dès 4 270 € |
