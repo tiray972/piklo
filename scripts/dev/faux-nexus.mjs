@@ -20,8 +20,14 @@ const USERS = {
 const WS = { ws_ugm_demo: 'UGM (démo)', ws_gustave_pilote: 'Gustave pilote' };
 const KEYS = new Set();
 const RECUS = { leads: [], automations: [], reservations: [] };
-// Un service gratuit à créneaux fixes dans le workspace de démo (créneaux 9 h, 10 h, 14 h heure de Paris ≈ UTC+1).
-const SERVICES = [{ id: 'svc_demo_coupe', name: 'Coupe et brushing', description: 'Service fictif', durationMinutes: 45, price: 0, currency: 'EUR', bookingMode: 'FIXED_SLOTS', workspaceId: 'ws_ugm_demo', isActive: true }];
+// Paiements fictifs : session → { reservationId, slotId, back, paid }. La « page de paiement » est servie ici, sans Stripe.
+const SESSIONS = {};
+// Services à créneaux fixes : gratuit, à régler sur place, avec acompte, payé en ligne ; dans le workspace de démo (créneaux 9 h, 10 h, 14 h heure de Paris ≈ UTC+1).
+const SERVICES = [{ id: 'svc_demo_coupe', name: 'Coupe et brushing', description: 'Service fictif', durationMinutes: 45, price: 0, currency: 'EUR', bookingMode: 'FIXED_SLOTS', workspaceId: 'ws_ugm_demo', isActive: true },
+  ...[['svc_demo_place', 'Coupe à régler sur place', 45, { mode: 'on_site', total: 45, dueNow: 0, balance: 45 }],
+    ['svc_demo_acompte', 'Balayage avec acompte', 95, { mode: 'deposit', depositPercent: 30, total: 95, dueNow: 28.5, balance: 66.5 }],
+    ['svc_demo_total', 'Soin payé en ligne', 25, { mode: 'full', total: 25, dueNow: 25, balance: 0 }]].map(([id, name, price, payment]) => (
+    { id, name, description: 'Service fictif', durationMinutes: 45, price, currency: 'EUR', bookingMode: 'FIXED_SLOTS', workspaceId: 'ws_ugm_demo', isActive: true, payment, timezone: 'Europe/Paris' }))];
 const TAKEN = new Set();
 function slotsOf(serviceId) {
   const days = [];
@@ -81,6 +87,28 @@ http.createServer((req, res) => {
       const reservationId = `res_${RECUS.reservations.length + 1}`;
       RECUS.reservations.push({ reservationId, ...r });
       return send(201, { success: true, reservationId });
+    }
+    // Acompte ou paiement : créneau retenu, page de paiement FICTIVE (deux liens), statut après « paiement ».
+    if (req.method === 'POST' && path === '/api/booking/public/checkout') {
+      const r = JSON.parse(body || '{}');
+      if (TAKEN.has(r.slotId)) return send(409, { success: false, code: 'SLOT_BUSY' });
+      TAKEN.add(r.slotId);
+      const id = `cs_test_fictif${String(Object.keys(SESSIONS).length + 1).padStart(8, '0')}`;
+      SESSIONS[id] = { ...r, reservationId: `res_paye_${Object.keys(SESSIONS).length + 1}`, paid: false };
+      // Piklo n'accepte qu'une adresse https : relais https local (scripts de recette) ou domaine réservé .test.
+      return send(201, { success: true, data: { url: `${process.env.FAUX_PAIEMENT_ORIGIN || 'https://paiement.exemple.test'}/__payer/${id}`, checkoutSessionId: id, reservationId: SESSIONS[id].reservationId } });
+    }
+    const pay = path.match(/^\/__payer\/(cs_test_fictif\d+)(\/ok)?$/);
+    if (pay && SESSIONS[pay[1]]) {
+      const x = SESSIONS[pay[1]];
+      const back = (base, params) => { const u = new URL(base); for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v); return u.toString(); };
+      if (pay[2]) { x.paid = true; RECUS.reservations.push({ reservationId: x.reservationId, paid: true, slotId: x.slotId, clientEmail: x.clientEmail }); res.writeHead(302, { Location: back(x.successUrl, { payment: 'success', session_id: pay[1] }) }); return res.end(); }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      return res.end(`<h1>Page de paiement fictive</h1><p><a href="/__payer/${pay[1]}/ok">Simuler un paiement réussi</a></p><p><a href="${back(x.cancelUrl, { payment: 'cancelled' }).replace(/"/g, '')}">Abandonner</a></p>`);
+    }
+    if (req.method === 'GET' && path === '/api/booking/public/checkout/status') {
+      const x = SESSIONS[q.get('sessionId')];
+      return x ? send(200, { success: true, data: { confirmed: x.paid, paymentStatus: x.paid ? 'paid' : 'unpaid', reservationStatus: x.paid ? 'confirmed' : 'pending_payment', reservationId: x.reservationId } }) : send(404, { success: false });
     }
     const found = byToken(req);
     if (!found) return send(401, { success: false, message: 'Unauthorized' });

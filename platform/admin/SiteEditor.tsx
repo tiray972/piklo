@@ -6,6 +6,7 @@
 // (refus si le brouillon a changé ailleurs), sans recharger l'aperçu ; la publication reste un geste séparé. Le serveur
 // revalide tout.
 import { sceneDocs } from '../core/scenes';
+import { businessSchemas } from '../core/business';
 import { galleryLabels } from '../core/gallery';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { SECTION_CATEGORIES, SECTION_DEFAULTS, SECTION_DOCS, type SectionType } from '../core/registry';
@@ -30,7 +31,7 @@ export interface EditorSite {
   selfServe?: { unlocked: boolean } | null;
 }
 
-const LONG = new Set(['text', 'subtitle', 'a', 'quote', 'features', 'hours']);
+const LONG = new Set(['text', 'subtitle', 'a', 'quote', 'features', 'hours', 'zones', 'facts', 'note']);
 /** Champs à choix : valeur → libellé. */
 const CHOICES: Record<string, Record<string, string>> = {
   shape:{lampe:'Lampe',sculpture:'Sculpture',cube:'Cube illustré',glb:'Importer un objet GLB'},
@@ -43,14 +44,28 @@ const CHOICES: Record<string, Record<string, string>> = {
   size: { normale: 'normale', grande: 'grande' },
   imageSide: { right: 'droite', left: 'gauche' },
   height: { moyenne: 'moyenne', grande: 'grande' },
+  source: { google: 'Google', planity: 'Planity', treatwell: 'Treatwell', facebook: 'Facebook', tripadvisor: 'Tripadvisor', trustpilot: 'Trustpilot', autre: 'Autre' },
+  currency: { EUR: 'Euro (€)', CHF: 'Franc suisse', AED: 'Dirham (AED)', USD: 'Dollar ($)' },
   transaction: { '': 'toutes', rent: 'location', sale: 'vente' },
 };
 const BOOLEANS = new Set(['map', 'phone', 'highlighted', 'search', 'filters']);
 /** Choix propres à un type (même nom de champ, autres valeurs). */
 const TYPE_CHOICES: Record<string, Record<string, Record<string, string>>> = {
+  'service-menu': { layout: { onglets: 'Un onglet par catégorie', liste: 'Tout à la suite' } },
   gallery: { layout: galleryLabels },
   cards: { layout: { grille: 'Grille', compacte: 'Compacte', vitrine: 'Vitrine (images carrées, ombre douce)', liste: 'Liste (une colonne)' } },
 };
+/** Libellés propres à un type (même nom de champ, autre sens). */
+const TYPE_LABELS: Record<string, Record<string, string>> = {
+  'service-menu': { title: 'Titre / prestation', duration: 'Durée (ex. 45 min)', href: 'Lien du bouton (lignes sans agenda)', highlighted: '« Le plus demandé »', price: 'Prix (ex. 45 €, dès 95 €)' },
+  'next-slots': { title: 'Titre / prestation', duration: 'Durée (ex. 45 min)' }, recommend: { title: 'Titre / prestation conseillée', label: 'Besoin du visiteur', duration: 'Durée (ex. 45 min)' }, stories: { label: 'Nom sous la pastille' },
+  reels: { image: 'Image d’attente (verticale)', href: 'Lien Instagram ou TikTok (sans fichier vidéo)' }, events: { title: 'Titre / événement', date: 'Date (AAAA-MM-JJ, puis masquée)' }, downloads: { href: 'Lien du document (https)', size: 'Format et poids (ex. PDF, 2 Mo)' }, loyalty: { note: 'Conditions' },
+  tabs: { label: 'Nom de l’onglet' }, reviews: { rating: 'Note réelle (ex. 4,8)', url: 'Lien vers votre fiche d’avis (https)' },
+  offers: { until: 'Fin de l’offre (AAAA-MM-JJ, puis masquée)' }, 'quote-simulator': { title: 'Titre / ligne', note: 'Mention sous le total' },
+  'opening-hours': { note: 'Remarque (congés, jours fériés)' }, 'hero-video': { image: 'Image d’attente' }, 'action-bar': { address: 'Adresse (bouton Itinéraire)' },
+};
+/** Bornes des champs numériques : [minimum, maximum, pas]. */
+const NUMBERS: Record<string, [number, number, number]> = { rating: [1, 5, 1], limit: [1, 48, 1], daysAhead: [1, 180, 1], count: [1, 1000000, 1], amount: [0, 100000, 0.01], max: [1, 999, 1], stamps: [3, 12, 1] };
 const FONTS: Record<string, string> = {
   'Serif classique': "Georgia, 'Times New Roman', serif", 'Didot (élégant)': "'Didot', Georgia, serif",
   'Sans moderne': "'Helvetica Neue', Arial, sans-serif", 'Avenir': "'Avenir Next', 'Helvetica Neue', Arial, sans-serif", 'Système': 'system-ui, sans-serif',
@@ -71,6 +86,12 @@ const FIELD_LABELS: Record<string, string> = {
   date: 'Date', until: 'Date de fin (AAAA-MM-JJ)', endedText: 'Texte après la date', whatsapp: 'WhatsApp (numéro international)',
   network: 'Réseau', style: 'Style', before: 'Image avant', after: 'Image après', size: 'Taille', message: 'Message pré-rempli',
   filters: 'Filtres par étiquette', tag: 'Étiquette (filtre)', layout: 'Disposition',
+  bookLabel: 'Texte du bouton', category: 'Catégorie (onglet)', facts: 'Arguments (un par ligne)', cardTitle: 'Titre de l’encadré', motifs: 'Motifs (un par ligne)', slots: 'Moments proposés', daysAhead: 'Jours proposés à l’avance',
+  videoUrl: 'Vidéo (adresse https d’un fichier .mp4)', note: 'Remarque', timezone: 'Fuseau horaire', specialties: 'Spécialités (séparées par des virgules)', instagram: 'Instagram (https://…)', source: 'Site d’avis', count: 'Nombre d’avis réel',
+  cardLabel: 'Texte sur la carte', amounts: 'Montants (séparés par des virgules)', badge: 'Étiquette', oldPrice: 'Ancien prix (réel)', zones: 'Communes (une par ligne)', currency: 'Monnaie', amount: 'Prix unitaire', unit: 'Unité (h, m²…)', max: 'Quantité maximale (1 = case à cocher)',
+  time: 'Heure', place: 'Lieu', emptyText: 'Texte quand aucune date n’est annoncée', brand: 'Marque', stamps: 'Nombre de cases', reward: 'Récompense (dernière case)',
+  payments: 'Moyens de paiement (séparés par des virgules)', access: 'Accès (séparé par des virgules)', comfort: 'Sur place (séparé par des virgules)', languages: 'Langues parlées', rules: 'Retard et annulation',
+  lundi: 'Lundi', mardi: 'Mardi', mercredi: 'Mercredi', jeudi: 'Jeudi', vendredi: 'Vendredi', samedi: 'Samedi', dimanche: 'Dimanche',
   map: 'Afficher la carte', buttonLabel: 'Texte du bouton', linkLabel: 'Texte du lien', height: 'Hauteur', transaction: 'Type', search: 'Recherche', externalUrl: 'Lien d\'agenda externe (https)', externalLabel: 'Texte du lien d\'agenda',
 };
 
@@ -85,13 +106,15 @@ const paints:Record<string,string> = {backgroundColor:'#ffffff',inkColor:'#11111
 const ranges:Record<string,[number,number]> = {delay:[4,30],duration:[6,60],x:[0,100],y:[0,100]};
 const counts:Record<string,[number,number]> = {
   'vitrine-3d':[3,8], 'text-carousel':[2,12], 'image-points':[1,8], 'image-accordion':[2,8], 'scroll-story':[2,8],
+  'service-menu':[1,60], tabs:[2,8], lookbook:[2,40], offers:[1,6], 'team-cards':[1,12], 'quote-simulator':[1,15],
+  'next-slots':[1,6], recommend:[2,10], stories:[2,12], reels:[1,10], events:[1,20], shelf:[1,24], downloads:[1,12],
   'photo-deck':[3,16], 'photo-carousel':[3,16], 'photo-ribbon':[3,16],
 };
 
 function Field({ type, name, value, onChange }: { type: string; name: string; value: unknown; onChange: (v: unknown) => void }) {
   const id = `f-${name}-${Math.random().toString(36).slice(2, 7)}`;
   const vitrineFields: Record<string,string> = {caption:'Titre du projet', eyebrow:'Secteur', description:'Description courte', ctaLabel:'Texte du lien', ctaHref:'Lien vers le projet'};
-  const text = type === 'vitrine-3d' ? vitrineFields[name] || FIELD_LABELS[name] || name : type === 'gallery' && name === 'description' ? 'Description (mode Scène)' : FIELD_LABELS[name] || name;
+  const text = TYPE_LABELS[type]?.[name] ? TYPE_LABELS[type][name] : type === 'vitrine-3d' ? vitrineFields[name] || FIELD_LABELS[name] || name : type === 'gallery' && name === 'description' ? 'Description (mode Scène)' : FIELD_LABELS[name] || name;
   const choices = TYPE_CHOICES[type]?.[name] || CHOICES[name];
   if (name==='modelUrl') return <ModelField value={String(value||'')} onChange={onChange}/>;
   if (paints[name]) return <div className="flex items-center gap-2">
@@ -99,11 +122,13 @@ function Field({ type, name, value, onChange }: { type: string; name: string; va
     <label htmlFor={id} className="flex-1 text-sm">{text}<small className="block text-neutral-500">{String(value||'Du thème')}</small></label>
     {!!value && <button className={btnGhost} type="button" onClick={()=>onChange('')}>Réinitialiser</button>}
   </div>;
-  if (ranges[name]) return <div><label className={label} htmlFor={id}>{text} · {String(value)}</label>
+  if (ranges[name] && typeof SECTION_DEFAULTS[type as SectionType]?.[name] === 'number') return <div><label className={label} htmlFor={id}>{text} · {String(value)}</label>
     <input id={id} type="range" className="w-full" min={ranges[name][0]} max={ranges[name][1]} value={Number(value)} onChange={e=>onChange(Number(e.target.value))}/></div>;
   if (choices) return <div><label className={label} htmlFor={id}>{text}</label><select id={id} className={input} value={String(value ?? '')} onChange={(e) => onChange(e.target.value)}>{Object.entries(choices).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>;
-  if (BOOLEANS.has(name) || typeof value === 'boolean') return <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} />{text}</label>;
-  if (typeof value === 'number' || name === 'rating') return <div><label className={label} htmlFor={id}>{text}</label><input id={id} className={input} type="number" min={1} max={name === 'rating' ? 5 : 48} value={value === '' || value == null ? '' : Number(value)} onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))} /></div>;
+  // « phone » est une case (formulaires) ou un numéro (cartes de contact, WhatsApp, barre d'action) selon la section.
+  if (typeof value === 'boolean' || (BOOLEANS.has(name) && typeof SECTION_DEFAULTS[type as SectionType]?.[name] !== 'string')) return <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} />{text}</label>;
+  const [lo, hi, step] = NUMBERS[name] || [undefined, undefined, 'any'];
+  if (typeof value === 'number' || name === 'rating' || (NUMBERS[name] && type in businessSchemas)) return <div><label className={label} htmlFor={id}>{text}</label><input id={id} className={input} type="number" min={lo} max={hi} step={type === 'reviews' && name === 'rating' ? 0.1 : step} value={value === '' || value == null ? '' : Number(value)} onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))} /></div>;
   const v = String(value ?? '');
   if (name === 'image' || name === 'src') return <ImageField id={id} label={text} value={v} onChange={onChange} />;
   if (name === 'simplymeetServiceId') return <ServicePicker id={id} value={v} onChange={onChange} />;
@@ -142,11 +167,17 @@ function ContentFields({ s, onChange }: { s: SectionInstance; onChange: (setting
       (['autoplay','orbitMotion','scrollTrigger'].includes(k) ? false :
         typeof SECTION_DEFAULTS[type][k]==='string' && !CHOICES[k] ? '' : SECTION_DEFAULTS[type][k]) : type === 'gallery' && k === 'layout' ? 'grid' : Array.isArray(SECTION_DEFAULTS[type]?.[k]) ? [] : typeof SECTION_DEFAULTS[type]?.[k] === 'number' ? SECTION_DEFAULTS[type][k] : '');
     if (!Array.isArray(value)) return <Field key={k} type={type} name={k} value={value} onChange={(v) => set(k, v)} />;
+    // Listes de textes simples : motifs (un par ligne), moments de la journée (cases).
+    if (k === 'motifs') return <div key={k}><label className={label} htmlFor={`f-${k}-${s.id}`}>{FIELD_LABELS[k]}</label><textarea id={`f-${k}-${s.id}`} className={input} rows={4} defaultValue={(value as string[]).join('\n')} onChange={(e) => set(k, e.target.value.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 8))} /></div>;
+    if (k === 'slots') return <fieldset key={k}><legend className={label}>{FIELD_LABELS[k]}</legend><div className="flex flex-wrap gap-3">{Object.entries({ matin: 'Matin', midi: 'Midi', 'apres-midi': 'Après-midi', soir: 'Soir' }).map(([v, l]) => {
+      const on = (value as string[]).includes(v);
+      return <label key={v} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={on} disabled={on && value.length === 1} onChange={() => set(k, on ? (value as string[]).filter((x) => x !== v) : [...(value as string[]), v])} />{l}</label>;
+    })}</div></fieldset>;
     const template = ((SECTION_DEFAULTS[type]?.[k] as Record<string, unknown>[] | undefined)?.[0]) ?? {};
     return <div key={k} className="space-y-2"><span className={label}>{FIELD_LABELS[k] || k}</span>
       {(value as Record<string, unknown>[]).map((item, i) => <div key={i} className="space-y-2 rounded-md border border-dashed border-neutral-300 p-3">
         {Object.keys({ ...template, ...item }).filter(ik => type !== 'gallery' || ik !== 'description' || s.settings.layout === 'showcase').map((ik) => <Field key={ik} type={type} name={ik} value={item[ik] ?? ''} onChange={(v) => set(k, (value as Record<string, unknown>[]).map((x, j) => (j === i ? { ...x, [ik]: v } : x)))} />)}
-        {scene && <div className="flex gap-2">{[-1,1].map(delta=><button type="button" className={btnGhost} key={delta}
+        {value.length > 1 && <div className="flex gap-2">{[-1,1].map(delta=><button type="button" className={btnGhost} key={delta}
           disabled={i+delta<0 || i+delta>=value.length} onClick={()=>{const list=[...value]; list.splice(i+delta,0,...list.splice(i,1)); set(k,list)}}>{delta<0?'↑ Monter':'↓ Descendre'}</button>)}</div>}
         <button type="button" disabled={value.length<=min} className={btnDanger} onClick={() => set(k, (value as unknown[]).filter((_, j) => j !== i))}>Retirer l&apos;élément</button>
       </div>)}

@@ -26,6 +26,8 @@ export interface Appointment {
   motif?: string; date: string; slot?: 'matin' | 'midi' | 'apres-midi' | 'soir';
   /** Réservation ferme SimplyMeet (heure de Paris HH:MM, id de réservation Nexus). */
   time?: string; confirmed?: boolean; reservationId?: string;
+  /** Paiement en ligne reçu pour réserver (acompte ou total) et reste à régler sur place, en texte (« 13,50 € »). */
+  paid?: string; balance?: string;
 }
 const SLOT_LABELS: Record<string, string> = { matin: 'Matin', midi: 'Midi', 'apres-midi': 'Après-midi', soir: 'Soir' };
 
@@ -219,6 +221,8 @@ export function inboundPayload(lead: Lead, connection: CrmConnection) {
   if (lead.appointment?.confirmed) {
     answers['Rendez-vous confirmé le'] = `${lead.appointment.date}${lead.appointment.time ? ` à ${lead.appointment.time}` : ''}`;
     if (lead.appointment.motif) answers['Prestation'] = lead.appointment.motif;
+    if (lead.appointment.paid) answers['Payé en ligne'] = lead.appointment.paid;
+    if (lead.appointment.balance) answers['Reste à régler sur place'] = lead.appointment.balance;
     if (lead.appointment.reservationId) answers['Réservation SimplyMeet'] = lead.appointment.reservationId;
   } else if (lead.appointment) {
     answers['Rendez-vous demandé le'] = lead.appointment.date;

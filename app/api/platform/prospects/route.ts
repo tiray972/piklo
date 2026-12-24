@@ -1,5 +1,5 @@
 // POST /api/platform/prospects — landing pages de prospection en lot : { prospects: [{ company, preset?, city?,
-// contactName?, email?, headline?, subtitle?, services?, phone?, address?, colors?, accessCode?, expiresInDays? }],
+// contactName?, email?, headline?, subtitle?, services?, phone?, address?, colors?, menu?, hours?, whatsapp?, instagram?, reviews?, photos?, accessCode?, expiresInDays? }],
 // publish?: boolean } → { results: [{ company, ok, liveUrl, emailLine… }] }. 20 prospects au maximum par envoi.
 import { getStore, isSelfServeOperator, operatorFor, sitesBaseHost } from '@/platform/server';
 import { createProspectLandings } from '@/platform/prospect';

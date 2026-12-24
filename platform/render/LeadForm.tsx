@@ -10,6 +10,8 @@ export interface LeadFormProps {
   propertyId?: string;
   withPhone?: boolean;
   buttonLabel?: string;
+  /** Détail ajouté au message (ex. estimation du simulateur de prix). */
+  details?: string;
 }
 
 function utm(): Record<string, string> {
@@ -18,7 +20,7 @@ function utm(): Record<string, string> {
   return Object.fromEntries(['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'].map((k) => [k, p.get(k) || '']).filter(([, v]) => v));
 }
 
-export function LeadForm({ kind, siteSlug, propertyId, withPhone = true, buttonLabel }: LeadFormProps) {
+export function LeadForm({ kind, siteSlug, propertyId, withPhone = true, buttonLabel, details }: LeadFormProps) {
   const [state, setState] = useState<'idle' | 'sending' | 'done' | 'error'>('idle');
   const [error, setError] = useState('');
   const [form, setForm] = useState({ name: '', email: '', phone: '', message: '', website: '' });
@@ -36,7 +38,7 @@ export function LeadForm({ kind, siteSlug, propertyId, withPhone = true, buttonL
     const body = {
       kind, propertyId, siteSlug,
       name: kind === 'newsletter' ? (form.name || form.email.split('@')[0]) : form.name,
-      email: form.email, phone: form.phone, message: form.message, website: form.website,
+      email: form.email, phone: form.phone, message: details ? `${details}\n\n${form.message}`.trim() : form.message, website: form.website,
       // Chemin de la page sur le site lui-même (sans le préfixe /s/<slug> de l'application)
       page: (siteSlug ? window.location.pathname.replace(new RegExp(`^/s/${siteSlug}(?=/|$)`), '') : window.location.pathname) || '/', utm: utm(),
     };

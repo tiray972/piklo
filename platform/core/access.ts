@@ -144,7 +144,7 @@ export async function sharedWith(reader: StoreReader, workspaceId: string) {
 // ─── Contrôle d'accès des requêtes ──────────────────────────────────────────
 
 /** Parties d'un projet réservées à son propriétaire (même en lecture pour crm et pack). */
-const OWNER_WRITE = new Set(['', 'billing', 'domains', 'crm', 'pack', 'modules', 'activate', 'access']);
+const OWNER_WRITE = new Set(['', 'billing', 'domains', 'crm', 'pack', 'modules', 'activate', 'access', 'directory']);
 const OWNER_READ = new Set(['crm', 'pack']);
 
 export type SiteAccess =

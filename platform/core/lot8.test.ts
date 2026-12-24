@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { memoryStore } from './store';
 import { createSite, editDraft, publish } from './sites';
 import { listDemoTracking, notifyFollowUp, recordDemoView, setDemoProspect, setupFollowUp, followUpPayload } from './tracking';
-import { bookingAvailability, configuredServices, parisParts, reserveSlot } from './booking';
+import { bookingAvailability, configuredServices, paidBookingStatus, parisParts, reserveSlot } from './booking';
 import { applyPack, packStatus } from './pack';
 import { inboundPayload, listLeads, type Lead } from './leads';
 import { PRESETS } from '../presets';
@@ -140,6 +140,71 @@ describe('rendez-vous SimplyMeet', () => {
     const body = inboundPayload(lead as Lead, { workspaceId: 'ws_ugm', source: 'salon-iris.piklo.test', apiKey: 'k', keyMasked: 'k', connectedAt: '', connectedBy: '' });
     expect(body.tags).toContain('rdv:confirme');
     expect(body.answers['Rendez-vous confirmé le']).toBe('2026-12-05 à 10:00');
+  });
+
+  describe('acompte et paiement en ligne', () => {
+    const SESSION = 'cs_test_abcdefgh12345678', KEY = 'k'.repeat(32);
+    const deposit = { mode: 'deposit', total: 45, dueNow: 13.5, balance: 31.5 };
+    async function paidSetup(kind: 'site' | 'demo' = 'site', over: Record<string, unknown> = {}) {
+      const state = { confirmed: false, reservationStatus: 'pending_payment' };
+      const store = memoryStore();
+      const s = await createSite(store, { workspaceId: 'ws_ugm', createdBy: 'u1', preset: PRESETS.salon, name: 'Salon Iris', kind, baseHost: BASE });
+      await editDraft(store, 'ws_ugm', s.siteId, withService('svc_coupe'));
+      await publish(store, 'ws_ugm', s.siteId);
+      const nexus = fakeNexus({
+        'GET /api/booking/public/services/svc_coupe': () => [200, { success: true, data: service({ price: 45, payment: deposit, ...over }) }],
+        'GET /api/booking/public/services/svc_coupe/availability': () => [200, availability],
+        'POST /api/booking/public/reserve': () => [201, { success: true, reservationId: 'res_place' }],
+        'POST /api/booking/public/checkout': () => [201, { success: true, data: { url: 'https://checkout.stripe.test/pay', checkoutSessionId: SESSION, reservationId: 'res_paye' } }],
+        'GET /api/booking/public/checkout/status': () => [200, { success: true, data: { ...state } }],
+      });
+      return { store, s, state, ...nexus, deps: { nexusBaseUrl: NEXUS, fetcher: nexus.fetcher, bridgeSecret: KEY, visitor: '203.0.113.7' } };
+    }
+    const input = { serviceId: 'svc_coupe', slotId: 'slot_a', name: 'Léa', email: 'lea@example.test', page: '/contact?x=1', returnBase: 'https://salon.piklo.test' };
+
+    it('acompte : départ vers la page de paiement, aucune demande tant que rien n\'est payé', async () => {
+      const { store, s, deps, calls } = await paidSetup();
+      expect(await reserveSlot(store, s.siteId, input, deps, now)).toMatchObject({ checkoutUrl: 'https://checkout.stripe.test/pay', time: '10:00' });
+      const sent = calls.find((c) => c.url.endsWith('/checkout'))!;
+      expect(sent.body).toMatchObject({ workspaceId: 'ws_ugm', slotId: 'slot_a', successUrl: 'https://salon.piklo.test/contact', cancelUrl: 'https://salon.piklo.test/contact' });
+      // L'adresse IP du visiteur n'est jamais transmise en clair.
+      expect(sent.headers['x-piklo-visitor']).toMatch(/^[a-f0-9]{32}$/);
+      expect(JSON.stringify(sent)).not.toContain('203.0.113.7');
+      expect(await listLeads(store, 'ws_ugm', s.siteId)).toHaveLength(0);
+    });
+
+    it('retour : confirmé seulement si Nexus le dit ; une seule demande même en rechargeant la page', async () => {
+      const { store, s, deps, state } = await paidSetup();
+      await reserveSlot(store, s.siteId, input, deps, now);
+      expect(await paidBookingStatus(store, s.siteId, SESSION, deps, now)).toMatchObject({ state: 'pending' });
+      expect(await listLeads(store, 'ws_ugm', s.siteId)).toHaveLength(0);
+      state.confirmed = true;
+      expect(await paidBookingStatus(store, s.siteId, SESSION, deps, now)).toMatchObject({ state: 'confirmed', service: 'Coupe', paid: '13,50 €', balance: '31,50 €' });
+      await paidBookingStatus(store, s.siteId, SESSION, deps, now);
+      const leads = await listLeads(store, 'ws_ugm', s.siteId);
+      expect(leads).toHaveLength(1);
+      expect(leads[0].appointment).toMatchObject({ confirmed: true, reservationId: 'res_paye', paid: '13,50 €', balance: '31,50 €' });
+      // Session inventée, ou d'un autre site : inconnue.
+      await expect(paidBookingStatus(store, s.siteId, 'cs_test_inconnue1234', deps, now)).rejects.toThrow(/inconnu/);
+      const other = await createSite(store, { workspaceId: 'ws_ugm', createdBy: 'u1', preset: PRESETS.salon, name: 'Autre', kind: 'site', baseHost: BASE });
+      await expect(paidBookingStatus(store, other.siteId, SESSION, deps, now)).rejects.toThrow(/inconnu/);
+    });
+
+    it('à régler sur place : réservation ferme sans paiement ; démo : rien n\'est envoyé', async () => {
+      const place = await paidSetup('site', { payment: { mode: 'on_site', total: 45, dueNow: 0, balance: 45 } });
+      expect(await reserveSlot(place.store, place.s.siteId, input, place.deps, now)).toMatchObject({ simulated: false, leadId: expect.any(String) });
+      expect(place.calls.some((c) => c.url.endsWith('/checkout'))).toBe(false);
+      const demo = await paidSetup('demo');
+      expect(await reserveSlot(demo.store, demo.s.siteId, input, demo.deps, now)).toMatchObject({ simulated: true });
+      expect(demo.calls.some((c) => /checkout|reserve/.test(c.url))).toBe(false);
+    });
+
+    it('les agendas des lignes d\'une carte et d\'une équipe sont reconnus', () => {
+      const content = { pages: [{ path: '', title: 'x', sections: [
+        { id: 'a', type: 'service-menu', settings: { items: [{ title: 'A', simplymeetServiceId: 'svc_a' }, { title: 'B' }] } },
+        { id: 'b', type: 'hero-booking', settings: { simplymeetServiceId: 'svc_b' } }] }] } as unknown as SiteContent;
+      expect(configuredServices(content)).toEqual(new Set(['svc_a', 'svc_b']));
+    });
   });
 
   it('démo : réservation simulée, rien n\'est envoyé à SimplyMeet', async () => {

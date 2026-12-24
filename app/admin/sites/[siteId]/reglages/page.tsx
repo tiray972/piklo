@@ -18,6 +18,8 @@ import { AdminBar } from '@/platform/brand/Ugm';
 import { SettingsPanel } from '@/platform/admin/SettingsPanel';
 import { PackPanel } from '@/platform/admin/PackPanel';
 import { packStatus } from '@/platform/core/pack';
+import { DirectoryPanel } from '@/platform/admin/DirectoryPanel';
+import { directoryStatus } from '@/platform/core/directory';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,11 +40,12 @@ export default async function Reglages(props: { params: Promise<{ siteId: string
   let detail;
   try { detail = await getSiteDetail(store, op.workspaceId, siteId); } catch (e) { if (e instanceof PlatformError) notFound(); throw e; }
   const vercel = vercelFromEnv();
-  const [crm, domains, pending, pack] = await Promise.all([
+  const [crm, domains, pending, pack, directory] = await Promise.all([
     crmStatus(store, op.workspaceId, siteId),
     listDomains(store, op.workspaceId, siteId, { baseHost: sitesBaseHost(), appHosts: appHosts(), vercel }),
     pendingLeadIds(store, siteId),
     packStatus(store, op.workspaceId, siteId),
+    directoryStatus(store, op.workspaceId, siteId),
   ]);
   const h = await headers();
   const appOrigin = `${h.get('x-forwarded-proto') || 'https'}://${h.get('x-forwarded-host') || h.get('host')}`;
@@ -64,5 +67,6 @@ export default async function Reglages(props: { params: Promise<{ siteId: string
     <SettingsPanel siteId={siteId} slug={detail.slug} appOrigin={appOrigin} canPublish={canWrite}
       crm={crm} domains={domains} domainsAuto={Boolean(vercel)} pending={pending.length} showDomains={!billing} privateDraft={Boolean(billing && !billing.unlocked)} />
     <PackPanel siteId={siteId} initial={pack} canPublish={canWrite} active={detail.status === 'active'} />
+    <DirectoryPanel siteId={siteId} initial={directory} canPublish={canWrite} />
   </main></>;
 }

@@ -109,6 +109,8 @@ export interface Site {
    * prestataire (webhook). Absent pour les sites gérés par l'agence.
    */
   selfServe?: SelfServe;
+  /** Présence dans l'annuaire public, choisie par le propriétaire (voir directory.ts). */
+  directory?: import('./directory-types').DirectoryListing;
   createdAt: string;
   updatedAt: string;
 }

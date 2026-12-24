@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 const OFFRE = [
   { i: '✦', t: 'Un site par métier', d: 'Vitrine, salon, immobilier, restaurant, coach, artisan, santé, agence : un modèle prêt, à vos couleurs, en ligne en quelques minutes.' },
   { i: '✉', t: 'Landings de prospection', d: "Une page de démonstration au nom de chaque prospect (ville, services, accroche), prête à glisser dans l'e-mail." },
-  { i: '▦', t: 'Édition par sections', d: '36 sections (cartes, avis, tarifs, FAQ, prise de rendez-vous…), réglages simples ordinateur et mobile, blog intégré.' },
+  { i: '▦', t: 'Édition par sections', d: 'Plus de 60 sections (carte des prestations, prochaines disponibilités, avis, vidéos, tarifs…), réglages simples ordinateur et mobile, blog intégré.' },
   { i: '✧', t: 'Assistants IA', d: 'Claude ou ChatGPT modifient le site en brouillon par connecteur MCP ; rien ne part en ligne sans publication.' },
   { i: '↗', t: 'Demandes vers le CRM', d: 'Formulaires de contact, newsletter et demandes arrivent directement dans le CRM Nexus.' },
   { i: '◎', t: 'Démo puis site actif', d: "Une démo devient le vrai site sans changer d'adresse ni de contenu : on active, c'est en ligne." },
@@ -43,6 +43,7 @@ export default function Accueil() {
         <nav className="flex items-center gap-1 text-sm font-semibold">
           <a href="#offre" className="hidden rounded-full px-3 py-2 text-neutral-600 hover:text-piklo-rose-fonce sm:inline">L&apos;offre</a>
           <a href="#etapes" className="hidden rounded-full px-3 py-2 text-neutral-600 hover:text-piklo-rose-fonce sm:inline">Comment ça marche</a>
+          <a href="/annuaire" className="hidden rounded-full px-3 py-2 text-neutral-600 hover:text-piklo-rose-fonce sm:inline">Annuaire</a>
           <a href="/admin" className="rounded-full bg-piklo-rose px-4 py-2 text-white transition hover:bg-piklo-rose-fonce">Se connecter</a>
         </nav>
       </div>
@@ -111,6 +112,7 @@ export default function Accueil() {
     <footer className="border-t border-neutral-100">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-sm text-neutral-500">
         <Logo />
+        <a href="/annuaire" className="hover:text-piklo-rose-fonce">Annuaire des commerces</a>
         <a href="/ugm" className="hover:text-piklo-rose-fonce">En partenariat avec UGM Communication</a>
         <span>© {new Date().getFullYear()} Piklo</span>
       </div>

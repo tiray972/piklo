@@ -5,17 +5,26 @@ import React, { useMemo, useState } from 'react';
 import { api, btnGhost, btnPrimary, CopyButton, Erreur, input, label } from './client';
 
 type Result = { company: string; ok: boolean; error?: string; liveUrl?: string; emailLine?: string; preset?: string; expiresAt?: string | null; published?: boolean; siteId?: string };
-type Row = { company: string; preset?: string; city?: string; email?: string; contactName?: string; phone?: string; services?: string[] };
+type Row = { company: string; preset?: string; city?: string; email?: string; contactName?: string; phone?: string; services?: string[]; menu?: { title: string; duration?: string; price?: string }[]; address?: string; instagram?: string };
 
-const EXEMPLE = 'Plomberie Durand ; plombier ; Bordeaux ; contact@plomberie-durand.fr ; Marc ; 05 56 00 00 00 ; Dépannage / Chauffe-eau / Salle de bain\nSalon Élise ; coiffure ; Lyon ; elise@salon-elise.fr ; Élise';
+const EXEMPLE = 'Plomberie Durand ; plombier ; Bordeaux ; contact@plomberie-durand.fr ; Marc ; 05 56 00 00 00 ; Dépannage / Chauffe-eau / Salle de bain\nSalon Élise ; coiffure ; Lyon ; elise@salon-elise.fr ; Élise ; 06 00 00 00 00 ; Coupe (45 min, 45 €) / Balayage (2 h, 95 €) ; 3 rue Exemple, 69001 Lyon';
 
-/** « Entreprise ; métier ; ville ; e-mail ; contact ; téléphone ; services séparés par / » (ou tabulations d'un tableur). */
+/** « Coupe (45 min, 30 €) » → prestation avec durée et prix ; sans parenthèse, seulement un nom. */
+function parseService(raw: string) {
+  const m = raw.match(/^(.+?)\s*\(([^()]*)\)$/), parts = m ? m[2].split(',').map((x) => x.trim()) : [];
+  const price = parts.find((x) => /€|eur|chf|aed|\$/i.test(x)), duration = parts.find((x) => /^\d+\s*(min|h)/i.test(x));
+  return m && (price || duration) ? { title: m[1], ...(duration ? { duration } : {}), ...(price ? { price } : {}) } : { title: raw };
+}
+
+/** « Entreprise ; métier ; ville ; e-mail ; contact ; téléphone ; services séparés par / ; adresse ; Instagram » (ou tabulations d'un tableur). */
 export function parseLines(text: string): Row[] {
   return text.split('\n').map((l) => l.trim()).filter(Boolean).map((line) => {
     const c = line.split(line.includes('\t') ? '\t' : ';').map((x) => x.trim());
+    const list = c[6] ? c[6].split('/').map((x) => x.trim()).filter(Boolean).map(parseService) : [];
+    const priced = list.some((x) => 'price' in x || 'duration' in x);
     return {
       company: c[0] || '', preset: c[1] || undefined, city: c[2] || undefined, email: c[3] || undefined,
-      contactName: c[4] || undefined, phone: c[5] || undefined, services: c[6] ? c[6].split('/').map((s) => s.trim()).filter(Boolean) : undefined,
+      contactName: c[4] || undefined, phone: c[5] || undefined, ...(priced ? { menu: list } : { services: list.length ? list.map((x) => x.title) : undefined }), address: c[7] || undefined, instagram: c[8] || undefined,
     };
   }).filter((r) => r.company);
 }
@@ -43,7 +52,7 @@ export function ProspectBulk({ canCreate }: { canCreate: boolean }) {
   return <div className="space-y-6">
     <div className="space-y-2">
       <label className={label} htmlFor="liste">Une ligne par prospect</label>
-      <p className="text-sm text-neutral-600">Entreprise ; métier ; ville ; e-mail ; contact ; téléphone ; services (séparés par /). Seule l&apos;entreprise est obligatoire. Un copier-coller depuis un tableur fonctionne aussi.</p>
+      <p className="text-sm text-neutral-600">Entreprise ; métier ; ville ; e-mail ; contact ; téléphone ; services (séparés par /, avec durée et prix si vous les avez : « Coupe (45 min, 45 €) ») ; adresse ; Instagram. Seule l&apos;entreprise est obligatoire. Un copier-coller depuis un tableur fonctionne aussi.</p>
       <textarea id="liste" className={`${input} font-mono`} rows={8} placeholder={EXEMPLE} value={text} onChange={(e) => setText(e.target.value)} />
       <button type="button" className="text-xs text-neutral-500 underline" onClick={() => setText(EXEMPLE)}>Remplir avec l&apos;exemple</button>
     </div>

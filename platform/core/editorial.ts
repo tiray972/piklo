@@ -78,7 +78,7 @@ export async function fillHome(store: PlatformStore, site: Site, writer = writeC
     site.siteId,
     (draft) => {
       const home=draft.pages.find(p=>!p.path);
-      const hero=home?.sections.find(s=>s.type==='hero');
+      const hero=home?.sections.find(s=>['hero','hero-booking','hero-video'].includes(s.type));
       if(!home || !hero) throw new PlatformError('CONFLICT','Ajoutez un bandeau d’accueil.');
       const photos = new Set<string>();
       for (const {settings} of home.sections) {
@@ -96,8 +96,12 @@ export async function fillHome(store: PlatformStore, site: Site, writer = writeC
       const contact=draft.pages.some(p=>p.path==='contact');
       const action=contact?{ctaLabel:'Nous contacter',ctaHref:'/contact'}:{};
       // Replace example claims and testimonials on the home page. Keep functional modules and every other page.
+      // Métiers sur rendez-vous : l'accueil garde sa réservation (photo, encadré, agenda), sans les arguments d'exemple.
+      const { image, cardTitle, buttonLabel, simplymeetServiceId } = hero.settings;
       home.sections=[
-        {...hero,settings:{title:copy.title,subtitle:copy.subtitle,variant:'degrade',...action}},
+        hero.type==='hero-booking'
+          ? {...hero,settings:{title:copy.title,subtitle:copy.subtitle,image,cardTitle,buttonLabel,...(simplymeetServiceId?{simplymeetServiceId}:{})}}
+          : {...hero,type:'hero',settings:{title:copy.title,subtitle:copy.subtitle,variant:'degrade',...action}},
         {id:'intro-ia',...feature},
         {id:'offre-ia',type:'services',settings:{title:site.shop?'Notre sélection':'Nos prestations',items:copy.offers}},
         ...home.sections.filter(s=>['property-list','blog-list','booking','contact'].includes(s.type)),

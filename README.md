@@ -112,10 +112,14 @@ Pour ajouter une variante, mettre à jour le registre et les libellés, raccorde
   demandé par un espace et validé par la plateforme. Un client relié entre même libre-service fermé. Détail :
   [docs/LOT13-ESPACES.md](docs/LOT13-ESPACES.md).
 
+- Commerces et rendez-vous (lot 14) : 23 sections (prestations, prochaines disponibilités, stories, avis…), réservation avec acompte sur
+  le site, annuaire public sur inscription volontaire. Détail : [docs/LOT14-COMMERCES-RDV.md](docs/LOT14-COMMERCES-RDV.md).
+
 ## Routes
 
 | Route | Rôle |
 |---|---|
+| `/annuaire` | Annuaire public des commerces (métier, ville, prestation) : sites réels inscrits dans leurs réglages, jamais une démo |
 | `/` | Accueil de Piklo (blanc et rose, titres serif, comme les sites Gustave) |
 | `/ugm` | Page de partenariat Piklo × UGM Communication (couleurs UGM : violet, vert, cyan, bleu nuit) |
 | `/admin/plateforme` | Réglages Piklo (admins de la plateforme) : demandes de statut agence, agences, libre-service, tarif, marge ; état des secrets de Vercel |

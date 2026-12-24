@@ -36,6 +36,38 @@ const contactPage = (title: string, text: string, address?: string, booking?: Re
   ...(address ? [sec('acces', 'location', { title: 'Nous trouver', address, hours: 'Lun–Ven : 9 h – 19 h\nSam : 9 h – 17 h', map: true })] : []),
 ] });
 
+interface BeautyOptions {
+  id: string; version: number; label: string; theme: Partial<ThemeTokens>; eyebrow: string; subtitle: string; image: string; motifs: string[];
+  /** [catégorie, prestation, durée, prix, détail] */ menu: string[][]; photos: [string, string][]; faq: [string, string][];
+}
+/**
+ * Métiers de la beauté : réservation dès l'accueil, carte des prestations, réalisations, horaires en direct. Aucun avis ni
+ * chiffre inventé ; les prix d'exemple sont signalés comme tels dans la page.
+ */
+const beauty = (o: BeautyOptions): Preset => ({
+  id: o.id, version: o.version, label: o.label,
+  build: (name, theme) => ({
+    name, theme: { ...baseTheme, ...o.theme, ...theme }, footer: { text: `${name} — sur rendez-vous` },
+    pages: [
+      { path: '', title: name, sections: [
+        sec('annonce', 'banner', { text: 'Réservez en ligne, à toute heure.', linkLabel: 'Prendre rendez-vous', href: '/contact' }),
+        sec('hero', 'hero-booking', { eyebrow: o.eyebrow, title: name, subtitle: o.subtitle, facts: 'Réservation en ligne 24 h/24\nConfirmation par e-mail', image: o.image, cardTitle: 'Prendre rendez-vous', motifs: o.motifs, buttonLabel: 'Demander ce créneau' }),
+        sec('prestations', 'service-menu', { title: 'Prestations et tarifs', subtitle: 'Exemples de prestations et de prix, à remplacer par les vôtres.', layout: 'onglets', bookLabel: 'Réserver', href: '/contact',
+          items: o.menu.map(([category, title, duration, price, text]) => ({ category, title, duration, price, ...(text ? { text } : {}) })) }),
+        sec('realisations', 'lookbook', { title: 'Réalisations', items: o.photos.map(([id, tag]) => ({ image: img(id, 900), tag })) }),
+        sec('cadeau', 'gift-card', { title: 'Offrez un moment', text: 'Une carte cadeau du montant de votre choix, à utiliser sur place.', cardLabel: 'Carte cadeau', amounts: '30 €, 50 €, 100 €', ctaLabel: 'Offrir une carte', ctaHref: '/contact' }),
+        sec('horaires', 'opening-hours', { title: 'Horaires', lundi: 'fermé', mardi: '9:30-19:00', mercredi: '9:30-19:00', jeudi: '9:30-20:00', vendredi: '9:30-19:00', samedi: '9:00-18:00', dimanche: 'fermé', ctaLabel: 'Prendre rendez-vous', ctaHref: '/contact' }),
+        sec('faq', 'faq', { title: 'Questions fréquentes', items: o.faq.map(([q, a]) => ({ q, a })) }),
+        sec('acces', 'location', { title: 'Nous trouver', address: '12 rue des Lilas, 75011 Paris', map: true }),
+        sec('whatsapp', 'whatsapp', { phone: '+33 6 00 00 00 00', message: 'Bonjour, je voudrais prendre rendez-vous.', label: 'Écrire sur WhatsApp' }),
+        sec('barre', 'action-bar', { phone: '01 23 45 67 89', address: '12 rue des Lilas, 75011 Paris', ctaLabel: 'Réserver', ctaHref: '/contact' }),
+      ] },
+      { path: 'contact', title: 'Rendez-vous', sections: [sec('rendez-vous', 'booking', { title: 'Prendre rendez-vous', text: 'Choisissez la prestation, le jour et le moment : nous confirmons le créneau rapidement.', motifs: o.motifs, slots: ['matin', 'apres-midi', 'soir'], daysAhead: 30, phone: true, buttonLabel: 'Demander ce créneau' })] },
+    ],
+  }),
+  modules: () => [],
+});
+
 export const PRESETS: Record<string, Preset> = {
   vitrine: {
     id: 'vitrine', version: 3, label: 'Vitrine (commerce, profession libérale)',
@@ -88,47 +120,44 @@ export const PRESETS: Record<string, Preset> = {
   },
 
   /** Même moteur, autre métier : aucune ligne de code dédiée, seulement des pages et des sections. */
-  salon: {
-    id: 'salon', version: 4, label: 'Salon (coiffure, esthétique, bien-être)',
-    build: (name, theme) => ({
-      name, theme: { ...baseTheme, primary: '#3d2a3a', accent: '#d4a373', headingFont: "'Didot', Georgia, serif", radius: 22, ...theme },
-      footer: { text: `${name} — sur rendez-vous` },
-      pages: [
-        { path: '', title: name, sections: [
-          sec('annonce', 'banner', { text: 'Réservez en ligne, confirmation en moins d\'une heure.', linkLabel: 'Prendre rendez-vous', href: '/contact' }),
-          sec('hero', 'hero', { variant: 'image', eyebrow: 'Salon & soins', title: name, subtitle: 'Coupes, couleurs et soins, dans un lieu calme.', ctaLabel: 'Prendre rendez-vous', ctaHref: '/contact', secondaryLabel: 'Voir les tarifs', secondaryHref: '/tarifs', image: img('photo-1560066984-138dadb4c035') }),
-          sec('prestations', 'services', { title: 'Prestations', subtitle: 'Chaque prestation commence par un diagnostic.', items: [
-            { icon: '✂️', title: 'Coupe', text: 'Conseil, shampoing, coupe et coiffage.', price: 'dès 35 €' },
-            { icon: '🎨', title: 'Couleur', text: 'Coloration, balayage, patine.', price: 'dès 55 €' },
-            { icon: '🌿', title: 'Soins', text: 'Soins profonds adaptés à vos cheveux.', price: 'dès 25 €' },
-          ] }),
-          sec('galerie', 'gallery', { title: 'Le salon', items: [
-            { image: img('photo-1521590832167-7bcbfaa6381f', 800) }, { image: img('photo-1562322140-8baeececf3df', 800) }, { image: img('photo-1595476108010-b4d1f102b1b1', 800) },
-          ] }),
-          sec('avis', 'testimonials', { title: 'Vos avis', items: [
-            { quote: 'Toujours ressortie ravie, une équipe aux petits soins.', author: 'Inès', rating: 5 },
-            { quote: 'Enfin une coloration qui tient et qui ressemble à ce que je voulais.', author: 'Clara', rating: 5 },
-          ] }),
-          sec('faq', 'faq', { title: 'Questions fréquentes', items: [
-            { q: 'Faut-il réserver ?', a: 'Oui, de préférence 48 h à l\'avance.' },
-            { q: 'Quels moyens de paiement ?', a: 'Carte et espèces.' },
-          ] }),
-          sec('acces', 'location', { title: 'Le salon', address: '12 rue des Lilas, 75011 Paris', hours: 'Mar–Ven : 10 h – 19 h\nSam : 9 h – 18 h\nDim–Lun : fermé', map: true }),
-          sec('reseaux', 'social', { title: 'Nos dernières réalisations sur Instagram', items: [{ network: 'instagram', url: 'https://instagram.com/' }, { network: 'tiktok', url: 'https://tiktok.com/' }] }),
-          sec('whatsapp', 'whatsapp', { phone: '+33 6 12 34 56 78', message: 'Bonjour, je voudrais prendre rendez-vous.', label: 'Réserver sur WhatsApp' }),
-        ] },
-        { path: 'tarifs', title: 'Tarifs', sections: [
-          sec('tarifs', 'pricing', { title: 'Tarifs', subtitle: 'Prix indicatifs, cheveux courts à longs.', items: [
-            { name: 'Coupe', price: '35 €', period: 'dès', features: 'Diagnostic\nShampoing et soin\nCoupe et coiffage', ctaLabel: 'Réserver', ctaHref: '/contact' },
-            { name: 'Couleur', price: '55 €', period: 'dès', features: 'Diagnostic couleur\nColoration ou balayage\nSoin protecteur', ctaLabel: 'Réserver', ctaHref: '/contact', highlighted: true },
-            { name: 'Soin', price: '25 €', period: 'dès', features: 'Diagnostic\nSoin profond\nConseils maison', ctaLabel: 'Réserver', ctaHref: '/contact' },
-          ] }),
-        ] },
-        { path: 'contact', title: 'Rendez-vous', sections: [sec('rendez-vous', 'booking', { title: 'Prendre rendez-vous', text: 'Choisissez la prestation, le jour et le moment : nous confirmons le créneau rapidement.', motifs: ['Coupe', 'Couleur', 'Soin', 'Autre'], slots: ['matin', 'apres-midi', 'soir'], daysAhead: 30, phone: true, buttonLabel: 'Demander ce créneau' })] },
-      ],
-    }),
-    modules: () => [],
-  },
+  salon: beauty({
+    id: 'salon', version: 5, label: 'Salon de coiffure', theme: { primary: '#3d2a3a', accent: '#b8763e', headingFont: "'Didot', Georgia, serif", radius: 22 },
+    eyebrow: 'Salon de coiffure', subtitle: 'Coupes, couleurs et soins, dans un lieu calme.', image: img('photo-1560066984-138dadb4c035'),
+    motifs: ['Coupe', 'Couleur', 'Soin', 'Autre'],
+    menu: [
+      ['Coupe', 'Coupe et brushing', '45 min', '45 €', 'Diagnostic, shampoing, coupe et coiffage.'], ['Coupe', 'Coupe courte', '30 min', '28 €'], ['Coupe', 'Brushing', '30 min', '25 €'],
+      ['Couleur', 'Coloration racines', '1 h 15', '48 €'], ['Couleur', 'Balayage', '2 h', 'dès 95 €', 'Patine comprise.'],
+      ['Soins', 'Soin profond', '20 min', '25 €'], ['Soins', 'Lissage', '2 h 30', 'dès 150 €'],
+    ],
+    photos: [['photo-1521590832167-7bcbfaa6381f', 'Le salon'], ['photo-1562322140-8baeececf3df', 'Coiffage'], ['photo-1595476108010-b4d1f102b1b1', 'Coiffage'], ['photo-1522337360788-8b13dee7a37e', 'Couleur']],
+    faq: [['Faut-il réserver ?', 'Oui : choisissez votre créneau en ligne, à toute heure.'], ['Comment annuler ou déplacer ?', 'Appelez-nous ou répondez à l\'e-mail de confirmation, si possible la veille.']],
+  }),
+
+  barbier: beauty({
+    id: 'barbier', version: 1, label: 'Barbier', theme: { primary: '#17130f', accent: '#b0702f', background: '#fbf8f3', headingFont: "'Avenir Next Condensed', 'Arial Narrow', Arial, sans-serif", radius: 6 },
+    eyebrow: 'Barbier', subtitle: 'Coupe, dégradé et barbe à l\'ancienne, sur rendez-vous.', image: img('photo-1585747860715-2ba37e788b70'),
+    motifs: ['Coupe', 'Barbe', 'Coupe et barbe', 'Autre'],
+    menu: [
+      ['Cheveux', 'Coupe homme', '30 min', '25 €'], ['Cheveux', 'Dégradé', '40 min', '28 €'], ['Cheveux', 'Coupe enfant', '25 min', '18 €'],
+      ['Barbe', 'Taille de barbe', '20 min', '15 €'], ['Barbe', 'Rasage à l\'ancienne', '30 min', '25 €', 'Serviette chaude et soin après-rasage.'],
+      ['Formules', 'Coupe et barbe', '50 min', '38 €'],
+    ],
+    photos: [['photo-1599351431202-1e0f0137899a', 'Dégradé'], ['photo-1503951914875-452162b0f3f1', 'Barbe'], ['photo-1622286342621-4bd786c2447c', 'Coupe'], ['photo-1621605815971-fbc98d665033', 'Le lieu']],
+    faq: [['Peut-on venir sans rendez-vous ?', 'Oui s\'il reste une place ; réserver en ligne garantit votre créneau.'], ['Combien de temps prévoir ?', 'La durée de chaque prestation est indiquée dans la carte.']],
+  }),
+
+  institut: beauty({
+    id: 'institut', version: 1, label: 'Institut de beauté, ongles, massage', theme: { primary: '#4a3b35', accent: '#b0685c', background: '#fdf9f6', headingFont: "'Didot', Georgia, serif", radius: 26 },
+    eyebrow: 'Institut & bien-être', subtitle: 'Soins du visage, ongles et massages, sur rendez-vous.', image: img('photo-1544161515-4ab6ce6db874'),
+    motifs: ['Soin du visage', 'Ongles', 'Massage', 'Autre'],
+    menu: [
+      ['Visage', 'Soin éclat', '45 min', '55 €'], ['Visage', 'Soin complet', '1 h 15', '80 €', 'Nettoyage, gommage, masque et modelage.'],
+      ['Ongles', 'Manucure', '40 min', '35 €'], ['Ongles', 'Pose semi-permanent', '1 h', '42 €'],
+      ['Corps', 'Massage relaxant', '1 h', '70 €'], ['Corps', 'Gommage', '30 min', '40 €'],
+    ],
+    photos: [['photo-1570172619644-dfd03ed5d881', 'Visage'], ['photo-1610992015732-2449b76344bc', 'Ongles'], ['photo-1604654894610-df63bc536371', 'Ongles'], ['photo-1519823551278-64ac92734fb1', 'Massage'], ['photo-1540555700478-4be289fbecef', 'Le lieu']],
+    faq: [['Comment se préparer ?', 'Venez quelques minutes avant ; signalez-nous toute allergie ou grossesse.'], ['Peut-on offrir un soin ?', 'Oui, avec une carte cadeau du montant de votre choix.']],
+  }),
 
   /** Pilote immobilier Gustave : catalogue de biens (module « biens »), demandes → CRM Nexus, blog. */
   immobilier: {

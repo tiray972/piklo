@@ -1,3 +1,4 @@
+import { businessDefaults, businessDocs, businessSchemas } from './business';
 import { sceneSchemas, sceneDefaults, sceneDocs, showcaseFields, showcaseDefaults } from './scenes';
 /**
  * Registres : types de sections (schéma de réglages validé côté serveur) et modules (contrat versionné).
@@ -65,6 +66,7 @@ export const SECTION_SCHEMAS = {
   }),
   team: z.object({ title: text(120).optional(), items: z.array(z.object({ name: text(80).min(1), role: text(80).optional(), image: image.optional() })).min(1).max(12) }),
   ...sceneSchemas,
+  ...businessSchemas,
   'vitrine-3d': z.object({
     ...showcaseFields,
     title: text(120).optional(),
@@ -164,6 +166,7 @@ export const SECTION_DEFAULTS: Record<SectionType, Record<string, unknown>> = {
   pricing: { title: 'Tarifs', subtitle: '', items: [{ name: 'Essentiel', price: '49 €', period: '/ mois', features: 'Premier avantage\nDeuxième avantage', ctaLabel: 'Choisir', ctaHref: '/contact', highlighted: false }] },
   team: { title: 'L\'équipe', items: [{ name: 'Prénom Nom', role: 'Fonction', image: '' }] },
   ...sceneDefaults,
+  ...businessDefaults,
   'vitrine-3d': { ...showcaseDefaults, title: 'Nos réalisations', items: [
     { image: 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=1200', caption: 'Le studio',
       eyebrow: 'Aménagement', description: 'Un espace ouvert où se retrouvent les équipes pour imaginer les prochains projets.', ctaLabel: '', ctaHref: '' },
@@ -225,6 +228,7 @@ export const SECTION_DOCS: Record<SectionType, { label: string; fields: string }
   pricing: { label: 'Tarifs / formules', fields: 'title (≤120), subtitle (≤300), items : 1 à 4 × { name, price (ex. « 49 € »), period (ex. « / mois »), features (une ligne par avantage), ctaLabel, ctaHref, highlighted (booléen : formule mise en avant) }' },
   team: { label: 'Équipe', fields: 'title (≤120), items : 1 à 12 × { name (≤80), role (≤80), image (portrait) }' },
   ...sceneDocs,
+  ...businessDocs,
   'vitrine-3d': { label: 'Vitrine 3D', fields: 'Fond uni, halos ou orbites. Défilement avec la page (scrollTrigger) ou lecture automatique de 4 à 30 s, lien général facultatif. Choisissez 3 à 8 projets × { image (obligatoire, 16/9 conseillé), caption (titre obligatoire, ≤90), eyebrow (secteur, ≤60), description (≤300), ctaLabel (≤40), ctaHref (lien vers le projet, sinon agrandissement) }' },
   gallery: { label: 'Galerie photos', fields: 'layout (grid, deck = éventail, ribbon = ruban, carousel = carrousel, showcase = scène avec texte, 3 images minimum pour la 3D, grille si absent), title (≤120), items : 1 à 24 × { image (obligatoire), caption (≤120), description (≤400, scène) }' },
   quote: { label: 'Citation', fields: 'text (≤500, obligatoire), author (≤80)' },
@@ -255,13 +259,14 @@ export const SECTION_DOCS: Record<SectionType, { label: string; fields: string }
 
 /** Familles de la bibliothèque (éditeur et MCP). */
 export const SECTION_CATEGORIES: Record<string, SectionType[]> = {
-  'Navigation et en-tête': ['hero', 'banner', 'marquee', 'whatsapp'],
+  'Navigation et en-tête': ['hero', 'hero-booking', 'hero-video', 'banner', 'marquee', 'action-bar', 'whatsapp'],
   'Mouvement et 3D': ['vitrine-3d', 'text-object', 'text-carousel', 'image-points', 'image-accordion', 'scroll-story', 'photo-deck', 'photo-ribbon', 'photo-carousel'],
-  Contenu: ['text-image', 'rich-text', 'image-full', 'video', 'quote', 'timeline', 'gallery', 'before-after', 'bento', 'custom'],
+  'Rendez-vous et commerce': ['service-menu', 'next-slots', 'booking', 'recommend', 'opening-hours', 'team-cards', 'offers', 'gift-card', 'loyalty', 'shelf', 'events', 'quote-simulator', 'practical', 'zones'],
+  Contenu: ['text-image', 'rich-text', 'tabs', 'image-full', 'video', 'quote', 'timeline', 'gallery', 'lookbook', 'stories', 'reels', 'before-after', 'bento', 'statement', 'downloads', 'custom'],
   Conversion: ['cta', 'cta-image', 'countdown', 'newsletter', 'pricing', 'comparison'],
-  Preuves: ['testimonials', 'logos', 'stats', 'team', 'steps', 'features'],
+  Preuves: ['reviews', 'testimonials', 'logos', 'stats', 'team', 'steps', 'features'],
   'Catalogue et offres': ['cards', 'services', 'property-list', 'blog-list', 'faq'],
-  Contact: ['booking', 'contact', 'contact-cards', 'location', 'social'],
+  Contact: ['contact', 'contact-cards', 'location', 'social'],
 };
 export const categoryOf = (type: string) => Object.entries(SECTION_CATEGORIES).find(([, list]) => (list as string[]).includes(type))?.[0] ?? 'Contenu';
 

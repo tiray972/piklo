@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 const OFFRE = [
   { c: 'bg-ugm-violet', t: 'Un site par métier', d: 'Vitrine, salon, immobilier, restaurant, coach, artisan, santé, agence : un modèle prêt, à vos couleurs, en ligne en quelques minutes.' },
   { c: 'bg-ugm-vert', t: 'Landings de prospection', d: "Une page de démonstration au nom de chaque prospect (ville, services, accroche), prête à glisser dans l'e-mail." },
-  { c: 'bg-ugm-cyan', t: 'Édition par sections', d: '35 sections (cartes, avis, tarifs, FAQ, contact…), réglages simples ordinateur et mobile, sections enregistrées et réutilisables.' },
+  { c: 'bg-ugm-cyan', t: 'Édition par sections', d: 'Plus de 60 sections (cartes, avis, tarifs, rendez-vous, contact…), réglages simples ordinateur et mobile, sections enregistrées et réutilisables.' },
   { c: 'bg-ugm-violet', t: 'Assistants IA', d: 'Claude ou ChatGPT modifient le site en brouillon par connecteur MCP ; rien ne part en ligne sans publication.' },
   { c: 'bg-ugm-vert', t: 'Demandes vers le CRM', d: 'Formulaires de contact, newsletter et demandes arrivent directement dans le CRM Nexus du client.' },
   { c: 'bg-ugm-cyan', t: 'Démo puis site actif', d: "Une démo devient le vrai site sans changer d'adresse ni de contenu : on active, c'est en ligne." },

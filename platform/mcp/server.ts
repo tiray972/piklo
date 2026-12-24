@@ -21,6 +21,8 @@ import { applyLibraryEntry, insertFromLibrary, instancesOf, listLibrary, saveToL
 import { ADVANCED_KEYS, patchStyle, QUICK_KEYS, resolveStyle, STYLE_DOCS, STYLE_SCHEMA, VARIANT_STYLE } from '../core/style';
 import { categoryOf, describeSchema, isSectionType, SECTION_CATEGORIES, SECTION_DEFAULTS, SECTION_DOCS, SECTION_SCHEMAS } from '../core/registry';
 import { PRESETS } from '../presets';
+import { DAYS } from '../core/hours';
+import { REVIEW_SOURCES } from '../core/business';
 import { createInputFrom } from '../input';
 import { createProspectLandings } from '../prospect';
 import { ownerDenial } from '../core/billing';
@@ -62,13 +64,17 @@ chiffre, d'avis ou de référence inventés présentés comme réels. L'e-mail d
 Agences immobilières (preset « immobilier ») : la démo contient accueil, biens, page « L'agence » (histoire, équipe,
 coordonnées, plan), page « Rendez-vous » (estimation, visite…), contact et blog ; les biens et les articles d'exemple
 sont signalés comme tels. Démarchage type : « Voici le site que vous pourriez avoir avec nous » + liveUrl.
+Beauté (presets « salon », « barbier », « institut ») : réservation dès l'accueil, carte des prestations, réalisations.
+Donne menu, hours, phone, whatsapp, reviews et photos quand tu les as : sans eux, la carte reste signalée comme un exemple
+et les horaires, avis et chiffres d'exemple sont retirés de la page.
 list_interests : qui a cliqué « Je veux ce site » sur une démo.
 Blog : enable_blog active le blog natif d'un site (et ajoute une page « blog » au brouillon s'il n'en a pas) ;
 save_article écrit un article en BROUILLON (texte simple : paragraphes séparés par une ligne vide, **gras**,
 listes « - » ; aucune balise) ; publish_article le met en ligne, seulement avec l'accord de l'utilisateur.
 Rendez-vous : la section « booking » (add_section) affiche une demande de créneau (motif, jour, moment) envoyée au CRM ;
 avec simplymeetServiceId (id donné par list_booking_services), elle affiche les VRAIS créneaux SimplyMeet et réserve
-ferme (service payant ou à plage libre : bouton vers SimplyMeet) ; à publier ensuite. Sur une démo, l'envoi est simulé.
+ferme, acompte ou paiement compris (plage libre : bouton vers SimplyMeet) ; à publier ensuite. Même champ dans
+« hero-booking » et, ligne par ligne, dans « service-menu » et « team-cards ». Sur une démo, l'envoi est simulé.
 Biens (agences, module « property ») : list_properties, save_property (brouillon), set_property_status (en ligne,
 retiré, archivé : seulement avec l'accord de l'utilisateur). N'invente ni prix, ni surface, ni adresse.
 Suivi des landings : get_landing_tracking dit quelles démos ont été ouvertes (visites, dernière visite, « Je veux ce
@@ -307,7 +313,7 @@ export function buildMcpServer(operator: Operator, deps: McpDeps) {
 
   server.registerTool('list_booking_services', {
     title: 'Agendas SimplyMeet',
-    description: 'Services de réservation SimplyMeet actifs du workspace (id, nom, durée, prix, mode). L\'id se met dans simplymeetServiceId d\'une section « booking » pour afficher les vrais créneaux.',
+    description: 'Services de réservation SimplyMeet actifs du workspace (id, nom, durée, prix, mode). L\'id se met dans simplymeetServiceId d\'une section « booking », « hero-booking », ou d\'une ligne de « service-menu » / « team-cards » pour afficher les vrais créneaux.',
     inputSchema: { siteId },
     annotations: READ,
   }, ({ siteId: id }) => run('read', async () => {
@@ -507,6 +513,12 @@ export function buildMcpServer(operator: Operator, deps: McpDeps) {
     colors: z.object({ primary: color.optional(), accent: color.optional(), background: color.optional(), text: color.optional() }).optional(),
     heroImage: z.string().max(500).optional().describe('Visuel d\'accueil https (photo de l\'agence, d\'un bien, de la vitrine) : remplace la photo du modèle'),
     about: z.string().max(600).optional().describe('Présentation du prospect (page « L\'agence » / « Notre histoire ») : uniquement des faits connus'),
+    menu: z.array(z.object({ category: z.string().max(40).optional(), title: z.string().min(1).max(80), text: z.string().max(240).optional(), duration: z.string().max(30).optional(), price: z.string().max(30).optional() })).max(60).optional().describe('Vraie carte du prospect (catégorie, prestation, durée « 45 min », prix « 45 € ») : remplace les prestations d\'exemple'),
+    hours: z.object(Object.fromEntries(DAYS.map((d) => [d, z.string().max(80).optional()])) as Record<(typeof DAYS)[number], z.ZodOptional<z.ZodString>>).optional().describe('Vrais horaires par jour : « 9:00-12:00, 14:00-19:00 » ou « fermé » ; un jour absent = fermé'),
+    whatsapp: z.string().max(30).optional().describe('Numéro WhatsApp public (sinon le téléphone, si c\'est un mobile)'),
+    instagram: z.string().max(300).optional().describe('Adresse https du compte Instagram'),
+    reviews: z.object({ source: z.enum(REVIEW_SOURCES).optional(), rating: z.number().min(1).max(5).optional(), count: z.number().int().min(1).optional(), url: z.string().max(300) }).optional().describe('Note publique RÉELLE et lien https de la fiche (Google, Planity…) ; ne jamais estimer ni recopier des avis'),
+    photos: z.array(z.string().max(500)).max(40).optional().describe('Photos https du prospect, fournies ou autorisées par lui (la première sert d\'accueil sans heroImage)'),
     accessCode: z.string().max(64).optional(),
     expiresInDays: z.number().int().min(1).max(90).optional().describe('30 jours par défaut'),
   });

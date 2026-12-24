@@ -16,9 +16,11 @@ export interface BookingFormProps {
   daysAhead?: number;
   withPhone?: boolean;
   buttonLabel?: string;
+  /** Version courte (accueil avec réservation) : ni autre date, ni précisions. */
+  compact?: boolean;
 }
 
-export function BookingForm({ siteSlug, demo, motifs = [], slots = ['matin', 'apres-midi'], daysAhead = 30, withPhone = true, buttonLabel }: BookingFormProps) {
+export function BookingForm({ siteSlug, demo, motifs = [], slots = ['matin', 'apres-midi'], daysAhead = 30, withPhone = true, buttonLabel, compact }: BookingFormProps) {
   // Jours calculés dans le navigateur (fuseau du visiteur), après l'hydratation : pas d'écart serveur / client.
   const [days, setDays] = useState<Date[]>([]);
   useEffect(() => {
@@ -67,7 +69,7 @@ export function BookingForm({ siteSlug, demo, motifs = [], slots = ['matin', 'ap
     <fieldset className="pk-field"><legend>Jour</legend>
       <div className="pk-chips">{days.map((d) => { const v = iso(d); return <button key={v} type="button" className="pk-chip" aria-pressed={form.date === v} onClick={() => setForm({ ...form, date: v })}>
         {cap(d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }))}</button>; })}</div>
-      <label className="pk-booking-other"><span>Autre date</span><input className="pk-input" type="date" min={min} max={max} value={form.date} onChange={set('date')} /></label>
+      {!compact && <label className="pk-booking-other"><span>Autre date</span><input className="pk-input" type="date" min={min} max={max} value={form.date} onChange={set('date')} /></label>}
     </fieldset>
     {slots.length > 0 && <fieldset className="pk-field"><legend>Moment</legend>
       <div className="pk-chips">{slots.map((s) => <button key={s} type="button" className="pk-chip" aria-pressed={form.slot === s} onClick={() => setForm({ ...form, slot: s })}>{SLOTS[s] || s}</button>)}</div>
@@ -77,7 +79,7 @@ export function BookingForm({ siteSlug, demo, motifs = [], slots = ['matin', 'ap
       <label className="pk-field"><span>E-mail</span><input className="pk-input" type="email" required={!withPhone} value={form.email} onChange={set('email')} autoComplete="email" /></label>
     </div>
     {withPhone && <label className="pk-field"><span>Téléphone</span><input className="pk-input" type="tel" value={form.phone} onChange={set('phone')} autoComplete="tel" /></label>}
-    <label className="pk-field"><span>Précisions (facultatif)</span><textarea className="pk-input" rows={3} value={form.message} onChange={set('message')} /></label>
+    {!compact && <label className="pk-field"><span>Précisions (facultatif)</span><textarea className="pk-input" rows={3} value={form.message} onChange={set('message')} /></label>}
     {error && <p className="pk-form-error" role="alert">{error}</p>}
     <button className="pk-btn" disabled={state === 'sending'}>{state === 'sending' ? 'Envoi…' : (buttonLabel || 'Demander ce créneau')}</button>
     {demo && <p className="pk-note" data-simule="formulaire" style={{ margin: 0, fontSize: 14 }}>Démonstration : l&apos;envoi est simulé sur ce site d&apos;exemple.</p>}
