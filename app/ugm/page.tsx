@@ -3,7 +3,9 @@
 import type { Metadata } from 'next';
 import { PikloSignature, UgmBande, UgmLogo, marque } from '@/platform/brand/Ugm';
 
+// Page donnée par UGM à ses clients : ni liée depuis l'accueil de Piklo, ni indexée.
 export const metadata: Metadata = {
+  robots: { index: false, follow: false },
   title: 'Piklo × UGM Communication — partenariat',
   description: "Sites vitrines par métier, landing pages de prospection personnalisées, édition par sections et assistants IA : la plateforme de sites d'UGM Communication.",
 };
@@ -50,7 +52,7 @@ function Apercu() {
 }
 
 export default function PartenariatUgm() {
-  return <div className="min-h-screen bg-white text-ugm-nuit">
+  return <div data-marque="ugm" className="min-h-screen bg-white text-ugm-nuit">
     <header className="absolute inset-x-0 top-0 z-10">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4">
         <PikloSignature sombre href="/" />
@@ -117,7 +119,7 @@ export default function PartenariatUgm() {
         <div className="relative">
           <UgmLogo className="text-5xl" />
           <h2 className={`${marque.className} mt-4 text-2xl font-black sm:text-3xl`}>Votre espace UGM Communication</h2>
-          <p className="mx-auto mt-2 max-w-lg text-white/70">Connexion avec votre compte Nexus, le même que pour le CRM.</p>
+          <p className="mx-auto mt-2 max-w-lg text-white/70">Un seul compte pour votre site, votre agenda et votre CRM.</p>
           <a href="/admin" className="mt-6 inline-flex items-center rounded-lg bg-ugm-violet px-5 py-3 font-semibold text-white transition hover:bg-ugm-violet-fonce">Se connecter</a>
         </div>
       </div>

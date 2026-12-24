@@ -18,6 +18,7 @@
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { siteOf } from './sites';
+import { demoOffer } from './partner';
 import { PlatformError, siteCol, type PlatformStore, type StoreReader, type StoreTx } from './store';
 import type { Demo, Site } from './types';
 import { SHARE_PERMISSIONS, type Agency, type Share, type SharePermission } from './access';
@@ -105,11 +106,13 @@ const assertAgency = (op: Pick<Operator, 'role' | 'via' | 'tier'>) => {
 
 // ─── Niveau d'un workspace ──────────────────────────────────────────────────
 
-/** Niveau d'après les réglages ; à défaut, un client relié à une agence entre en « libre » (libre-service fermé). */
+/** Niveau d'après les réglages ; à défaut, un client relié à une agence, ou qui a déjà ses pages, entre en « libre » (libre-service fermé). */
 export async function workspaceTierOf(reader: StoreReader, settings: Pick<PlatformSettings, 'selfServe' | 'agencies'>, workspaceId: string): Promise<Tier | null> {
   const tier = tierOf(settings, workspaceId);
   if (tier) return tier;
-  return (await reader.find('links', 'clientWorkspaceId', workspaceId, 1)).length ? 'libre' : null;
+  if ((await reader.find('links', 'clientWorkspaceId', workspaceId, 1)).length) return 'libre';
+  // Déjà client : refermer l'inscription (ou retirer son agence) ne le met jamais dehors de ses propres pages.
+  return (await reader.find<Site>('sites', 'workspaceId', workspaceId, 50)).some((s) => s.selfServe) ? 'libre' : null;
 }
 
 // ─── Liens agence ↔ client ──────────────────────────────────────────────────
@@ -253,7 +256,7 @@ export async function cancelInvite(store: PlatformStore, op: Operator, inviteId:
 export async function startDemoActivation(store: PlatformStore, siteId: string, agencies: Agency[], now = new Date()) {
   const token = `pkinv_${randomBytes(24).toString('hex')}`;
   const id = inviteIdOf(token);
-  await store.transaction(async (tx) => {
+  const agencyWorkspaceId = await store.transaction(async (tx) => {
     const site = await tx.get<Site>('sites', siteId);
     const demo = site && site.status === 'demo' ? await tx.get<Demo>('demos', siteId) : null;
     if (!site || !demo || demo.archivedAt || Date.parse(demo.expiresAt) <= now.getTime() || !demo.checkout?.enabled) {
@@ -273,8 +276,9 @@ export async function startDemoActivation(store: PlatformStore, siteId: string, 
     };
     tx.set('invites', id, invite as unknown as Record<string, unknown>);
     evt(tx, 'demo.activation', site.workspaceId, siteId, { permission: invite.permission }, now);
+    return site.workspaceId;
   });
-  return { token, path: `/admin/rejoindre/${token}` };
+  return { token, path: `/admin/rejoindre/${token}`, agencyWorkspaceId };
 }
 
 /** Invitation d'après son jeton (page publique d'acceptation) : nom de l'agence, page, droits ; rien d'autre. */
@@ -314,6 +318,9 @@ export async function acceptInvite(store: PlatformStore, op: Operator, token: st
     } satisfies ClientLink as unknown as Record<string, unknown>);
     if (site) {
       const moved: Site = { ...site, workspaceId: op.workspaceId, status: 'active', selfServe: { ownerUserId: op.userId, unlockedAt: null }, updatedAt: iso(now) };
+      // La formule de l'agence suit la page : le client d'UGM ne retombe pas sur la grille Piklo.
+      const offer = demoOffer(site, inv.agencyWorkspaceId);
+      if (offer) moved.offer = offer;
       delete moved.archivedFrom;
       tx.set('sites', site.siteId, moved as unknown as Record<string, unknown>);
       tx.delete('demos', site.siteId);

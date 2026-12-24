@@ -19,7 +19,7 @@ export const DEFAULT_A = '76.76.21.21';
 export const DEFAULT_CNAME = 'cname.vercel-dns.com';
 const MAX_CUSTOM = 6; // hôtes propres par site (www + nu comptent pour deux)
 /** Domaines du groupe : jamais rattachables à un site Piklo. */
-const RESERVED = ['gustave-immo.com', 'gustave.group', 'vercel.app', 'vercel.com', 'piklo.test'];
+const RESERVED = ['gustave-immo.com', 'gustave.group', 'ugm-communication.com', 'vercel.app', 'vercel.com', 'piklo.test'];
 
 export interface DnsRecord { type: 'A' | 'CNAME' | 'TXT'; name: string; value: string }
 export interface DomainView {

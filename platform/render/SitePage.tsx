@@ -576,7 +576,7 @@ function Shell({ site, ctx, children }: { site: PublicSite; ctx: RenderCtx; chil
     <style dangerouslySetInnerHTML={{ __html: CSS }} />
     {site.status === 'active' && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(site) }} />}
     {site.status === 'demo' && <div data-bandeau="demo" className="pk-demo">
-      <span>Site de démonstration : contenus d&apos;exemple, formulaires désactivés.</span>
+      <span>{site.agencyName ? `Maquette préparée par ${site.agencyName}` : 'Site de démonstration'} : contenus d&apos;exemple, formulaires désactivés.</span>
       {site.activation && !ctx.preview && <DemoActivate siteSlug={ctx.siteSlug} />}
       <DemoInterestForm siteSlug={ctx.siteSlug} />
       {!ctx.preview && <DemoTracker siteSlug={ctx.siteSlug} />}

@@ -9,6 +9,7 @@ import type { Site } from '@/platform/core/types';
 import { SHARE_PERMISSIONS } from '@/platform/core/access';
 import { getSiteDetail, listInterests } from '@/platform/core/sites';
 import { PlatformError } from '@/platform/core/store';
+import { linkOrigin, offersOfAgency } from '@/platform/core/partner';
 import { AdminBar } from '@/platform/brand/Ugm';
 import { SiteEditor } from '@/platform/admin/SiteEditor';
 import { DemoShare } from '@/platform/admin/DemoShare';
@@ -47,7 +48,8 @@ export default async function SitePage(props: { params: Promise<{ siteId: string
     {access.shared && <p className="rounded-md bg-ugm-cyan/20 px-3 py-2 text-sm text-ugm-nuit">Page {access.shared.clientName ? `de ${access.shared.clientName}` : 'd\'un client'}, partagée avec votre agence : accès « {SHARE_PERMISSIONS[access.shared.permission].label} ». Les paiements, les domaines et les accès restent entre ses mains.{detail.selfServe && !detail.selfServe.unlocked ? <> Pour la mettre en ligne : <a className="font-semibold underline" href={`/admin/sites/${siteId}/publier`}>envoyer le lien « Payer et publier »</a>.</> : null}</p>}
     {detail.selfServe && !detail.selfServe.unlocked && <p className="rounded-md bg-ugm-violet/20 px-3 py-2 text-sm text-ugm-nuit">🔒 Brouillon privé : personne d&apos;autre que vous ne voit cette page. Modifiez-la librement ; « Débloquer et publier » affiche le prix et la met en ligne après le paiement.</p>}
     {detail.status === 'demo' && detail.demo && !access.shared && <DemoShare siteId={siteId} name={detail.name} demo={detail.demo} canEdit={can(op, 'publish')} isAgency={op.tier === 'agence'} offer={detail.offer}
-      publicUrl={`${await appOrigin()}/s/${detail.slug}`} />}
+      offers={offersOfAgency(op.workspaceId)}
+      publicUrl={`${linkOrigin(op.workspaceId, await appOrigin())}/s/${detail.slug}`} />}
     {interests.length > 0 && <section className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm">
       <h2 className="font-semibold">« Je veux ce site » ({interests.length})</h2>
       <ul>{interests.map((i) => <li key={i.id}>{new Date(i.at).toLocaleString('fr-FR')} — {i.name} &lt;{i.email}&gt;{i.message ? ` : ${i.message}` : ''}</li>)}</ul>

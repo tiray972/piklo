@@ -19,7 +19,7 @@ export default async function Rejoindre(props: { params: Promise<{ token: string
   const { token } = await props.params;
   const invite = await inviteByToken(getStore(), token);
   const here = `/admin/rejoindre/${token}`;
-  const shell = (children: React.ReactNode) => <><AdminBar /><main className="mx-auto max-w-xl space-y-6 px-4 py-12">{children}</main></>;
+  const shell = (children: React.ReactNode) => <><AdminBar agency={invite?.agencyWorkspaceId} /><main className="mx-auto max-w-xl space-y-6 px-4 py-12">{children}</main></>;
   if (!invite) return shell(<><h1 className="text-2xl font-bold text-ugm-nuit">Lien invalide</h1><p className="text-sm text-neutral-600">Vérifiez le lien reçu ou demandez-en un nouveau à votre agence.</p></>);
   if (invite.status !== 'pending') return shell(<><h1 className="text-2xl font-bold text-ugm-nuit">Invitation de {invite.agencyName}</h1><p className="text-sm text-neutral-700">{STATES[invite.status]}</p><a className="text-sm font-semibold text-ugm-violet underline" href="/admin/connexion">Se connecter</a></>);
   const transfer = invite.kind === 'transfer';
@@ -37,7 +37,7 @@ export default async function Rejoindre(props: { params: Promise<{ token: string
   if (!session.token) return shell(<>{intro}
     <div className="grid gap-6 sm:grid-cols-2">
       <section className="space-y-3 rounded-xl border border-neutral-200 bg-white p-5"><h2 className="font-semibold">Nouveau ? Créez votre compte</h2><SignupForm invite={token} next={here} /></section>
-      <section className="space-y-3 rounded-xl border border-neutral-200 bg-white p-5"><h2 className="font-semibold">Déjà un compte Nexus</h2><LoginForm next={here} invitation /></section>
+      <section className="space-y-3 rounded-xl border border-neutral-200 bg-white p-5"><h2 className="font-semibold">Déjà un compte ?</h2><LoginForm next={here} invitation /></section>
     </div></>);
   // Espaces du compte (tous, y compris ceux qui n'ont pas encore accès à Piklo), sauf celui de l'agence qui invite.
   const all = (await workspacesOf(session.token, { all: true })).filter((w) => w.id !== invite.agencyWorkspaceId);

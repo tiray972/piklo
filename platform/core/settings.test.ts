@@ -70,7 +70,7 @@ describe('réglages de la plateforme', () => {
     // Sans workspace de départ : son propre workspace ne peut pas être retiré ; celui de l'environnement est toujours remis.
     await expect(saveSettings(store, op, { ...BODY, agencies: [{ workspaceId: 'ws_autre', name: 'Autre' }] }, {})).rejects.toMatchObject({ code: 'INVALID' });
     const s = await saveSettings(store, admin(), { ...BODY, agencies: [] }, ENV);
-    expect(s.agencies).toEqual([{ workspaceId: 'ws_ugm', name: 'Agence UGM' }]);
+    expect(s.agencies).toEqual([{ workspaceId: 'ws_ugm', name: 'UGM Communication' }]);
     // Sans aucune agence, le libre-service ne peut pas être ouvert.
     await expect(saveSettings(store, admin({ workspaceId: 'ws_x' }), { ...BODY, agencies: [] }, {})).rejects.toMatchObject({ code: 'INVALID' });
   });

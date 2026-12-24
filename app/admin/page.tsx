@@ -9,6 +9,7 @@ import { AgencyClientsPanel, AgencyRequestPanel, ClientAgencyPanel } from '@/pla
 import { listSites } from '@/platform/core/sites';
 import { listGrants } from '@/platform/auth/oauth';
 import { sharedWith, SHARE_PERMISSIONS } from '@/platform/core/access';
+import { linkOrigin, visibleAgencies } from '@/platform/core/partner';
 import { AdminBar } from '@/platform/brand/Ugm';
 import { canEditSettings } from '@/platform/core/settings';
 import { AgendaPanel } from '@/platform/admin/AgendaPanel';
@@ -23,8 +24,8 @@ export default async function Admin() {
   if (!session.token) redirect('/admin/connexion');
   if (!session.operator) {
     const workspaces = await workspacesOf(session.token);
-    return <><AdminBar /><main className="mx-auto max-w-sm space-y-6 px-4 py-16"><h1 className="text-2xl font-bold text-ugm-nuit">Choisir un workspace</h1>
-      {workspaces.length ? <WorkspacePicker workspaces={workspaces} next="/admin" /> : <p className="text-sm">Session expirée ou aucun workspace. <a className="underline" href="/admin/connexion">Se reconnecter</a></p>}
+    return <><AdminBar /><main className="mx-auto max-w-sm space-y-6 px-4 py-16"><h1 className="text-2xl font-bold text-ugm-nuit">Choisir un espace</h1>
+      {workspaces.length ? <WorkspacePicker workspaces={workspaces} next="/admin" /> : <p className="text-sm">Session expirée ou aucun espace. <a className="underline" href="/admin/connexion">Se reconnecter</a></p>}
       <LogoutButton /></main></>;
   }
   const op = session.operator;
@@ -33,7 +34,7 @@ export default async function Admin() {
   const selfServe = op.tier === 'libre';
   const store = getStore();
   const h = await headers();
-  const origin = `${h.get('x-forwarded-proto') || 'https'}://${h.get('x-forwarded-host') || h.get('host')}`;
+  const origin = linkOrigin(op.workspaceId, `${h.get('x-forwarded-proto') || 'https'}://${h.get('x-forwarded-host') || h.get('host')}`);
   const [settings, myAgencies, request, clients, invites] = await Promise.all([
     settingsNow(), selfServe ? agenciesOfClient(store, op.workspaceId) : [], selfServe ? agencyRequestOf(store, op.workspaceId) : null,
     selfServe ? [] : clientsOfAgency(store, op.workspaceId), selfServe ? [] : pendingInvites(store, op.workspaceId),
@@ -42,7 +43,7 @@ export default async function Admin() {
   const locked = (s: (typeof sites)[number]) => Boolean(s.selfServe && !s.selfServe.unlocked);
   // Client : ses rendez-vous dès l'accueil, à partir de sa première page en ligne (l'agenda est commun à son espace).
   const agendaSite = selfServe ? sites.find((s) => s.selfServe?.unlocked && s.status === 'active') : undefined;
-  return <><AdminBar><span className="hidden text-white/70 sm:inline">{op.workspaceName || op.workspaceId} · {op.name}</span>{canEditSettings(op) && <a className="rounded-md px-2 py-1 text-white/80 hover:bg-white/10 hover:text-white" href="/admin/plateforme">Réglages Piklo</a>}<a className="rounded-md px-2 py-1 text-white/80 hover:bg-white/10 hover:text-white" href="/admin/abonnement">Abonnement et modules</a><a className="rounded-md px-2 py-1 text-white/80 hover:bg-white/10 hover:text-white" href="/admin/connexion?suite=/admin">Changer de workspace</a><LogoutButton /></AdminBar>
+  return <><AdminBar><span className="hidden text-white/70 sm:inline">{op.workspaceName || op.workspaceId} · {op.name}</span>{canEditSettings(op) && <a className="rounded-md px-2 py-1 text-white/80 hover:bg-white/10 hover:text-white" href="/admin/plateforme">Réglages Piklo</a>}<a className="rounded-md px-2 py-1 text-white/80 hover:bg-white/10 hover:text-white" href="/admin/abonnement">Abonnement et modules</a><a className="rounded-md px-2 py-1 text-white/80 hover:bg-white/10 hover:text-white" href="/admin/connexion?suite=/admin">Changer d&apos;espace</a><LogoutButton /></AdminBar>
   <main className="mx-auto max-w-6xl space-y-8 px-4 py-8">
     <h1 className="text-2xl font-bold text-ugm-nuit">Tableau de bord</h1>
 
@@ -95,7 +96,7 @@ export default async function Admin() {
     </section>}
 
     {selfServe ? <>
-      <ClientAgencyPanel agencies={settings.agencies.filter((a) => a.workspaceId !== op.workspaceId)} initial={JSON.parse(JSON.stringify(myAgencies))} canManage={canManageSpace(op)} />
+      <ClientAgencyPanel agencies={visibleAgencies(settings.agencies, myAgencies.map((l) => l.agencyWorkspaceId)).filter((a) => a.workspaceId !== op.workspaceId)} initial={JSON.parse(JSON.stringify(myAgencies))} canManage={canManageSpace(op)} />
       <AgencyRequestPanel initial={request ? JSON.parse(JSON.stringify(request)) : null} canManage={canManageSpace(op)} />
     </> : <AgencyClientsPanel initialClients={JSON.parse(JSON.stringify(clients))} initialInvites={JSON.parse(JSON.stringify(invites))} canManage={canManageSpace(op)} />}
 

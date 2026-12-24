@@ -36,7 +36,7 @@ export function PlatformSettingsPanel({ initial, secrets: initialSecrets, myWork
   const add = (workspaceId: string, name: string) => {
     const id = workspaceId.trim();
     if (!id || agencies.some((a) => a.workspaceId === id)) return;
-    setAgencies([...agencies, { workspaceId: id, name: name.trim() || 'Agence UGM' }]); setNewWs(''); setNewName('');
+    setAgencies([...agencies, { workspaceId: id, name: name.trim() || 'Agence' }]); setNewWs(''); setNewName('');
   };
 
   const save = async () => {
@@ -83,7 +83,7 @@ export function PlatformSettingsPanel({ initial, secrets: initialSecrets, myWork
     <section className="space-y-3 rounded-xl border border-neutral-200 bg-white p-5">
       <h2 className="text-lg font-semibold text-ugm-nuit">Libre-service</h2>
       <label className="flex items-start gap-3 text-sm"><input type="checkbox" className="mt-1" checked={selfServe} onChange={(e) => setSelfServe(e.target.checked)} />
-        <span><strong>Ouvrir l&apos;inscription aux clients</strong><br /><span className="text-neutral-600">Page « Créer ma landing page » (/admin/inscription) : le client crée son compte Nexus, puis sa landing en brouillon privé, et ne paie que pour la publier. Fermé : seules les agences entrent.</span></span></label>
+        <span><strong>Ouvrir l&apos;inscription aux clients</strong><br /><span className="text-neutral-600">Bouton « Créer mon compte » sur l&apos;accueil (/admin/inscription) : le client crée son compte Nexus, puis sa landing en brouillon privé, et ne paie que pour la publier. Fermé : seules les agences entrent.</span></span></label>
     </section>
 
     <section className="space-y-3 rounded-xl border border-neutral-200 bg-white p-5">

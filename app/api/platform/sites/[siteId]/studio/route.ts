@@ -5,6 +5,7 @@ import { json, denied, fail } from '@/platform/http';
 import { PlatformError, siteCol } from '@/platform/core/store';
 import { siteOf, enableModule } from '@/platform/core/sites';
 import { bridge, enabled, live, plan, plans, reserve, product, type Sale } from '@/platform/core/studio';
+import { requestOrigin } from '@/platform/auth/oauth';
 import { offersFor } from '@/platform/core/offers';
 import { generate, fillHome, allowance, configured, type Editorial } from '@/platform/core/editorial';
 export const maxDuration = 90;
@@ -131,6 +132,7 @@ async function handle(req: Request, ctx: Ctx) {
           siteId,
           reference: site.membership.reference,
           subscription: site.membership.subscription,
+          origin: requestOrigin(req),
         }),
       );
     if (b.action === 'subscribe') {
@@ -147,7 +149,7 @@ async function handle(req: Request, ctx: Ctx) {
         const open = await tx.find<{ status: string; kind: string }>('orders', 'siteId', siteId, 500);
         if (open.some((o) => o.kind === 'page' && o.status === 'open'))
           throw new PlatformError('CONFLICT', 'Paiement ponctuel encore ouvert');
-        const membership = reserve(current, chosen, ms);
+        const membership = reserve(current, chosen, ms, requestOrigin(req));
         tx.set('sites', siteId, { ...current, membership });
         return membership;
       });
@@ -157,6 +159,7 @@ async function handle(req: Request, ctx: Ctx) {
           workspace: ws,
           siteId,
           reference: m.reference,
+          ...(m.origin ? { origin: m.origin } : {}),
           expires: m.expires,
           plan: m.plan,
         }),

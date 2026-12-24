@@ -4,13 +4,13 @@
 import { useState } from 'react';
 import { api, btnGhost, btnPrimary, CopyButton, input, label } from './client';
 import { demoShareMessage, demoShareUrl } from '../core/demo-link';
-import { OFFERS, OFFER_IDS, offerPrice, type Offer } from '../core/offers';
+import type { Offer } from '../core/offers';
+import { OfferSelect } from './OfferSelect';
 
 type Demo = { expiresAt: string; expired: boolean; accessCode: boolean; code: string | null; checkout: boolean };
 
-export function DemoShare({ siteId, name, publicUrl, demo, canEdit, isAgency, offer: initialOffer = null }: { siteId: string; name: string; publicUrl: string; demo: Demo; canEdit: boolean; isAgency: boolean; offer?: Offer | null }) {
+export function DemoShare({ siteId, name, publicUrl, demo, canEdit, isAgency, offer = null, offers }: { siteId: string; name: string; publicUrl: string; demo: Demo; canEdit: boolean; isAgency: boolean; offer?: Offer | null; offers: Offer[] }) {
   const [state, setState] = useState(demo);
-  const [offer, setOffer] = useState<Offer | null>(initialOffer);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(demo.code ?? '');
   const [busy, setBusy] = useState(false);
@@ -55,20 +55,7 @@ export function DemoShare({ siteId, name, publicUrl, demo, canEdit, isAgency, of
         <input type="checkbox" className="mt-1" checked={state.checkout} disabled={busy} onChange={(e) => void send({ checkout: e.target.checked })} />
         <span><strong>Paiement en ligne</strong> : la démo affiche « Mettre ce site en ligne ». Le prospect crée son compte, la page passe à son nom (vous gardez l&apos;accès « Modifier et publier »), puis il paie la formule ci-dessous et elle est en ligne, sans action de votre part. Paiement encaissé par Nexus.</span>
       </label>}
-      {isAgency && <div className="rounded-md bg-neutral-50 p-3">
-        <label className={label} htmlFor="demo-offer">Formule que le client paiera</label>
-        <select id="demo-offer" className={`${input} w-full`} value={offer ?? ''} disabled={busy} onChange={async (e) => {
-          const next = (e.target.value || null) as Offer | null;
-          setBusy(true); setError('');
-          const r = await api<{ offer: Offer | null }>(`/api/platform/sites/${siteId}`, { method: 'POST', body: { action: 'offer', offer: next } });
-          setBusy(false);
-          if (!r.ok) setError(r.error); else setOffer(r.data.offer);
-        }}>
-          <option value="">Au choix du client : formules Piklo (19, 39 ou 69 €/mois)</option>
-          {OFFER_IDS.map((id) => <option key={id} value={id}>{OFFERS[id].label} : {offerPrice(id)}</option>)}
-        </select>
-        <p className="mt-1 text-xs text-neutral-600">Grille du 17/12/2026. Les offres « dès » (SEO, Ads, CRM, agent IA) et les options restent sur devis : envoyez plutôt le lien d&apos;estimation.</p>
-      </div>}
+      {isAgency && <OfferSelect siteId={siteId} offers={offers} initial={offer} />}
       {error && <p role="alert" className="text-red-700">{error}</p>}
     </div>}
   </section>;

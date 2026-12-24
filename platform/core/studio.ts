@@ -10,6 +10,8 @@ export const plans = Object.fromEntries(OFFER_IDS.map((id) => [id, OFFERS[id].ar
 export const plan = z.enum(OFFER_IDS as [Offer, ...Offer[]]);
 export type Plan = Offer;
 export type Membership = {
+  /** Adresse de Piklo d'où le client est parti payer (retour de Stripe). */
+  origin?: string;
   reference: string;
   plan: Plan;
   expires: number;
@@ -67,7 +69,11 @@ export async function bridge(body: object) {
   if (!result.ok || !data.url) throw new PlatformError('CONFLICT', data.error || 'Nexus indisponible');
   return data as { url: string; account: string; session: string };
 }
-export function reserve(site: Site, chosen: Plan, now: number): Membership {
+/**
+ * `origin` : adresse de Piklo d'où part le client, où Stripe le ramène. Elle reste celle du premier clic : une même
+ * commande reprise depuis une autre adresse rouvre le même paiement, jamais un second.
+ */
+export function reserve(site: Site, chosen: Plan, now: number, origin?: string): Membership {
   if (
     !site.selfServe ||
     (!site.membership && site.selfServe.unlockedAt) ||
@@ -90,6 +96,7 @@ export function reserve(site: Site, chosen: Plan, now: number): Membership {
     expires: now + 3600,
     status: 'pending',
     rev: site.draftRev || 0,
+    ...(origin ? { origin } : {}),
   };
 }
 const base = z.object({

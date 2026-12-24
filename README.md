@@ -6,7 +6,7 @@ d'identifiant ni d'adresse. Historique : prototype boutique « E-comMaker » (pl
 
 Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE.md), [lot 3](docs/LOT3-STUDIO.md), [lot 4 — prospection](docs/LOT4-PROSPECTION.md), [lot 5 — constructeur](docs/LOT5-BUILDER.md), [lot 6 — blog, rendez-vous, agence](docs/LOT6-BLOG-RDV-AGENCE.md), [lot 7 — site builder](docs/LOT7-SITE-BUILDER.md), [lot 8 — suite branchée](docs/LOT8-SUITE-BRANCHEE.md), [lot 12 — libre-service, espace client et agence](docs/LOT12-LIBRE-SERVICE.md), [lot 13 — espaces client, agence, plateforme](docs/LOT13-ESPACES.md), [offre et fonctions manquantes](docs/OFFRE-ET-FONCTIONS.md), [déploiement](docs/DEPLOIEMENT.md).
 
-Abonnement et modules de l'espace : [fiche](docs/features/abonnement-et-modules.md).
+Fiches : [abonnement et modules](docs/features/abonnement-et-modules.md), [marque Piklo / UGM, adresse et tarif d'UGM](docs/features/marque-et-agence-ugm.md).
 
 ## Mouvement et 3D en local
 
@@ -62,7 +62,7 @@ Pour ajouter une variante, mettre à jour le registre et les libellés, raccorde
 
 ## Fonctionnement
 
-- `middleware.ts` : hôte de l'application (`PLATFORM_APP_HOSTS`, + adresses `*.vercel.app`) → back-office et API ;
+- `middleware.ts` : hôte de l'application (`PLATFORM_APP_HOSTS`, `PIKLO_UGM_HOST`, + adresses `*.vercel.app`) → back-office et API ;
   tout autre hôte → rendu public `/sites/<hôte>/…` (404 si l'hôte n'est rattaché à aucun site). Sur un site, seule
   les API `/api/platform/interest`, `/api/platform/lead`, `/api/platform/track` et `/api/platform/booking` sont ouvertes,
   ainsi que les images `/m/…`. Chaque site est aussi servi sur
@@ -90,7 +90,8 @@ Pour ajouter une variante, mettre à jour le registre et les libellés, raccorde
 - `platform/core/library.ts` : sections enregistrées du site (`lib_…` + version), instances liées, mises à jour
   dans le brouillon. Détail : [docs/LOT5-BUILDER.md](docs/LOT5-BUILDER.md).
 - `platform/presets` : 8 métiers (vitrine, salon, immobilier, restaurant, coach, artisan, santé, agence).
-- `platform/brand/Ugm.tsx` : identité UGM du back-office (en-tête, logo « ugm », palette `ugm-*` dans Tailwind) ; l'accueil
+- `platform/brand` : en-tête et couleurs du back-office, Piklo par défaut, UGM pour UGM et ses clients (`who.ts`) ; les classes `ugm-*`
+  suivent la marque de la page (`globals.css`). L'accueil
   utilise la palette `piklo-*` (rose #FF66B2). Ni l'une ni l'autre ne s'applique aux sites des clients.
 - Domaines automatiques : `PIKLO_VERCEL_TOKEN` (jeton Vercel), `PIKLO_VERCEL_PROJECT` (défaut `e-com-maker`),
   `PIKLO_VERCEL_TEAM_ID` facultatif. Sans jeton, le domaine s'ajoute à la main dans Vercel.
@@ -123,7 +124,7 @@ Pour ajouter une variante, mettre à jour le registre et les libellés, raccorde
 |---|---|
 | `/annuaire` | Annuaire public des commerces (métier, ville, prestation) : sites réels inscrits dans leurs réglages, jamais une démo |
 | `/` | Accueil de Piklo (blanc et rose, titres serif, comme les sites Gustave) |
-| `/ugm` | Page de partenariat Piklo × UGM Communication (couleurs UGM : violet, vert, cyan, bleu nuit) |
+| `/ugm` | Accueil d'UGM sur Piklo, servi à la racine de `PIKLO_UGM_HOST` ; ni lié depuis l'accueil de Piklo, ni indexé |
 | `/admin/plateforme` | Réglages Piklo (admins de la plateforme) : demandes de statut agence, agences, libre-service, tarif, marge ; état des secrets de Vercel |
 | `/admin/rejoindre/<jeton>` | Invitation d'une agence (14 jours, usage unique) : créer son compte ou se connecter, choisir son espace, accepter (transfert : la page passe chez le client) |
 | `/admin/payer/<siteId>` | Lien « Payer et publier » envoyé par l'agence : ouvre la page de paiement dans l'espace du propriétaire (rien n'est révélé à un autre compte) |
@@ -178,6 +179,7 @@ Pour ajouter une variante, mettre à jour le registre et les libellés, raccorde
 | `POST /api/platform/interest` | « Je veux ce site » (hôte d'une démo ; démo protégée : code lu dans le cookie du lien) |
 | `POST /api/platform/sites/<id>` `{action:'offer', offer}` | Formule que le client paiera (agences seulement ; `null` = formules Piklo au choix) ; suit la page au transfert, refus une fois payé |
 | `POST /api/platform/demo-activate` | « Mettre ce site en ligne » (démo dont l'agence a ouvert le **paiement en ligne**) : lien de transfert créé au nom de l'agence (`startDemoActivation`, 10 par démo et par 24 h), réponse = page `/admin/rejoindre/<jeton>` où le prospect crée son compte, accepte, puis arrive sur « Payer et publier » |
+| `POST /api/platform/client-offer` | Agence : formule d'une page déjà chez son client, avant paiement |
 | `POST /api/platform/track` | « Maquette ouverte » (démo, une fois par session ; opérateur connecté exclu) → CRM d'UGM |
 | `GET/POST /api/platform/booking` | Créneaux libres d'un agenda SimplyMeet publié sur le site ; réservation ferme (`service`, `slotId`, coordonnées) |
 | `POST /api/platform/lead` | Contact, newsletter, demande sur un bien, rendez-vous (site actif) → demande du site → CRM Nexus du workspace |

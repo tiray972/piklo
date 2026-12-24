@@ -5,6 +5,7 @@ import { getStore, settingsNow } from '@/platform/server';
 import { startDemoActivation } from '@/platform/core/spaces';
 import { clientIp, limiter, publicSiteOf } from '@/platform/public-request';
 import { json, fail } from '@/platform/http';
+import { linkOrigin } from '@/platform/core/partner';
 import { appHosts, normalizeHost } from '@/platform/core/hosts';
 
 export const dynamic = 'force-dynamic';
@@ -16,9 +17,9 @@ export async function POST(request: Request) {
     const body = await request.json().catch(() => ({})) as Record<string, unknown>;
     const site = await publicSiteOf(request, body.siteSlug);
     if (!site || site.status !== 'demo' || !site.activation) return json({ error: 'Démo introuvable ou paiement en ligne fermé' }, 404);
-    const { path } = await startDemoActivation(getStore(), site.siteId, (await settingsNow()).agencies);
+    const { path, agencyWorkspaceId } = await startDemoActivation(getStore(), site.siteId, (await settingsNow()).agencies);
     // Adresse absolue de l'application : sur l'hôte propre d'une démo, le back-office n'existe pas.
-    return json({ url: `${appOriginFor(request)}${path}` }, 201);
+    return json({ url: `${linkOrigin(agencyWorkspaceId, appOriginFor(request))}${path}` }, 201);
   } catch (error) { return fail(error); }
 }
 

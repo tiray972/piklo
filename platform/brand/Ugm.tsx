@@ -1,7 +1,9 @@
-// Identité UGM Communication pour l'interface de l'application (accueil, back-office). Ne s'applique PAS aux sites
+// Identité UGM Communication et en-tête du back-office. UGM ne s'affiche que pour UGM et ses clients (./who.ts), jamais sur les sites
 // des clients, qui gardent leur propre thème. Logo « ugm » : u violet, g vert, m cyan, sur bleu nuit ou blanc.
 import React from 'react';
 import { Nunito } from 'next/font/google';
+import { serif } from './serif';
+import { brandOf } from './who';
 
 export const marque = Nunito({ subsets: ['latin'], weight: ['700', '800', '900'], display: 'swap' });
 
@@ -33,13 +35,25 @@ export function UgmBande({ className = 'h-1' }: { className?: string }) {
   return <div aria-hidden className={className} style={{ background: `linear-gradient(90deg, ${UGM.violet} 0 33.3%, ${UGM.vert} 33.3% 66.6%, ${UGM.cyan} 66.6% 100%)` }} />;
 }
 
-/** En-tête des pages du back-office (hors aperçus de site). */
-export function AdminBar({ children }: { children?: React.ReactNode }) {
-  return <header className="bg-ugm-nuit text-white">
+/** Logo Piklo seul, comme sur l'accueil. */
+function PikloLogo({ agencyName }: { agencyName: string | null }) {
+  return <a href="/admin" className="inline-flex items-center gap-2.5" aria-label="Piklo, tableau de bord">
+    <span className={`${serif.className} text-2xl font-bold tracking-tight text-white`}>Piklo<span className="text-piklo-rose">.</span></span>
+    {agencyName && <span className="border-l border-white/25 pl-2.5 text-xs text-white/70">avec {agencyName}</span>}
+  </a>;
+}
+
+/**
+ * En-tête des pages du back-office (hors aperçus de site). Il décide aussi des couleurs de la page : `data-marque="ugm"`
+ * remet la palette d'UGM (globals.css), sinon les classes `ugm-*` prennent les couleurs de Piklo.
+ */
+export async function AdminBar({ children, agency }: { children?: React.ReactNode; agency?: string | null }) {
+  const brand = await brandOf(agency);
+  return <header className="bg-ugm-nuit text-white" data-marque={brand.ugm ? 'ugm' : 'piklo'}>
     <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-      <PikloSignature sombre />
+      {brand.ugm ? <PikloSignature sombre /> : <PikloLogo agencyName={brand.agencyName} />}
       {children && <div className="flex flex-wrap items-center gap-2 text-sm">{children}</div>}
     </div>
-    <UgmBande />
+    {brand.ugm ? <UgmBande /> : <div aria-hidden className="h-1 bg-piklo-rose" />}
   </header>;
 }

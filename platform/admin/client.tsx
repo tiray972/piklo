@@ -29,16 +29,18 @@ export function LoginForm({ next, invitation = false }: { next: string; invitati
   const id = React.useId();
   const [form, setForm] = useState({ email: '', password: '' });
   const [state, setState] = useState<{ busy: boolean; error: string; workspaces: Array<{ id: string; name: string }> | null }>({ busy: false, error: '', workspaces: null });
-  if (state.workspaces && state.workspaces.length !== 1) return <WorkspacePicker workspaces={state.workspaces} next={next} />;
+  if (state.workspaces && state.workspaces.length > 1) return <WorkspacePicker workspaces={state.workspaces} next={next} />;
   return <form className="space-y-4" onSubmit={async (e) => {
     e.preventDefault();
     setState({ ...state, busy: true, error: '' });
     const res = await api<{ workspaces: Array<{ id: string; name: string }> }>('/api/platform/session', { method: 'POST', body: form });
     if (!res.ok) return setState({ busy: false, error: res.error, workspaces: null });
     if (res.data.workspaces.length === 1 || invitation) window.location.assign(next);
-    else setState({ busy: false, error: res.data.workspaces.length ? '' : 'Aucun workspace Nexus pour ce compte.', workspaces: res.data.workspaces });
+    // Aucun espace : la page de connexion l'explique (et propose de créer un compte si c'est ouvert).
+    else if (!res.data.workspaces.length) window.location.assign(`/admin/connexion?suite=${encodeURIComponent(next)}`);
+    else setState({ busy: false, error: '', workspaces: res.data.workspaces });
   }}>
-    <div><label className={label} htmlFor={`${id}-email`}>E-mail Nexus</label><input id={`${id}-email`} className={input} type="email" autoComplete="username" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
+    <div><label className={label} htmlFor={`${id}-email`}>E-mail</label><input id={`${id}-email`} className={input} type="email" autoComplete="username" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
     <div><label className={label} htmlFor={`${id}-mdp`}>Mot de passe</label><input id={`${id}-mdp`} className={input} type="password" autoComplete="current-password" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></div>
     <Erreur>{state.error}</Erreur>
     <button className={`${btnPrimary} w-full`} disabled={state.busy}>{state.busy ? 'Connexion…' : 'Se connecter'}</button>
@@ -68,7 +70,7 @@ export function SignupForm({ invite, next }: { invite?: string; next?: string } 
 export function WorkspacePicker({ workspaces, next }: { workspaces: Array<{ id: string; name: string }>; next: string }) {
   const [error, setError] = useState('');
   return <div className="space-y-3">
-    <p className="text-sm text-neutral-600">Choisissez le workspace dans lequel travailler :</p>
+    <p className="text-sm text-neutral-600">Choisissez l&apos;espace dans lequel travailler :</p>
     {workspaces.map((w) => <button key={w.id} className={`${btnGhost} w-full justify-start`} onClick={async () => {
       const res = await api('/api/platform/session/workspace', { method: 'POST', body: { workspaceId: w.id } });
       if (res.ok) window.location.assign(next); else setError(res.error);

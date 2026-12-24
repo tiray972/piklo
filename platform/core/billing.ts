@@ -11,6 +11,7 @@
  * registrar seulement après confirmation du paiement ; échec de l'achat → remboursement automatique.
  * Seul le propriétaire de la page (utilisateur Nexus qui l'a créée) paie, modifie et connecte un domaine.
  */
+import { OFFERS, offerPrice } from './offers';
 import { randomUUID } from 'node:crypto';
 import { addDomain, apexOf, checkDomain, cleanDomain, forbidden, isApex, type DomainDeps } from './domains';
 import { siteOf, siteUrl, validateContent } from './sites';
@@ -119,8 +120,10 @@ export async function billingStatus(reader: StoreReader, op: { userId: string; w
     unlocked: Boolean(site.selfServe?.unlockedAt),
     unlockedAt: site.selfServe?.unlockedAt ?? null,
     publishedVersion: site.published?.version ?? null,
-    offer: deps.offer ? { ...deps.offer, price: formatMoney(deps.offer.amount, deps.offer.currency) } : null,
-    payments: { ready: Boolean(deps.provider && deps.offer), test: deps.provider ? !deps.provider.live : null, missing: [...(deps.offer ? [] : ['le prix de la page (Réglages de la plateforme, /admin/plateforme)']), ...(deps.paymentsMissing ?? [])] },
+    // Offre fixée par l'agence : seulement par abonnement Nexus, jamais l'ancien paiement unique.
+    agencyOffer: site.offer ? { name: OFFERS[site.offer].label, price: offerPrice(site.offer) } : null,
+    offer: deps.offer && !site.offer ? { ...deps.offer, price: formatMoney(deps.offer.amount, deps.offer.currency) } : null,
+    payments: { ready: Boolean(deps.provider && deps.offer && !site.offer), test: deps.provider ? !deps.provider.live : null, missing: [...(deps.offer ? [] : ['le prix de la page (Réglages de la plateforme, /admin/plateforme)']), ...(deps.paymentsMissing ?? [])] },
     lastPageOrder: page[0] ? orderView(page[0]) : null,
     domainOrders: orders.filter((o) => o.kind === 'domain').slice(0, 10).map(orderView),
     registrar: { ready: Boolean(deps.registrar && deps.provider), missing: [...(deps.registrarMissing ?? []), ...(deps.provider ? [] : ['paiement Stripe (voir plus haut)'])] },
@@ -169,6 +172,7 @@ export async function startPageCheckout(store: PlatformStore, op: { userId: stri
   const site = await ownedSelfServe(store, op, siteId);
   if (site.membership) throw new PlatformError('CONFLICT','Ce site est géré par abonnement.');
   if (site.selfServe.unlockedAt) throw new PlatformError('CONFLICT', 'Cette page est déjà débloquée : publiez vos modifications sans repayer.');
+  if (site.offer) throw new PlatformError('CONFLICT', 'La formule de cette page est fixée par votre agence : elle se paie par abonnement.');
   if (!deps.offer) throw new PlatformError('CONFLICT', 'Le tarif des pages n\'est pas encore configuré : le paiement est fermé.');
   if (!deps.provider) throw new PlatformError('CONFLICT', 'Le paiement n\'est pas encore configuré : rien ne peut être débité.');
   validateContent(site.draft); // une page invalide ne se paie pas

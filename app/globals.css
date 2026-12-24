@@ -16,6 +16,24 @@
   }
 }
 
+/* Couleurs de l'interface : Piklo par défaut, UGM quand la page porte data-marque="ugm" (platform/brand/who.ts). */
+:root {
+  --marque-violet: 190 60 122;
+  --marque-violet-fonce: 156 44 98;
+  --marque-vert: 255 176 214;
+  --marque-cyan: 255 176 214;
+  --marque-nuit: 21 19 26;
+  --marque-nuit-2: 43 38 52;
+}
+body:has([data-marque='ugm']) {
+  --marque-violet: 164 73 220;
+  --marque-violet-fonce: 138 53 194;
+  --marque-vert: 150 217 0;
+  --marque-cyan: 0 197 230;
+  --marque-nuit: 24 33 57;
+  --marque-nuit-2: 35 46 77;
+}
+
 @layer base {
   :root {
     --background: 0 0% 100%;

@@ -17,7 +17,7 @@ export async function POST(request: Request) {
     const body = await request.json().catch(() => ({}));
     const out = await createProspectLandings(
       { store: getStore(), operator: auth.operator, baseHost: sitesBaseHost(), appOrigin: requestOrigin(request) },
-      Array.isArray(body.prospects) ? body.prospects : [], { publish: body.publish !== false },
+      Array.isArray(body.prospects) ? body.prospects : [], { publish: body.publish !== false, ...(body.offer !== undefined ? { offer: body.offer } : {}), ...(typeof body.onlinePayment === 'boolean' ? { onlinePayment: body.onlinePayment } : {}) },
     );
     return json(out, 201);
   } catch (error) { return fail(error); }

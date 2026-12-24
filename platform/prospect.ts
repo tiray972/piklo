@@ -15,6 +15,8 @@ import { validateSection } from './core/registry';
 import type { SiteContent } from './core/types';
 import { PRESETS } from './presets';
 import { createInputFrom } from './input';
+import { openSale, type Sale } from './core/sale';
+import { linkOrigin } from './core/partner';
 
 export interface ProspectInput {
   company: string;
@@ -61,6 +63,8 @@ export interface ProspectResult {
   url?: string;
   expiresAt?: string | null;
   published?: boolean;
+  /** Formule que le client paiera et bouton de paiement de la démo. */
+  sale?: Sale;
   /** Phrase prête à coller dans l'e-mail. */
   emailLine?: string;
 }
@@ -222,7 +226,7 @@ function checkProspect(preset: string, p: ProspectInput) {
 export interface ProspectDeps { store: PlatformStore; operator: Operator; baseHost: string; appOrigin: string }
 
 /** Crée, personnalise et (si l'opérateur peut publier) met en ligne une démo par prospect. Max 20 par appel. */
-export async function createProspectLandings(deps: ProspectDeps, prospects: ProspectInput[], opts: { publish?: boolean } = {}): Promise<{ results: ProspectResult[]; note?: string }> {
+export async function createProspectLandings(deps: ProspectDeps, prospects: ProspectInput[], opts: { publish?: boolean; offer?: unknown; onlinePayment?: boolean } = {}): Promise<{ results: ProspectResult[]; note?: string }> {
   if (!Array.isArray(prospects) || prospects.length === 0) throw new PlatformError('INVALID', 'Aucun prospect');
   if (prospects.length > 20) throw new PlatformError('INVALID', '20 prospects au maximum par envoi');
   const wantPublish = opts.publish !== false;
@@ -243,9 +247,11 @@ export async function createProspectLandings(deps: ProspectDeps, prospects: Pros
       await setDemoProspect(deps.store, created.siteId, { company, contactName: cut(p.contactName, 80) || undefined, email: cut(p.email, 200) || undefined, phone: cut(p.phone, 40) || undefined, city: cut(p.city, 80) || undefined });
       const published = wantPublish && canPublish;
       if (published) await publish(deps.store, deps.operator.workspaceId, created.siteId);
-      const liveUrl = `${deps.appOrigin.replace(/\/$/, '')}/s/${created.slug}`;
+      // Sans droit de publier, la formule reste celle par défaut (offre UGM pour UGM) et le paiement reste fermé.
+      const sale = canPublish && deps.operator.tier === 'agence' ? await openSale(deps.store, deps.operator, created.siteId, { offer: opts.offer, onlinePayment: opts.onlinePayment }) : undefined;
+      const liveUrl = `${linkOrigin(deps.operator.workspaceId, deps.appOrigin)}/s/${created.slug}`;
       results.push({
-        company, ok: true, siteId: created.siteId, slug: created.slug, preset, liveUrl, url: created.url, expiresAt: created.expiresAt, published,
+        company, ok: true, siteId: created.siteId, slug: created.slug, preset, liveUrl, url: created.url, expiresAt: created.expiresAt, published, ...(sale ? { sale } : {}),
         // Lien direct : le code voyage dans l'adresse (?code=), le prospect n'a rien à saisir ; il reste rappelé au cas où.
         emailLine: `J'ai préparé une maquette de site pour ${company} : ${p.accessCode ? demoShareUrl(liveUrl, p.accessCode) : liveUrl}${p.accessCode ? ` (code d'accès si demandé : ${p.accessCode})` : ''}`,
       });

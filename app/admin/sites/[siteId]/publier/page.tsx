@@ -10,6 +10,8 @@ import { billingStatus } from '@/platform/core/billing';
 import { getSiteDetail } from '@/platform/core/sites';
 import { PlatformError } from '@/platform/core/store';
 import { AdminBar } from '@/platform/brand/Ugm';
+import { OfferSelect } from '@/platform/admin/OfferSelect';
+import { linkOrigin, offersOfAgency } from '@/platform/core/partner';
 import { AgendaPanel } from '@/platform/admin/AgendaPanel';
 import { UnlockPanel } from '@/platform/admin/UnlockPanel';
 import { CopyButton, btnGhost } from '@/platform/admin/client';
@@ -26,6 +28,7 @@ export default async function Publier(props: { params: Promise<{ siteId: string 
   const op = access.operator;
   const h = await headers();
   const origin = `${h.get('x-forwarded-proto') || 'https'}://${h.get('x-forwarded-host') || h.get('host')}`;
+  const agencyWs = session.operator.workspaceId, sendOrigin = linkOrigin(agencyWs, origin);
   let detail, status;
   try {
     detail = await getSiteDetail(getStore(), op.workspaceId, siteId);
@@ -40,9 +43,10 @@ export default async function Publier(props: { params: Promise<{ siteId: string 
     {access.shared && !status.unlocked && <section className="space-y-2 rounded-xl border border-ugm-violet/30 bg-white p-5 text-sm">
       <h2 className="font-semibold text-ugm-nuit">Le client valide et paie</h2>
       <p className="text-neutral-600">Seul votre client peut publier cette page en payant. Envoyez-lui ce lien : il voit le prix, paie et la page est en ligne.</p>
-      <p className="break-all font-mono text-xs">{`${origin}/admin/payer/${siteId}`}</p>
-      <div className="flex flex-wrap gap-2"><CopyButton text={`${origin}/admin/payer/${siteId}`}>Copier le lien « Payer et publier »</CopyButton>
-        <a className={btnGhost} href={`mailto:?subject=${encodeURIComponent(`Votre page « ${detail.name} » est prête`)}&body=${encodeURIComponent(`Bonjour, votre page « ${detail.name} » est prête. Ce lien affiche le prix et vous permet de la publier :\n\n${origin}/admin/payer/${siteId}`)}`}>Envoyer par e-mail</a></div>
+      <p className="break-all font-mono text-xs">{`${sendOrigin}/admin/payer/${siteId}`}</p>
+      <div className="flex flex-wrap gap-2"><CopyButton text={`${sendOrigin}/admin/payer/${siteId}`}>Copier le lien « Payer et publier »</CopyButton>
+        <a className={btnGhost} href={`mailto:?subject=${encodeURIComponent(`Votre page « ${detail.name} » est prête`)}&body=${encodeURIComponent(`Bonjour, votre page « ${detail.name} » est prête. Ce lien affiche le prix et vous permet de la publier :\n\n${sendOrigin}/admin/payer/${siteId}`)}`}>Envoyer par e-mail</a></div>
+      {access.shared.permission === 'publication' && <OfferSelect client siteId={siteId} offers={offersOfAgency(agencyWs)} initial={detail.offer} />}
     </section>}
     {status.unlocked && status.owner && <AgendaPanel siteId={siteId} title="Votre agenda est prêt" />}
     {enabled()&&status.owner&&(!status.lastPageOrder||['canceled','failed','expired'].includes(status.lastPageOrder.status))&&<StudioPanel billing id={siteId}/>}

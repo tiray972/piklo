@@ -424,7 +424,7 @@ describe('espace client et espace agence', () => {
     expect(await listShares(store, CLIENT_A, a)).toHaveLength(1);
     await deleteSite(store, OWNER.workspaceId, a, 'Atelier Lune');
     expect(await store.find('shares', 'siteId', a)).toEqual([]);
-    expect(agencyDirectory({ PIKLO_ALLOWED_WORKSPACES: 'ws_ugm' })).toEqual([{ workspaceId: 'ws_ugm', name: 'Agence UGM' }]);
+    expect(agencyDirectory({ PIKLO_ALLOWED_WORKSPACES: 'ws_ugm' })).toEqual([{ workspaceId: 'ws_ugm', name: 'UGM Communication' }]);
   });
 });
 

@@ -7,8 +7,8 @@ import { Toaster } from '@/components/ui/toaster';
 const inter = Inter({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
-  title: 'Piklo — UGM Communication',
-  description: "Sites et landing pages par UGM Communication.",
+  title: 'Piklo',
+  description: "Créez, publiez et faites vivre votre site.",
 };
 
 export default function RootLayout({

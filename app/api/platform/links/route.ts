@@ -5,6 +5,7 @@
 // Propriétaire ou admin du workspace (Nexus) seulement ; jamais un assistant IA.
 import { getStore, operatorFor, settingsNow } from '@/platform/server';
 import { agenciesOfClient, clientsOfAgency, dropClient, linkAgency, pendingInvites, unlinkAgency } from '@/platform/core/spaces';
+import { visibleAgencies } from '@/platform/core/partner';
 import { json, fail, denied } from '@/platform/http';
 
 export const dynamic = 'force-dynamic';
@@ -15,9 +16,10 @@ export async function GET(request: Request) {
   const { operator: op } = auth;
   try {
     const store = getStore();
-    const agencies = (await settingsNow()).agencies.filter((a) => a.workspaceId !== op.workspaceId);
+    const mine = await agenciesOfClient(store, op.workspaceId);
+    const agencies = visibleAgencies((await settingsNow()).agencies, mine.map((l) => l.agencyWorkspaceId)).filter((a) => a.workspaceId !== op.workspaceId);
     return json({
-      agencies, mine: await agenciesOfClient(store, op.workspaceId),
+      agencies, mine,
       ...(op.tier === 'agence' ? { clients: await clientsOfAgency(store, op.workspaceId), invites: await pendingInvites(store, op.workspaceId) } : {}),
     });
   } catch (error) { return fail(error); }
@@ -28,7 +30,8 @@ export async function POST(request: Request) {
   if (!auth.ok) return denied(auth);
   try {
     const body = await request.json().catch(() => ({})) as { agencyWorkspaceId?: string; permission?: string };
-    return json(await linkAgency(getStore(), auth.operator, { agencyWorkspaceId: String(body.agencyWorkspaceId ?? ''), permission: String(body.permission ?? '') }, (await settingsNow()).agencies));
+    const linked = (await agenciesOfClient(getStore(), auth.operator.workspaceId)).map((l) => l.agencyWorkspaceId);
+    return json(await linkAgency(getStore(), auth.operator, { agencyWorkspaceId: String(body.agencyWorkspaceId ?? ''), permission: String(body.permission ?? '') }, visibleAgencies((await settingsNow()).agencies, linked)));
   } catch (error) { return fail(error); }
 }
 

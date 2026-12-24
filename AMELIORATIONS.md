@@ -26,7 +26,7 @@ Inventaire complet des fonctions manquantes, offre UGM et ordre des lots 7 à 9 
 |---|---|---|---|
 | PIK-01 | Connexion de l'utilisateur UGM sur `/admin` en production (workspace autorisé) | à vérifier | Test réservé à l'utilisateur (mot de passe Nexus) |
 | PIK-02 | Première landing de démarchage réelle en production (agence immobilière) puis envoi | proposé | Recette dans `docs/LOT6-BLOG-RDV-AGENCE.md` |
-| PIK-03 | Domaine de la plateforme (au lieu de `e-com-maker.vercel.app` et `/s/<slug>`) | différé | Choix de l'utilisateur : `/s/` suffit pour l'instant. Les domaines des clients sont faits (lot 7) |
+| PIK-03 | Domaine de la plateforme (au lieu de `e-com-maker.vercel.app` et `/s/<slug>`) | en cours | 24/12/2026 : sous-domaine d'UGM prêt dans le code (`PIKLO_UGM_HOST`), à créer dans Vercel et chez OVH ; domaine propre à Piklo plus tard. Les domaines des clients sont faits (lot 7) |
 | PIK-04 | Rendez-vous fermes : créneaux réels via SimplyMeet au lieu d'une demande à confirmer | terminé (lot 8) | 04/12/2026 ; `lot8.test.ts` |
 | PIK-05 | Images téléversées | terminé (lot 7) | 04/12/2026 ; base64 dans Firestore (650 Ko max) ; Firebase Storage si besoin plus tard |
 | PIK-07 | Archiver, restaurer et supprimer définitivement un site depuis le tableau de bord | terminé | 04/12/2026 ; tests `site-lifecycle.test.ts` ; en prod (`1c28083`) |
@@ -53,3 +53,4 @@ Inventaire complet des fonctions manquantes, offre UGM et ordre des lots 7 à 9 
 | PIK-25 | 23 sections de commerce, réservation et acompte sur le site, modèles salon, barbier, institut | à vérifier | 24/12/2026. [Lot 14](docs/LOT14-COMMERCES-RDV.md). Tests, types et navigateur en local ; reste un vrai paiement de test en ligne |
 | PIK-26 | Annuaire des commerces `/annuaire`, sur inscription volontaire | à vérifier | 24/12/2026. [Lot 14](docs/LOT14-COMMERCES-RDV.md). Suites possibles : carte, prochaine heure libre sur chaque fiche, inscription d'un professionnel SimplyMeet sans site Piklo |
 | PIK-27 | « Mon agenda » après paiement : entrée directe dans SimplyMeet, prestations de la démo reprises, Google Agenda, modules selon la formule | à vérifier | 24/12/2026. [Lot 14](docs/LOT14-COMMERCES-RDV.md). Tests, types, build et essai local avec un faux Nexus ; paiement Stripe et Google réels non essayés |
+| PIK-28 | Cohérence Piklo / UGM : marque réservée aux clients d'UGM, offre UGM dès la création, pages des clients dans le MCP, connexion et inscription | à vérifier | 24/12/2026. [Fiche](docs/features/marque-et-agence-ugm.md). 212 tests, types et deux parcours joués en local (client direct, client d'UGM). Reste : mise en ligne, sous-domaine, vrai paiement |

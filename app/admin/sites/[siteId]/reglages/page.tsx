@@ -14,6 +14,7 @@ import { crmStatus, pendingLeadIds } from '@/platform/core/leads';
 import { listDomains, vercelFromEnv } from '@/platform/core/domains';
 import { appHosts } from '@/platform/core/hosts';
 import { PlatformError } from '@/platform/core/store';
+import { visibleAgencies } from '@/platform/core/partner';
 import { AdminBar } from '@/platform/brand/Ugm';
 import { SettingsPanel } from '@/platform/admin/SettingsPanel';
 import { PackPanel } from '@/platform/admin/PackPanel';
@@ -56,12 +57,13 @@ export default async function Reglages(props: { params: Promise<{ siteId: string
     await syncSiteDomainOrders(store, siteId, deps).catch(() => undefined);
     billing = JSON.parse(JSON.stringify(await billingStatus(store, op, siteId, deps)));
   }
+  const links = detail.selfServe ? await agenciesOfClient(store, op.workspaceId) : [];
   const canWrite = op.capabilities.includes('publish') && (!billing || billing.owner);
   return <><AdminBar /><main className="mx-auto max-w-4xl space-y-6 px-4 py-6">
     <nav className="text-sm"><a className="text-neutral-600 hover:underline" href={`/admin/sites/${siteId}`}>← {detail.name}</a></nav>
     <h1 className="text-2xl font-bold text-ugm-nuit">Réglages du site</h1>
     {billing && !billing.owner && <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">Seul le propriétaire de cette page peut modifier ses réglages et lui connecter un domaine.</p>}
-    {billing && billing.owner && <SharingPanel siteId={siteId} agencies={(await settingsNow()).agencies} initial={JSON.parse(JSON.stringify(await listShares(store, op, siteId)))} links={JSON.parse(JSON.stringify(await agenciesOfClient(store, op.workspaceId)))} />}
+    {billing && billing.owner && <SharingPanel siteId={siteId} agencies={visibleAgencies((await settingsNow()).agencies, links.map((l) => l.agencyWorkspaceId))} initial={JSON.parse(JSON.stringify(await listShares(store, op, siteId)))} links={JSON.parse(JSON.stringify(links))} />}
     {!detail.selfServe && op.tier === 'agence' && detail.status !== 'archived' && canWrite && <TransferPanel siteId={siteId} siteName={detail.name} initialInvites={JSON.parse(JSON.stringify((await pendingInvites(store, op.workspaceId)).filter((i) => i.siteId === siteId)))} />}
     {billing && <AddressChoice siteId={siteId} view={billing} domains={domains} domainsAuto={Boolean(vercel)} canAct={canWrite} returned={paiement === 'retour'} canceledOrder={paiement === 'annule' && commande && /^ord_[a-f0-9]{16}$/.test(commande) ? commande : null} />}
     <SettingsPanel siteId={siteId} slug={detail.slug} appOrigin={appOrigin} canPublish={canWrite}

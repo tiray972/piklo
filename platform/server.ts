@@ -104,7 +104,13 @@ export async function billingDeps(appOrigin: string): Promise<BillingDeps> {
  */
 export async function resolvePublic(host: string, accessCode: string | null) {
   const { resolveHost } = await import('./core/sites');
-  return JSON.parse(JSON.stringify(await resolveHost(getStore(), host, { accessCode }))) as Awaited<ReturnType<typeof resolveHost>>;
+  const out = await resolveHost(getStore(), host, { accessCode });
+  if (out.kind === 'site' && out.site.status === 'demo') {
+    const owner = await getStore().get<{ workspaceId: string }>('sites', out.site.siteId);
+    const agency = (await settingsNow()).agencies.find((a) => a.workspaceId === owner?.workspaceId);
+    if (agency) out.site.agencyName = agency.name;
+  }
+  return JSON.parse(JSON.stringify(out)) as Awaited<ReturnType<typeof resolveHost>>;
 }
 
 /** Adresse /s/<slug> de l'application : nom d'hôte principal (vérifié) du site qui porte ce slug, sinon null. */

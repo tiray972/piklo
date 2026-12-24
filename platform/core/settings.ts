@@ -56,7 +56,7 @@ export const bootstrapAgencies = (env: Env = process.env) => list(env.PIKLO_ALLO
 function envAgencies(env: Env): AgencyEntry[] {
   const named = list(env.PIKLO_AGENCIES).map((x) => {
     const [id, ...name] = x.split('=');
-    return { workspaceId: id.trim(), name: name.join('=').trim() || 'Agence UGM' };
+    return { workspaceId: id.trim(), name: name.join('=').trim() || 'UGM Communication' };
   });
   return mergeAgencies(named, env);
 }
@@ -64,7 +64,7 @@ function envAgencies(env: Env): AgencyEntry[] {
 /** Ajoute les workspaces de départ (PIKLO_ALLOWED_WORKSPACES) à la liste, sans doublon. */
 function mergeAgencies(entries: AgencyEntry[], env: Env): AgencyEntry[] {
   const out = entries.filter((a) => WS.test(a.workspaceId));
-  for (const id of bootstrapAgencies(env)) if (!out.some((a) => a.workspaceId === id)) out.push({ workspaceId: id, name: 'Agence UGM' });
+  for (const id of bootstrapAgencies(env)) if (!out.some((a) => a.workspaceId === id)) out.push({ workspaceId: id, name: 'UGM Communication' });
   return out.slice(0, 20);
 }
 

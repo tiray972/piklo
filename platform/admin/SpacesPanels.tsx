@@ -45,6 +45,7 @@ export function ClientAgencyPanel({ agencies, initial, canManage }: { agencies: 
   const run = async (fn: () => ReturnType<typeof api<Link[]>>) => { setBusy(true); setError(''); const r = await fn(); setBusy(false); if (r.ok) setLinks(r.data); else setError(r.error); };
   const save = (agencyWorkspaceId: string, p: Permission) => run(() => api<Link[]>('/api/platform/links', { method: 'POST', body: { agencyWorkspaceId, permission: p } }));
 
+  if (!links.length && !free.length) return null; // aucune agence à proposer
   return <section className={box}>
     <h2 className="text-lg font-semibold text-ugm-nuit">{links.length ? 'Votre agence' : 'Faire appel à une agence'}</h2>
     <p className="text-sm text-neutral-600">{links.length

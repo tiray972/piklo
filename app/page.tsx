@@ -1,8 +1,9 @@
 // Accueil principal de Piklo : blanc et rose, dans l'esprit des sites Gustave (fond blanc, rose #FF66B2, titres serif).
 // Seule l'adresse de l'application affiche cette page (le middleware sert les sites des clients à part).
-// Le partenariat UGM Communication a sa propre page : /ugm.
+// UGM n'y apparaît pas : sa page (/ugm) est l'accueil de sa propre adresse (PIKLO_UGM_HOST).
 import type { Metadata } from 'next';
 import { serif } from '@/platform/brand/serif';
+import { selfServeOpen } from '@/platform/server';
 import { EditeurDemo } from '@/platform/brand/EditeurDemo';
 
 export const metadata: Metadata = {
@@ -33,7 +34,11 @@ function Logo() {
   </a>;
 }
 
-export default function Accueil() {
+export const dynamic = 'force-dynamic';
+
+export default async function Accueil() {
+  // Inscription ouverte ou non : réglage de la plateforme (/admin/plateforme). Base injoignable : l'accueil s'affiche quand même.
+  const signup = await selfServeOpen().catch(() => false);
   return <div className="min-h-screen bg-white text-piklo-encre">
     <header className="sticky top-0 z-10 border-b border-neutral-100 bg-white/90 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3.5">
@@ -42,7 +47,8 @@ export default function Accueil() {
           <a href="#offre" className="hidden rounded-full px-3 py-2 text-neutral-600 hover:text-piklo-rose-fonce sm:inline">L&apos;offre</a>
           <a href="#etapes" className="hidden rounded-full px-3 py-2 text-neutral-600 hover:text-piklo-rose-fonce sm:inline">Comment ça marche</a>
           <a href="/annuaire" className="hidden rounded-full px-3 py-2 text-neutral-600 hover:text-piklo-rose-fonce sm:inline">Annuaire</a>
-          <a href="/admin" className="rounded-full bg-piklo-rose px-4 py-2 text-white transition hover:bg-piklo-rose-fonce">Se connecter</a>
+          <a href="/admin" className={signup ? 'rounded-full px-3 py-2 text-piklo-rose-fonce hover:underline' : 'rounded-full bg-piklo-rose px-4 py-2 text-white transition hover:bg-piklo-rose-fonce'}>Se connecter</a>
+          {signup && <a href="/admin/inscription" className="rounded-full bg-piklo-rose px-4 py-2 text-white transition hover:bg-piklo-rose-fonce">Créer mon compte</a>}
         </nav>
       </div>
     </header>
@@ -61,7 +67,7 @@ export default function Accueil() {
           assistants IA qui préparent les modifications : vous validez, c&apos;est en ligne.
         </p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <a href="/admin" className="inline-flex items-center rounded-full bg-piklo-rose px-6 py-3 font-semibold text-white shadow-lg shadow-pink-200 transition hover:bg-piklo-rose-fonce">Accéder à mon espace</a>
+          <a href={signup ? '/admin/inscription' : '/admin'} className="inline-flex items-center rounded-full bg-piklo-rose px-6 py-3 font-semibold text-white shadow-lg shadow-pink-200 transition hover:bg-piklo-rose-fonce">{signup ? 'Créer mon site' : 'Accéder à mon espace'}</a>
           <a href="#offre" className="inline-flex items-center rounded-full border border-piklo-rose bg-white px-6 py-3 font-semibold text-piklo-rose-fonce transition hover:bg-piklo-rose-pale">Découvrir l&apos;offre</a>
         </div>
       </div>
@@ -102,7 +108,7 @@ export default function Accueil() {
     <section className="mx-auto max-w-6xl px-4 py-20">
       <div className="rounded-3xl border-2 border-piklo-rose bg-white px-6 py-12 text-center sm:px-12">
         <h2 className={`${serif.className} text-2xl font-bold sm:text-3xl`}>Votre espace Piklo</h2>
-        <p className="mx-auto mt-2 max-w-lg text-neutral-600">Connexion avec votre compte Nexus, le même que pour le CRM.</p>
+        <p className="mx-auto mt-2 max-w-lg text-neutral-600">Un seul compte pour votre site, votre agenda et votre CRM.</p>
         <a href="/admin" className="mt-6 inline-flex items-center rounded-full bg-piklo-rose px-6 py-3 font-semibold text-white transition hover:bg-piklo-rose-fonce">Se connecter</a>
       </div>
     </section>
@@ -111,7 +117,6 @@ export default function Accueil() {
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-sm text-neutral-500">
         <Logo />
         <a href="/annuaire" className="hover:text-piklo-rose-fonce">Annuaire des commerces</a>
-        <a href="/ugm" className="hover:text-piklo-rose-fonce">En partenariat avec UGM Communication</a>
         <span>© {new Date().getFullYear()} Piklo</span>
       </div>
     </footer>

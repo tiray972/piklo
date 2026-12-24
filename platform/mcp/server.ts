@@ -26,6 +26,10 @@ import { REVIEW_SOURCES } from '../core/business';
 import { createInputFrom } from '../input';
 import { createProspectLandings } from '../prospect';
 import { ownerDenial } from '../core/billing';
+import { sharedWith, siteAccess, SHARE_PERMISSIONS } from '../core/access';
+import { openSale, setClientOffer } from '../core/sale';
+import { linkOrigin, offersOfAgency } from '../core/partner';
+import { OFFER_IDS, OFFERS, offerPrice } from '../core/offers';
 import type { Site } from '../core/types';
 
 type ToolResult = { content: Array<{ type: 'text'; text: string }>; isError?: boolean };
@@ -67,6 +71,10 @@ sont signalés comme tels. Démarchage type : « Voici le site que vous pourriez
 Beauté (presets « salon », « barbier », « institut ») : réservation dès l'accueil, carte des prestations, réalisations.
 Donne menu, hours, phone, whatsapp, reviews et photos quand tu les as : sans eux, la carte reste signalée comme un exemple
 et les horaires, avis et chiffres d'exemple sont retirés de la page.
+Vente (agence) : chaque démo porte la formule que le client paiera ; la réponse la donne dans « sale » (formule, prix, bouton
+de paiement). Annonce-la à l'utilisateur avec les liens ; set_client_offer la change. Les pages déjà passées chez un client
+restent accessibles par list_sites (champ client) : elles se modifient avec les droits que le client a donnés, jamais ses
+paiements, ses domaines ni ses accès.
 list_interests : qui a cliqué « Je veux ce site » sur une démo.
 Blog : enable_blog active le blog natif d'un site (et ajoute une page « blog » au brouillon s'il n'en a pas) ;
 save_article écrit un article en BROUILLON (texte simple : paragraphes séparés par une ligne vide, **gras**,
@@ -86,7 +94,15 @@ se modifie et se republie sans repayer. Seul le propriétaire de la page la modi
 sa place et n'invente aucun prix.
 Textes en français, concrets, sans promesse invérifiable ni mention « conseil en investissement ».`;
 
-export function buildMcpServer(operator: Operator, deps: McpDeps) {
+type Handler = (...a: unknown[]) => unknown;
+/** Parties réservées au client (siteAccess), par outil ; les autres outils touchent au brouillon. */
+const TOOL_AREA: Record<string, string> = { duplicate_site: '', enable_blog: 'modules', list_booking_services: 'agenda', get_domains: 'domains' };
+
+/**
+ * `delegated` : outils reconstruits pour UNE page d'un client, avec l'opérateur délégué rendu par `siteAccess` (espace du
+ * client, droits = rôle de l'agence ∩ permission donnée par le client).
+ */
+export function buildMcpServer(operator: Operator, deps: McpDeps, delegated?: Map<string, Handler>) {
   const server = new McpServer({ name: 'piklo', version: '0.8.0' }, { instructions: INSTRUCTIONS });
   const ws = operator.workspaceId;
   const selfServe = operator.tier === 'libre';
@@ -94,10 +110,19 @@ export function buildMcpServer(operator: Operator, deps: McpDeps) {
   const register = server.registerTool.bind(server) as (...a: unknown[]) => unknown;
   type ToolDef = { inputSchema?: unknown; annotations?: { readOnlyHint?: boolean } };
   (server as unknown as { registerTool: (name: unknown, def: ToolDef, handler: (...a: unknown[]) => unknown) => unknown }).registerTool = (name, def, handler) =>
-    register(name, def, async (...args: unknown[]) => {
+    delegated ? delegated.set(String(name), handler) : register(name, def, async (...args: unknown[]) => {
       const input = def.inputSchema ? args[0] as { siteId?: unknown } : undefined;
-      if (def.annotations?.readOnlyHint === false && typeof input?.siteId === 'string') {
-        const denial = ownerDenial(await deps.store.get<Site>('sites', input.siteId).catch(() => null), operator);
+      if (typeof input?.siteId === 'string') {
+        const target = await deps.store.get<Site>('sites', input.siteId).catch(() => null);
+        // Page d'un client de l'agence : mêmes contrôles que le back-office, relus à chaque appel.
+        if (target && target.workspaceId !== ws && operator.tier === 'agence' && name !== 'set_client_offer') {
+          const access = await siteAccess(deps.store, operator, input.siteId, def.annotations?.readOnlyHint === false ? 'edit' : 'read', TOOL_AREA[String(name)] ?? 'draft');
+          if (!access.ok) return failure(access.error);
+          const tools = new Map<string, Handler>();
+          buildMcpServer(access.operator, deps, tools);
+          return tools.get(String(name))!(...args);
+        }
+        const denial = def.annotations?.readOnlyHint === false ? ownerDenial(target, operator) : null;
         if (denial) return failure(denial);
       }
       return handler(...args);
@@ -111,6 +136,8 @@ export function buildMcpServer(operator: Operator, deps: McpDeps) {
     }
   };
   const origin = (deps.appOrigin || `https://${deps.baseHost}`).replace(/\/$/, '');
+  // Liens envoyés aux prospects et aux clients : adresse de l'agence (UGM) ; l'aperçu reste sur l'adresse connectée.
+  const publicOrigin = linkOrigin(ws, origin);
   const previewUrl = (siteId: string, path: string, sectionId?: string) => `${origin}/admin/sites/${siteId}/apercu/${path}${sectionId ? `#s=${sectionId}` : ''}`;
   const sectionOf = (content: { pages: Array<{ path: string; sections: Array<{ id: string; type: string; settings: Record<string, unknown>; style?: unknown }> }> }, path: string, id: string) =>
     content.pages.find((x) => x.path === path)?.sections.find((x) => x.id === id);
@@ -128,6 +155,16 @@ export function buildMcpServer(operator: Operator, deps: McpDeps) {
     : (v as z.ZodOptional<z.ZodTypeAny>).unwrap().nullable().optional()]));
   const styleInput = z.object(styleShape as z.ZodRawShape);
 
+  // Vente par l'agence : formule que le client paiera, bouton de paiement de la démo.
+  const offerIds = operator.tier === 'agence' ? offersOfAgency(ws) : [];
+  const offerDoc = `Formule que le client paiera : ${offerIds.map((id) => `${id} = ${OFFERS[id].label}, ${offerPrice(id)}`).join(' ; ')} ; choix_client = grille Piklo au choix du client`;
+  const offerParam = z.enum(['choix_client', ...OFFER_IDS] as [string, ...string[]]);
+  const offerOf = (v?: string) => (v === undefined ? undefined : v === 'choix_client' ? null : v);
+  const saleInput = {
+    offer: offerParam.optional().describe(`Agence, démo seulement. ${offerDoc}. Absent : pour UGM, landing (une page) ou vitrine (plusieurs pages)`),
+    onlinePayment: z.boolean().optional().describe('Agence, démo seulement : bouton « Mettre ce site en ligne » sur la démo. Absent : ouvert pour UGM si les vrais paiements sont branchés'),
+  };
+
   // ─── Lecture ──────────────────────────────────────────────────────────────
 
   server.registerTool('get_context', {
@@ -142,9 +179,17 @@ export function buildMcpServer(operator: Operator, deps: McpDeps) {
 
   server.registerTool('list_sites', {
     title: 'Lister les sites',
-    description: 'Sites du workspace : nom, adresse, état (démo, actif), version publiée, modifications non publiées.',
+    description: 'Sites du workspace : nom, adresse, état (démo, actif), version publiée, modifications non publiées. Agence : aussi les pages de ses clients (client = nom, access = droits donnés par le client, paid, offer).',
     annotations: READ,
-  }, () => run('read', () => listSites(deps.store, ws)));
+  }, () => run('read', async () => {
+    const own = await listSites(deps.store, ws);
+    if (operator.tier !== 'agence') return own;
+    const clients = (await sharedWith(deps.store, ws)).map(({ share, site }) => ({
+      siteId: site.siteId, name: site.draft.name, slug: site.slug, client: share.clientName ?? null, access: SHARE_PERMISSIONS[share.permission].label,
+      paid: Boolean(site.selfServe?.unlockedAt), offer: site.offer ?? null, ...(site.selfServe?.unlockedAt ? {} : { payUrl: `${publicOrigin}/admin/payer/${site.siteId}` }),
+    }));
+    return [...own, ...clients];
+  }));
 
   server.registerTool('get_site', {
     title: 'Lire un site',
@@ -166,14 +211,16 @@ export function buildMcpServer(operator: Operator, deps: McpDeps) {
       expiresInDays: z.number().int().min(1).max(90).optional().describe('Démo seulement'),
       accessCode: z.string().max(64).optional().describe('Démo seulement : code demandé pour ouvrir la page'),
       prospectRef: z.string().max(120).optional().describe('Démo seulement : e-mail ou référence CRM du prospect (privé, jamais affiché)'),
+      ...saleInput,
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-  }, (input) => run('edit', async () => {
+  }, ({ offer, onlinePayment, ...input }) => run('edit', async () => {
     const out = await createSite(deps.store, createInputFrom(input as Record<string, unknown>, operator, deps.baseHost));
     if (selfServe) return { ...out, url: null, private: true, previewUrl: previewUrl(out.siteId, ''), unlockUrl: `${origin}/admin/sites/${out.siteId}/publier` };
     // Démo : lien à envoyer au prospect, code d'accès inclus (les liens d'aperçu de l'admin ne s'ouvrent pas sans compte).
+    const sale = out.status === 'demo' && operator.tier === 'agence' && can(operator, 'publish') ? await openSale(deps.store, operator, out.siteId, { offer: offerOf(offer), onlinePayment }) : undefined;
     return out.status === 'demo'
-      ? { ...out, shareUrl: demoShareUrl(`${origin}/s/${out.slug}`, typeof input.accessCode === 'string' ? input.accessCode.trim() || null : null), note: 'Envoyer shareUrl au prospect ; previewUrl et les liens /admin sont réservés à l\'agence.' }
+      ? { ...out, ...(sale ? { sale } : {}), shareUrl: demoShareUrl(`${publicOrigin}/s/${out.slug}`, typeof input.accessCode === 'string' ? input.accessCode.trim() || null : null), note: 'Envoyer shareUrl au prospect ; previewUrl et les liens /admin sont réservés à l\'agence.' }
       : out;
   }));
 
@@ -327,7 +374,7 @@ export function buildMcpServer(operator: Operator, deps: McpDeps) {
     description: 'Démos du workspace avec leurs visites (nombre, première et dernière), les « Je veux ce site » et si le prospect est joignable. Les plus récemment ouvertes d\'abord.',
     inputSchema: {},
     annotations: READ,
-  }, () => run('read', async () => (await listDemoTracking(deps.store, ws)).map((d) => ({ ...d, liveUrl: `${origin}/s/${d.slug}` }))));
+  }, () => run('read', async () => (await listDemoTracking(deps.store, ws)).map((d) => ({ ...d, liveUrl: `${publicOrigin}/s/${d.slug}` }))));
 
   server.registerTool('get_domains', {
     title: 'Domaines du site',
@@ -493,7 +540,7 @@ export function buildMcpServer(operator: Operator, deps: McpDeps) {
     annotations: READ,
   }, ({ siteId: id, page: p, sectionId }) => run('read', async () => {
     const d = await getSiteDetail(deps.store, ws, id);
-    return { previewUrl: previewUrl(id, p, sectionId), liveUrl: `${origin}/s/${d.slug}${p ? `/${p}` : ''}`, url: d.url, unpublishedChanges: d.unpublishedChanges, publishedVersion: d.publishedVersion };
+    return { previewUrl: previewUrl(id, p, sectionId), liveUrl: `${publicOrigin}/s/${d.slug}${p ? `/${p}` : ''}`, url: d.url, unpublishedChanges: d.unpublishedChanges, publishedVersion: d.publishedVersion };
   }));
 
   // ─── Prospection ──────────────────────────────────────────────────────────
@@ -526,13 +573,23 @@ export function buildMcpServer(operator: Operator, deps: McpDeps) {
   server.registerTool('create_prospect_landings', {
     title: 'Landing pages de prospection',
     description: 'Crée 1 à 20 démos personnalisées (une par prospect), en ligne aussitôt (non indexées, formulaires simulés, bouton « Je veux ce site »). Renvoie liveUrl (/s/<slug>) et emailLine à coller dans l\'e-mail. publish=false : personnalisation laissée en brouillon.',
-    inputSchema: { prospects: z.array(prospect).min(1).max(20), publish: z.boolean().default(true) },
+    inputSchema: { prospects: z.array(prospect).min(1).max(20), publish: z.boolean().default(true), ...saleInput },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
-  }, ({ prospects, publish: pub }) => run('edit', async () => {
+  }, ({ prospects, publish: pub, offer, onlinePayment }) => run('edit', async () => {
     if (selfServe) throw new PermissionError('Prospection réservée à l\'agence.');
     return createProspectLandings(
-    { store: deps.store, operator, baseHost: deps.baseHost, appOrigin: deps.appOrigin || `https://${deps.baseHost}` }, prospects, { publish: pub },
+    { store: deps.store, operator, baseHost: deps.baseHost, appOrigin: deps.appOrigin || `https://${deps.baseHost}` }, prospects, { publish: pub, offer: offerOf(offer), onlinePayment },
     );
+  }));
+
+  server.registerTool('set_client_offer', {
+    title: 'Formule du client',
+    description: `Agence : fixe la formule que le client paiera, sur une démo ou sur la page d'un client pas encore payée (accès « Modifier et publier »). ${offerDoc}. Ne change jamais un abonnement déjà payé. Confirmer le prix avec l'utilisateur avant l'appel.`,
+    inputSchema: { siteId, offer: offerParam, onlinePayment: saleInput.onlinePayment },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, ({ siteId: id, offer, onlinePayment }) => run('publish', async () => {
+    const own = (await deps.store.get<Site>('sites', id))?.workspaceId === ws;
+    return own ? openSale(deps.store, operator, id, { offer: offerOf(offer), onlinePayment, keepPayment: onlinePayment === undefined }) : setClientOffer(deps.store, operator, id, offerOf(offer));
   }));
 
   server.registerTool('list_interests', {

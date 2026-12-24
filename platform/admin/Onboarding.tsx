@@ -30,7 +30,7 @@ function Steps({ step }: { step: number }) {
   return <ol className="mb-6 flex gap-2 text-sm">{names.map((n, i) => <li key={n} className={`flex-1 rounded-full px-3 py-1.5 text-center font-semibold ${i === step ? 'bg-ugm-nuit text-white' : i < step ? 'bg-neutral-200 text-neutral-700' : 'bg-neutral-100 text-neutral-400'}`}>{i + 1}. {n}</li>)}</ol>;
 }
 
-export function Onboarding({ presets, canCreate, domainReady, selfServe = false }: { presets: Array<{ id: string; label: string }>; canCreate: boolean; domainReady: boolean; selfServe?: boolean }) {
+export function Onboarding({ presets, canCreate, domainReady, linkOrigin = '', selfServe = false }: { presets: Array<{ id: string; label: string }>; canCreate: boolean; domainReady: boolean; linkOrigin?: string; selfServe?: boolean }) {
   const [step, setStep] = useState(0);
   const [form, setForm] = useState({ preset: '', shop:false, brief:'', generate:false, name: '', palette: 0, kind: 'site' as 'site' | 'demo', expiresInDays: 14, accessCode: '', prospectRef: '' });
   const [state, setState] = useState<{ busy: boolean; error: string; created: Created | null }>({ busy: false, error: '', created: null });
@@ -49,7 +49,7 @@ export function Onboarding({ presets, canCreate, domainReady, selfServe = false 
     </div>;
   }
   if (state.created) {
-    const live = `${window.location.origin}/s/${state.created.slug}`;
+    const live = `${linkOrigin || window.location.origin}/s/${state.created.slug}`;
     return <div className="space-y-4 rounded-2xl border border-green-300 bg-green-50 p-6">
       <p className="text-xl font-bold text-green-900">🎉 {form.name} est en ligne</p>
       <div className="space-y-1"><span className={label}>Adresse disponible tout de suite</span>

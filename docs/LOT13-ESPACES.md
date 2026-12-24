@@ -76,7 +76,7 @@ Règles :
 - Un agenda SimplyMeet relié à la démo appartient à l'agence. Depuis le 24/12/2026, le premier clic du client sur « Ouvrir mon
   agenda » recrée ces prestations dans son espace et relie son site (`platform/core/agenda.ts`).
 - Les liens d'invitation ne sont pas envoyés par Piklo : l'agence les copie ou ouvre un e-mail prérempli.
-- Le MCP de l'agence ne voit pas les pages de ses clients (comme au lot 12).
+- Le MCP de l'agence voit et modifie les pages de ses clients selon leurs droits depuis le 24/12/2026 ([fiche](features/marque-et-agence-ugm.md)).
 - Facturation par l'agence (forfait, crédits) : pas encore ; le client paie toujours.
 
 ## Temps 2 (Nexus Core)

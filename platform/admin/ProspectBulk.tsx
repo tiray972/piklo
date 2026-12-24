@@ -4,7 +4,7 @@
 import React, { useMemo, useState } from 'react';
 import { api, btnGhost, btnPrimary, CopyButton, Erreur, input, label } from './client';
 
-type Result = { company: string; ok: boolean; error?: string; liveUrl?: string; emailLine?: string; preset?: string; expiresAt?: string | null; published?: boolean; siteId?: string };
+type Result = { company: string; ok: boolean; error?: string; liveUrl?: string; emailLine?: string; preset?: string; expiresAt?: string | null; published?: boolean; siteId?: string; sale?: { label: string; price: string; onlinePayment: boolean; note?: string } };
 type Row = { company: string; preset?: string; city?: string; email?: string; contactName?: string; phone?: string; services?: string[]; menu?: { title: string; duration?: string; price?: string }[]; address?: string; instagram?: string };
 
 const EXEMPLE = 'Plomberie Durand ; plombier ; Bordeaux ; contact@plomberie-durand.fr ; Marc ; 05 56 00 00 00 ; Dépannage / Chauffe-eau / Salle de bain\nSalon Élise ; coiffure ; Lyon ; elise@salon-elise.fr ; Élise ; 06 00 00 00 00 ; Coupe (45 min, 45 €) / Balayage (2 h, 95 €) ; 3 rue Exemple, 69001 Lyon';
@@ -72,7 +72,7 @@ export function ProspectBulk({ canCreate }: { canCreate: boolean }) {
         {state.results.map((r, i) => <li key={i} className="flex flex-wrap items-center justify-between gap-3 p-4">
           <div className="min-w-0">
             <p className="font-semibold">{r.company || '(sans nom)'} {r.preset && <span className="text-xs font-normal text-neutral-500">· {r.preset}</span>}</p>
-            {r.ok ? <a className="block break-all text-sm text-ugm-violet hover:underline" href={r.liveUrl} target="_blank" rel="noreferrer">{r.liveUrl}</a> : <p className="text-sm text-red-700">{r.error}</p>}
+            {r.ok ? <a className="block break-all text-sm text-ugm-violet hover:underline" href={r.liveUrl} target="_blank" rel="noreferrer">{r.liveUrl}{r.sale && <span className="block text-xs text-neutral-600">{r.sale.label} : {r.sale.price}{r.sale.onlinePayment ? ' · paiement en ligne ouvert' : ''}{r.sale.note ? ` · ${r.sale.note}` : ''}</span>}</a> : <p className="text-sm text-red-700">{r.error}</p>}
           </div>
           {r.ok && <div className="flex gap-2"><CopyButton text={r.emailLine || ''}>Copier la phrase</CopyButton><a className={btnGhost} href={`/admin/sites/${r.siteId}`}>Retoucher</a></div>}
         </li>)}

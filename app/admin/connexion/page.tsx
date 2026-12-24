@@ -1,8 +1,11 @@
 import { redirect } from 'next/navigation';
-import { adminSession, safeNext, workspacesOf } from '@/platform/auth/session';
+import { adminSession, safeNext } from '@/platform/auth/session';
 import { AdminBar } from '@/platform/brand/Ugm';
 import { LoginForm, WorkspacePicker } from '@/platform/admin/client';
-import { selfServeOpen } from '@/platform/server';
+import { getStore, nexusConfig, selfServeOpen } from '@/platform/server';
+import { nexusWorkspaces } from '@/platform/auth/nexus';
+import { agenciesOfClient } from '@/platform/core/spaces';
+import { isUgm } from '@/platform/core/partner';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,12 +13,20 @@ export default async function Connexion(props: { searchParams: Promise<{ suite?:
   const next = safeNext((await props.searchParams).suite);
   const session = await adminSession();
   if (session.operator) redirect(next);
-  const workspaces = session.token ? await workspacesOf(session.token) : null;
-  return <><AdminBar /><main className="mx-auto max-w-sm space-y-6 px-4 py-16">
-    <div><h1 className="text-2xl font-bold text-ugm-nuit">Connexion</h1><p className="text-sm text-neutral-600">Avec votre compte Nexus (le même que le CRM).</p></div>
+  // null = session expirée ou refusée par Nexus ; [] = compte valide, sans espace sur Piklo.
+  const nexus = nexusConfig();
+  const workspaces = session.token && nexus ? await nexusWorkspaces(session.token, nexus) : null;
+  // Client d'UGM arrivé par « Payer et publier » : il voit la marque de son agence dès la connexion.
+  const siteId = /^\/admin\/(?:payer|sites)\/([A-Za-z0-9_-]{3,64})/.exec(next)?.[1];
+  const site = siteId ? await getStore().get<{ workspaceId: string }>('sites', siteId) : null;
+  const agency = site ? (await agenciesOfClient(getStore(), site.workspaceId)).find((l) => isUgm(l.agencyWorkspaceId))?.agencyWorkspaceId : null;
+  const open = await selfServeOpen();
+  return <><AdminBar agency={agency} /><main className="mx-auto max-w-sm space-y-6 px-4 py-16">
+    <div><h1 className="text-2xl font-bold text-ugm-nuit">Connexion</h1><p className="text-sm text-neutral-600">Le même compte que pour le CRM et SimplyMeet.</p></div>
     {!session.configured ? <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">Authentification non configurée : définir NEXUS_API_URL.</p>
       : workspaces && workspaces.length ? <WorkspacePicker workspaces={workspaces} next={next} />
+      : session.token ? <><p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">{workspaces ? 'Ce compte n\'a pas encore d\'espace sur Piklo. Utilisez le lien envoyé par votre agence, ou connectez-vous avec un autre compte.' : 'Votre session a expiré : reconnectez-vous.'}</p><LoginForm next={next} /></>
       : <LoginForm next={next} />}
-    {session.configured && !workspaces?.length && (await selfServeOpen()) && <p className="text-sm text-neutral-600">Pas encore de compte ? <a className="font-semibold text-ugm-violet underline" href="/admin/inscription">Créer ma landing page</a></p>}
+    {session.configured && !workspaces?.length && open && <p className="text-sm text-neutral-600">Pas encore de compte ? <a className="font-semibold text-ugm-violet underline" href="/admin/inscription">Créer mon compte</a></p>}
   </main></>;
 }

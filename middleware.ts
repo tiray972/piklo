@@ -1,7 +1,7 @@
 // Multi-sites : un hôte de l'application (back-office) passe normalement ; tout autre hôte est servi par le rendu
 // public des sites (/sites/<hôte>/…), qui répond 404 si l'hôte n'est rattaché à aucun site vérifié.
 import { NextResponse, type NextRequest } from 'next/server';
-import { appHosts, normalizeHost } from './platform/core/hosts';
+import { appHosts, isUgmHost, normalizeHost } from './platform/core/hosts';
 import { DEMO_CODE_MAX_AGE, demoCodeCookie } from './platform/core/demo-link';
 
 // Démo protégée ouverte par un lien « ?code=… » : le code est gardé dans un cookie de la démo (un par démo sous
@@ -22,6 +22,8 @@ export function middleware(request: NextRequest) {
   if (appHosts().has(host)) {
     // Le rendu public n'est pas accessible directement depuis l'application.
     if (pathname === '/sites' || pathname.startsWith('/sites/')) return new NextResponse('Not found', { status: 404 });
+    // Adresse d'UGM : son accueil, pas celui de Piklo.
+    if (pathname === '/' && isUgmHost(host)) { const url = request.nextUrl.clone(); url.pathname = '/ugm'; return NextResponse.rewrite(url); }
     const demo = /^\/s\/([^/]+)/.exec(pathname);
     if (demo) return keepDemoCode(request, NextResponse.next(), decodeURIComponent(demo[1]));
     return NextResponse.next();

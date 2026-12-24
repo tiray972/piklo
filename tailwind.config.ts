@@ -22,10 +22,10 @@ const config: Config = {
         sm: 'calc(var(--radius) - 4px)',
       },
       colors: {
-        // Charte UGM Communication (logo ugm : violet, vert, cyan ; texte bleu nuit).
+        // Couleurs de l'interface (globals.css) : celles de Piklo, ou la charte UGM (violet, vert, cyan, bleu nuit) sous data-marque="ugm".
         // Piklo : blanc et rose, comme les sites Gustave (rose #FF66B2, liens #CC528F).
         piklo: { rose: '#FF66B2', 'rose-fonce': '#CC528F', 'rose-pale': '#FFF0F7', encre: '#15131A' },
-        ugm: { violet: '#A449DC', 'violet-fonce': '#8A35C2', vert: '#96D900', cyan: '#00C5E6', nuit: '#182139', 'nuit-2': '#232E4D' },
+        ugm: { violet: 'rgb(var(--marque-violet) / <alpha-value>)', 'violet-fonce': 'rgb(var(--marque-violet-fonce) / <alpha-value>)', vert: 'rgb(var(--marque-vert) / <alpha-value>)', cyan: 'rgb(var(--marque-cyan) / <alpha-value>)', nuit: 'rgb(var(--marque-nuit) / <alpha-value>)', 'nuit-2': 'rgb(var(--marque-nuit-2) / <alpha-value>)' },
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
         card: {

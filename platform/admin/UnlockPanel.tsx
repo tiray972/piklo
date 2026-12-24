@@ -6,6 +6,7 @@ import { api, btnGhost, btnPrimary, CopyButton, Erreur } from './client';
 
 export interface BillingView {
   selfServe: boolean; owner: boolean; unlocked: boolean; unlockedAt: string | null; publishedVersion: number | null;
+  agencyOffer?: { name: string; price: string } | null;
   offer: { amount: number; currency: string; name: string; includes: string[]; price: string } | null;
   payments: { ready: boolean; test: boolean | null; missing: string[] };
   lastPageOrder: { id: string; status: string; error?: string } | null;
@@ -92,6 +93,8 @@ export function UnlockPanel({ siteId, initial, back, orderId }: { siteId: string
         : view.payments.ready ? <button className={btnPrimary} disabled={busy || pending && waited < 40} onClick={() => void pay()}>{busy ? 'Ouverture du paiement…' : `Payer ${view.offer.price} et publier`}</button>
         : <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">Le paiement n&apos;est pas encore ouvert sur Piklo : rien ne peut être débité pour le moment.</p>}
     </section>
+      : view.agencyOffer ? <section className="space-y-2 rounded-2xl border border-neutral-200 bg-white p-6"><h2 className="text-lg font-semibold text-ugm-nuit">{view.agencyOffer.name}</h2><p className="text-xl font-bold text-ugm-nuit">{view.agencyOffer.price}</p>
+        <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">Le paiement en ligne n&apos;est pas encore ouvert : rien ne peut être débité. Votre agence revient vers vous pour la mise en ligne.</p></section>
       : <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">Le tarif des pages n&apos;est pas encore fixé : le déblocage est fermé pour le moment, rien ne peut être débité. Votre brouillon reste enregistré.</p>}
     <a className={btnGhost} href={`/admin/sites/${siteId}/apercu/`} target="_blank" rel="noreferrer">Prévisualiser ma page ↗</a>
   </div>;

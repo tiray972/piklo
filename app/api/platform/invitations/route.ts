@@ -4,6 +4,8 @@
 // DELETE ?id=inv_… : annule une invitation en attente. Agence, propriétaire ou admin seulement.
 import { getStore, operatorFor, settingsNow } from '@/platform/server';
 import { cancelInvite, createInvite } from '@/platform/core/spaces';
+import { linkOrigin } from '@/platform/core/partner';
+import { requestOrigin } from '@/platform/auth/oauth';
 import { json, fail, denied } from '@/platform/http';
 
 export const dynamic = 'force-dynamic';
@@ -16,7 +18,7 @@ export async function POST(request: Request) {
     const out = await createInvite(getStore(), auth.operator, {
       kind: String(body.kind ?? ''), siteId: body.siteId ? String(body.siteId) : null, permission: String(body.permission ?? ''), email: body.email ? String(body.email) : null,
     }, (await settingsNow()).agencies);
-    return json({ url: new URL(out.path, request.url).toString(), invites: out.invites });
+    return json({ url: `${linkOrigin(auth.operator.workspaceId, requestOrigin(request))}${out.path}`, invites: out.invites });
   } catch (error) { return fail(error); }
 }
 

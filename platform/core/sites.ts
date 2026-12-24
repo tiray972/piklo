@@ -9,6 +9,7 @@ import { MODULES, SECTION_MODULE, validateModuleSettings, validateSection, type 
 import { validateStyle } from './style';
 import { PlatformError, SITE_COLLECTIONS, siteCol, type PlatformStore, type StoreReader, type StoreTx } from './store';
 import { isOffer } from './offers';
+import { demoOffer } from './partner';
 import type { Demo, DemoInterest, Domain, ModuleConfig, PageDef, PlatformEvent, Site, SiteContent } from './types';
 import type { Preset } from '../presets';
 
@@ -202,7 +203,7 @@ export async function getSiteDetail(reader: StoreReader, workspaceId: string, si
     modules: site.modules.map((m) => ({ id: m.id, enabled: m.enabled })),
     domains: domains.map((d) => ({ hostname: d.hostname, status: d.status, canonical: d.canonical })),
     prospectRef: demo?.prospectRef ?? null,
-    offer: site.offer ?? null,
+    offer: site.status === 'demo' ? demoOffer(site, site.workspaceId) : site.offer ?? null,
   };
 }
 
@@ -564,6 +565,8 @@ export interface PublicSite {
   version: number;
   /** Démo dont l'agence a ouvert le paiement en ligne : bouton « Mettre ce site en ligne » dans le bandeau. */
   activation?: boolean;
+  /** Démo : agence qui l'a préparée, affichée dans le bandeau. */
+  agencyName?: string;
 }
 
 /** Code d'accès d'une démo : 3 à 64 caractères imprimables, espaces de bord retirés. */
