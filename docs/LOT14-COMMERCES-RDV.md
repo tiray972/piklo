@@ -55,7 +55,7 @@ Code : `platform/core/agenda.ts`, `platform/admin/AgendaPanel.tsx`, `GET/POST /a
 
 ## Prospection
 
-Trois modèles prêts : `salon`, `barbier`, `institut`. L'import de prospects accepte la carte des prestations, les horaires, WhatsApp,
+Quatre modèles prêts : `salon`, `barbier`, `ongles` (nail artist, onglerie), `institut`. L'import de prospects accepte la carte des prestations, les horaires, WhatsApp,
 Instagram, la note publique avec son lien source, et des photos. N'utiliser que des photos fournies ou autorisées par l'entreprise.
 
 ## Vérifié

@@ -62,7 +62,7 @@ Pour ajouter une variante, mettre à jour le registre et les libellés, raccorde
 
 ## Fonctionnement
 
-- `middleware.ts` : hôte de l'application (`PLATFORM_APP_HOSTS`, `PIKLO_UGM_HOST`, + adresses `*.vercel.app`) → back-office et API ;
+- `middleware.ts` : hôte de l'application (adresses officielles de `platform/core/hosts.ts`, `PLATFORM_APP_HOSTS`, + adresses `*.vercel.app`) → back-office et API ;
   tout autre hôte → rendu public `/sites/<hôte>/…` (404 si l'hôte n'est rattaché à aucun site). Sur un site, seule
   les API `/api/platform/interest`, `/api/platform/lead`, `/api/platform/track` et `/api/platform/booking` sont ouvertes,
   ainsi que les images `/m/…`. Chaque site est aussi servi sur
@@ -89,11 +89,11 @@ Pour ajouter une variante, mettre à jour le registre et les libellés, raccorde
   (partagées serveur / navigateur). Détail : [docs/LOT9-EDITEUR.md](docs/LOT9-EDITEUR.md).
 - `platform/core/library.ts` : sections enregistrées du site (`lib_…` + version), instances liées, mises à jour
   dans le brouillon. Détail : [docs/LOT5-BUILDER.md](docs/LOT5-BUILDER.md).
-- `platform/presets` : 8 métiers (vitrine, salon, immobilier, restaurant, coach, artisan, santé, agence).
+- `platform/presets` : 11 métiers (vitrine, salon, barbier, ongles, institut, immobilier, restaurant, coach, artisan, santé, agence).
 - `platform/brand` : en-tête et couleurs du back-office, Piklo par défaut, UGM pour UGM et ses clients (`who.ts`) ; les classes `ugm-*`
   suivent la marque de la page (`globals.css`). L'accueil
   utilise la palette `piklo-*` (rose #FF66B2). Ni l'une ni l'autre ne s'applique aux sites des clients.
-- Domaines automatiques : `PIKLO_VERCEL_TOKEN` (jeton Vercel), `PIKLO_VERCEL_PROJECT` (défaut `e-com-maker`),
+- Domaines automatiques : `PIKLO_VERCEL_TOKEN` (jeton Vercel), `PIKLO_VERCEL_PROJECT` (défaut : `VERCEL_PROJECT_ID`, fourni par Vercel),
   `PIKLO_VERCEL_TEAM_ID` facultatif. Sans jeton, le domaine s'ajoute à la main dans Vercel.
 - Mode agence : `PIKLO_ALLOWED_WORKSPACES` = workspaces de la PLATEFORME (toujours agence, seuls à ouvrir
   `/admin/plateforme`) ; les autres agences sont validées dans les réglages.
@@ -124,7 +124,7 @@ Pour ajouter une variante, mettre à jour le registre et les libellés, raccorde
 |---|---|
 | `/annuaire` | Annuaire public des commerces (métier, ville, prestation) : sites réels inscrits dans leurs réglages, jamais une démo |
 | `/` | Accueil de Piklo (blanc et rose, titres serif, comme les sites Gustave) |
-| `/ugm` | Accueil d'UGM sur Piklo, servi à la racine de `PIKLO_UGM_HOST` ; ni lié depuis l'accueil de Piklo, ni indexé |
+| `/ugm` | Accueil d'UGM sur Piklo, servi à la racine de `sites.ugm-communication.com` ; ni lié depuis l'accueil de Piklo, ni indexé |
 | `/admin/plateforme` | Réglages Piklo (admins de la plateforme) : demandes de statut agence, agences, libre-service, tarif, marge ; état des secrets de Vercel |
 | `/admin/rejoindre/<jeton>` | Invitation d'une agence (14 jours, usage unique) : créer son compte ou se connecter, choisir son espace, accepter (transfert : la page passe chez le client) |
 | `/admin/payer/<siteId>` | Lien « Payer et publier » envoyé par l'agence : ouvre la page de paiement dans l'espace du propriétaire (rien n'est révélé à un autre compte) |

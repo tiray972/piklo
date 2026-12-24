@@ -121,8 +121,8 @@ export const PRESETS: Record<string, Preset> = {
 
   /** Même moteur, autre métier : aucune ligne de code dédiée, seulement des pages et des sections. */
   salon: beauty({
-    id: 'salon', version: 5, label: 'Salon de coiffure', theme: { primary: '#3d2a3a', accent: '#b8763e', headingFont: "'Didot', Georgia, serif", radius: 22 },
-    eyebrow: 'Salon de coiffure', subtitle: 'Coupes, couleurs et soins, dans un lieu calme.', image: img('photo-1560066984-138dadb4c035'),
+    id: 'salon', version: 6, label: 'Salon de coiffure', theme: { primary: '#3d2a3a', accent: '#b8763e', headingFont: "'Didot', Georgia, serif", radius: 22 },
+    eyebrow: 'Salon de coiffure', subtitle: 'Coupes, couleurs et soins, dans un lieu calme.', image: img('photo-1580618672591-eb180b1a973f'),
     motifs: ['Coupe', 'Couleur', 'Soin', 'Autre'],
     menu: [
       ['Coupe', 'Coupe et brushing', '45 min', '45 €', 'Diagnostic, shampoing, coupe et coiffage.'], ['Coupe', 'Coupe courte', '30 min', '28 €'], ['Coupe', 'Brushing', '30 min', '25 €'],
@@ -157,6 +157,20 @@ export const PRESETS: Record<string, Preset> = {
     ],
     photos: [['photo-1570172619644-dfd03ed5d881', 'Visage'], ['photo-1610992015732-2449b76344bc', 'Ongles'], ['photo-1604654894610-df63bc536371', 'Ongles'], ['photo-1519823551278-64ac92734fb1', 'Massage'], ['photo-1540555700478-4be289fbecef', 'Le lieu']],
     faq: [['Comment se préparer ?', 'Venez quelques minutes avant ; signalez-nous toute allergie ou grossesse.'], ['Peut-on offrir un soin ?', 'Oui, avec une carte cadeau du montant de votre choix.']],
+  }),
+
+  ongles: beauty({
+    id: 'ongles', version: 1, label: 'Onglerie, nail artist', theme: { primary: '#4a2437', accent: '#b8476f', background: '#fff9fa', headingFont: "'Didot', Georgia, serif", radius: 26 },
+    eyebrow: 'Nail artist', subtitle: 'Manucure, semi-permanent, gel et nail art, sur rendez-vous.', image: img('photo-1604902396830-aca29e19b067'),
+    motifs: ['Semi-permanent', 'Pose gel', 'Remplissage', 'Nail art', 'Autre'],
+    menu: [
+      ['Manucure', 'Manucure simple', '40 min', '30 €', 'Limage, cuticules et soin des mains.'], ['Manucure', 'Semi-permanent mains', '1 h', '38 €'],
+      ['Manucure', 'Semi-permanent pieds', '1 h', '42 €'], ['Gel', 'Pose gel, longueur naturelle', '1 h 30', '55 €'],
+      ['Gel', 'Extensions', '2 h', '70 €', 'Longueur et forme au choix.'], ['Gel', 'Remplissage', '1 h 15', '45 €'],
+      ['Nail art', 'Décor simple, par ongle', '10 min', '3 €'], ['Nail art', 'Décor complet', '30 min', '20 €'], ['Dépose', 'Dépose et soin', '30 min', '15 €'],
+    ],
+    photos: [['photo-1607779097040-26e80aa78e66', 'Semi-permanent'], ['photo-1612887390768-fb02affea7a6', 'Gel'], ['photo-1571290274554-6a2eaa771e5f', 'Nail art'], ['photo-1632345031435-8727f6897d53', 'Soin des mains'], ['photo-1610992015732-2449b76344bc', 'Naturel'], ['photo-1522337660859-02fbefca4702', 'Semi-permanent']],
+    faq: [['Combien de temps tient la pose ?', 'La tenue dépend de la technique et de vos habitudes : nous vous conseillons au premier rendez-vous.'], ['Puis-je venir avec un modèle ?', 'Oui, apportez une photo : nous vous disons ce qui est possible et le temps à prévoir.'], ['Faut-il prévoir une dépose ?', 'Précisez-le en réservant si vous portez déjà une pose, pour réserver le bon créneau.']],
   }),
 
   /** Pilote immobilier Gustave : catalogue de biens (module « biens »), demandes → CRM Nexus, blog. */

@@ -190,8 +190,8 @@ export async function removeDomain(store: PlatformStore, workspaceId: string, si
 /** Client de l'API Vercel (domaines du projet). null si le jeton n'est pas configuré. */
 export function vercelFromEnv(env: NodeJS.ProcessEnv = process.env, fetcher: typeof fetch = fetch): VercelDomains | null {
   const token = env.PIKLO_VERCEL_TOKEN;
-  const project = env.PIKLO_VERCEL_PROJECT || env.VERCEL_PROJECT_ID || 'e-com-maker';
-  if (!token) return null;
+  const project = env.PIKLO_VERCEL_PROJECT || env.VERCEL_PROJECT_ID;
+  if (!token || !project) return null;
   const team = env.PIKLO_VERCEL_TEAM_ID ? `?teamId=${encodeURIComponent(env.PIKLO_VERCEL_TEAM_ID)}` : '';
   const call = async (method: string, path: string, body?: unknown) => {
     const res = await fetcher(`https://api.vercel.com${path}${team}`, {

@@ -68,7 +68,7 @@ chiffre, d'avis ou de référence inventés présentés comme réels. L'e-mail d
 Agences immobilières (preset « immobilier ») : la démo contient accueil, biens, page « L'agence » (histoire, équipe,
 coordonnées, plan), page « Rendez-vous » (estimation, visite…), contact et blog ; les biens et les articles d'exemple
 sont signalés comme tels. Démarchage type : « Voici le site que vous pourriez avoir avec nous » + liveUrl.
-Beauté (presets « salon », « barbier », « institut ») : réservation dès l'accueil, carte des prestations, réalisations.
+Beauté (presets « salon », « barbier », « ongles » pour les nail artists, « institut ») : réservation dès l'accueil, carte des prestations, réalisations.
 Donne menu, hours, phone, whatsapp, reviews et photos quand tu les as : sans eux, la carte reste signalée comme un exemple
 et les horaires, avis et chiffres d'exemple sont retirés de la page.
 Vente (agence) : chaque démo porte la formule que le client paiera ; la réponse la donne dans « sale » (formule, prix, bouton

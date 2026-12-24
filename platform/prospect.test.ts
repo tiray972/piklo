@@ -12,7 +12,9 @@ describe('landing pages de prospection', () => {
     expect(resolvePreset('boulangerie')).toBe('restaurant');
     expect(resolvePreset('studio photo')).toBe('agence');
     expect(resolvePreset('Barber shop')).toBe('barbier');
-    expect(resolvePreset('onglerie')).toBe('institut');
+    for (const v of ['onglerie', 'Nail artist', 'nails', 'Prothésiste ongulaire', 'manucure', 'Beauté des ongles']) expect(resolvePreset(v), v).toBe('ongles');
+    for (const v of ['institut de beauté et ongles', 'esthéticienne', 'spa', 'extension de cils']) expect(resolvePreset(v), v).toBe('institut');
+    for (const v of ['coiffeuse à domicile', 'Hair stylist', 'tresses africaines']) expect(resolvePreset(v), v).toBe('salon');
     expect(resolvePreset('Coiffeuse à domicile')).toBe('salon');
     expect(resolvePreset('')).toBe('vitrine');
   });

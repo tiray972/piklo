@@ -10,14 +10,21 @@ export function normalizeHost(raw: string | null | undefined): string {
   return host;
 }
 
-/** Adresse d'UGM sur Piklo (`PIKLO_UGM_HOST`, ex. sites.ugm-communication.com) : la même application, aux couleurs d'UGM. */
-export const ugmHost = (raw: string | undefined = process.env.PIKLO_UGM_HOST) => normalizeHost(String(raw || '').replace(/^https?:\/\//i, '').replace(/\/.*$/, ''));
-export const isUgmHost = (host: string, raw: string | undefined = process.env.PIKLO_UGM_HOST) => Boolean(ugmHost(raw)) && normalizeHost(host) === ugmHost(raw);
+/**
+ * Adresses officielles, connues du code : renommer le projet dans Vercel ou oublier une variable ne doit jamais rendre
+ * l'application introuvable (24/12/2026). `PLATFORM_APP_HOSTS` en ajoute d'autres (futur domaine de Piklo).
+ */
+export const PIKLO_HOST = 'piklo-nexus.vercel.app';
+export const UGM_HOST = 'sites.ugm-communication.com';
+
+/** Adresse d'UGM : la même application, à ses couleurs. En production, UGM_HOST sauf si `PIKLO_UGM_HOST` en décide autrement. */
+export const ugmHost = (raw: string | undefined = process.env.PIKLO_UGM_HOST ?? (process.env.NODE_ENV === 'production' ? UGM_HOST : '')) => normalizeHost(String(raw || '').replace(/^https?:\/\//i, '').replace(/\/.*$/, ''));
+export const isUgmHost = (host: string, raw?: string) => Boolean(ugmHost(raw)) && normalizeHost(host) === ugmHost(raw);
 
 /** Hôtes de l'application elle-même (back-office, API) : jamais résolus vers un site client. */
-export function appHosts(env: string | undefined = process.env.PLATFORM_APP_HOSTS, vercel: Array<string | undefined> = [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL], ugm: string | undefined = process.env.PIKLO_UGM_HOST): Set<string> {
+export function appHosts(env: string | undefined = process.env.PLATFORM_APP_HOSTS, vercel: Array<string | undefined> = [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL], ugm?: string): Set<string> {
   // Adresses *.vercel.app du déploiement (aperçus compris) : toujours l'application, jamais un site client.
-  const list = [...(env || 'localhost:3000').split(','), ...vercel.filter((h): h is string => Boolean(h) && /\.vercel\.app$/.test(String(h))), ugmHost(ugm)].map(normalizeHost).filter(Boolean);
+  const list = [...(env || 'localhost:3000').split(','), ...vercel.filter((h): h is string => Boolean(h) && /\.vercel\.app$/.test(String(h))), ugmHost(ugm), PIKLO_HOST, UGM_HOST].map(normalizeHost).filter(Boolean);
   return new Set(list);
 }
 

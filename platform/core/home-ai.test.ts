@@ -28,7 +28,7 @@ describe('Accueil IA en libre-service',()=>{
     expect(updated.draft.pages.filter(p=>p.path)).toEqual(site.draft.pages.filter(p=>p.path));
     const page=updated.draft.pages.find(p=>!p.path)!;
     expect(page.description).toEqual(answer.description);
-    expect(page.sections.map(s=>s.type)).toEqual(expect.arrayContaining([id==='salon'||id==='barbier'||id==='institut'?'hero-booking':'hero','text-object','services','faq']));
+    expect(page.sections.map(s=>s.type)).toEqual(expect.arrayContaining([id==='salon'||id==='barbier'||id==='institut'||id==='ongles'?'hero-booking':'hero','text-object','services','faq']));
     expect(JSON.stringify(page)).not.toContain('example.test');
     expect(JSON.stringify(page)).not.toContain('<script');
     expect(writer).toHaveBeenCalledTimes(1);

@@ -72,8 +72,10 @@ export interface ProspectResult {
 const KEYWORDS: Array<[string, RegExp]> = [
   ['immobilier', /immo|agence immobili|transaction|gestion locative/],
   ['barbier', /\bbarb(ier|er)/],
-  ['salon', /coiff/],
-  ['institut', /esth[eé]ti|beaut|ongl|\bspa\b|institut|massage|maquill|[eé]pil|\bcils?\b|manucure/],
+  ['salon', /coiff|\bhair|coloriste|tress(e|age)/],
+  ['institut', /institut|esth[eé]ti|\bspa\b|massage|[eé]pil/],
+  ['ongles', /ong(l|ul)|\bnails?\b|manucur|semi.?permanent/],
+  ['institut', /beaut|maquill|\bcils?\b/],
   ['restaurant', /resto|restau|caf[eé]|bar\b|traiteur|boulang|p[aâ]tiss|pizz|brasserie|food|cuisine/],
   ['artisan', /plomb|[eé]lectric|btp|b[aâ]ti|r[eé]nov|menuis|peint|chauff|ma[cç]on|couvr|serrur|artisan|d[eé]pann|carrel|paysag|clim/],
   ['sante', /sant[eé]|m[eé]dec|kin[eé]|dent|ost[eé]o|infirm|psy|cabinet|v[eé]t[eé]rin|di[eé]t|sage-femme|orthophon|podo/],

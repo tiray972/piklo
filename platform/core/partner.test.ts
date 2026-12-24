@@ -3,6 +3,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { NextRequest } from 'next/server';
+import { middleware } from '../../middleware';
 import { buildMcpServer } from '../mcp/server';
 import { memoryStore, type PlatformStore } from './store';
 import { createSite, getSiteDetail, setSiteOffer } from './sites';
@@ -60,6 +62,28 @@ describe('marque et adresse', () => {
   it('UGM n\'est proposée qu\'à un client déjà relié', () => {
     expect(visibleAgencies(AGENCIES).map((a) => a.workspaceId)).toEqual(['ws_autre']);
     expect(visibleAgencies(AGENCIES, ['ws_ugm']).map((a) => a.workspaceId)).toEqual(['ws_ugm', 'ws_autre']);
+  });
+});
+
+describe('adresses officielles (24/12/2026 : projet Vercel renommé, application introuvable)', () => {
+  const at = (url: string) => middleware(new NextRequest(url, { headers: { host: new URL(url).host } }));
+  beforeEach(() => { delete process.env.PIKLO_UGM_HOST; vi.stubEnv('NODE_ENV', 'production'); vi.stubEnv('PLATFORM_APP_HOSTS', 'une-ancienne-adresse.vercel.app'); });
+  it('Piklo et UGM répondent sans aucune variable ; l\'ancienne adresse n\'est plus dans le code', () => {
+    for (const h of ['piklo-nexus.vercel.app', 'sites.ugm-communication.com']) expect(appHosts().has(h), h).toBe(true);
+    expect(linkOrigin('ws_ugm', 'https://piklo-nexus.vercel.app')).toBe('https://sites.ugm-communication.com');
+    expect(linkOrigin('ws_autre', 'https://piklo-nexus.vercel.app')).toBe('https://piklo-nexus.vercel.app');
+  });
+  it('l\'adresse d\'UGM ouvre son accueil, sans /ugm dans l\'adresse', () => {
+    expect(at('https://sites.ugm-communication.com/').headers.get('x-middleware-rewrite')).toBe('https://sites.ugm-communication.com/ugm');
+    expect(at('https://sites.ugm-communication.com/ugm').headers.get('location')).toBe('https://sites.ugm-communication.com/');
+    expect(at('https://sites.ugm-communication.com/s/nails-lea').headers.get('x-middleware-next')).toBe('1');
+    expect(at('https://piklo-nexus.vercel.app/').headers.get('x-middleware-next')).toBe('1');
+    expect(at('https://piklo-nexus.vercel.app/ugm').headers.get('x-middleware-next')).toBe('1');
+  });
+  it('le domaine d\'un client sert son site à la racine, sans /s/', () => {
+    expect(at('https://www.nails-lea.fr/').headers.get('x-middleware-rewrite')).toBe('https://www.nails-lea.fr/sites/www.nails-lea.fr');
+    expect(at('https://www.nails-lea.fr/contact').headers.get('x-middleware-rewrite')).toBe('https://www.nails-lea.fr/sites/www.nails-lea.fr/contact');
+    expect(at('https://www.nails-lea.fr/api/mcp').status).toBe(404);
   });
 });
 
@@ -167,6 +191,30 @@ describe('pages des clients dans le MCP', () => {
     expect((await lune('list_sites')).data).toEqual([]);
     await expect(setClientOffer(store, CLIENT, id, 'site')).rejects.toThrow(/réservée aux agences/);
     expect((await (await mcp(store, CLIENT))('set_client_offer', { siteId: id, offer: 'site' })).error).toBeTruthy();
+  });
+  it('aucun outil n\'atteint la page d\'un autre espace (tous les outils passés en revue)', async () => {
+    const store = memoryStore();
+    const id = await demo(store), before = JSON.stringify(await store.get('sites', id));
+    for (const who of [LUNE, CLIENT]) {
+      const server = buildMcpServer(who, { store, baseHost: 'piklo.test', appOrigin: 'https://app.piklo.test' });
+      const [a, b] = InMemoryTransport.createLinkedPair();
+      const client = new Client({ name: 'test', version: '1' });
+      await Promise.all([server.connect(a), client.connect(b)]);
+      const sample: Record<string, unknown> = { page: '', path: 'x', sectionId: 'hero', type: 'cta', settings: {}, position: 0, name: 'Copie', title: 'Titre', limit: 5, property: { title: 'Bien', transaction: 'sale', price: 1000 }, propertyId: 'bien_1', articleId: 'art_1', status: 'draft', style: {}, libraryId: 'lib_1', mode: 'copy', offer: 'site', blocks: [{ kind: 'texte', text: 'x' }], body: 'Un texte assez long pour être accepté par l\'outil.', accent: '#aa0000' };
+      let seen = 0;
+      for (const t of (await client.listTools()).tools) {
+        const props = (t.inputSchema.properties ?? {}) as Record<string, { enum?: unknown[] }>;
+        if (!props.siteId) continue;
+        const args = Object.fromEntries(Object.keys(props).filter((k) => k in sample || props[k].enum).map((k) => [k, props[k].enum ? props[k].enum![0] : sample[k]]));
+        const r = await client.callTool({ name: t.name, arguments: { ...args, siteId: id } }) as { isError?: boolean; content: Array<{ text: string }> };
+        expect(r.isError, `${t.name} (${who.workspaceId})`).toBe(true);
+        expect(r.content[0].text, t.name).not.toContain('Salon Iris');
+        expect(r.content[0].text, t.name).toMatch(/introuvable|autre workspace|réservée aux agences/); // refus d'accès, pas saisie invalide
+        seen++;
+      }
+      expect(seen).toBeGreaterThan(20);
+    }
+    expect(JSON.stringify(await store.get('sites', id))).toBe(before);
   });
   it('create_prospect_landings annonce la formule et donne un lien sur l\'adresse d\'UGM', async () => {
     const call = await mcp(memoryStore(), UGM);

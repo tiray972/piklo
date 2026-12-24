@@ -23,7 +23,7 @@ brouillon identique au site public après publication. Constructeur par sections
 **Douce** → Sur mobile : Colonnes **1** → « Brouillon enregistré, pas encore en ligne » → **Publier**.
 Facultatif : « Enregistrer dans la bibliothèque » → nom « Services premium ».
 
-**Claude** (connecteur `https://e-com-maker.vercel.app/api/mcp`) : « Sur la page d'accueil de Studio Nova, mets les
+**Claude** (connecteur `https://piklo-nexus.vercel.app/api/mcp`) : « Sur la page d'accueil de Studio Nova, mets les
 cartes en trois colonnes sur ordinateur et une sur mobile, adoucis les angles et ajoute une ombre légère. » →
 `list_sections` / `get_site` → `update_section_style { columns: 3, mobile: { columns: 1 }, corners: "arrondi",
 shadow: "douce" }` → diff + lien d'aperçu → `publish_site` seulement après accord.

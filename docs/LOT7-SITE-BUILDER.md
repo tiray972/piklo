@@ -26,8 +26,8 @@ maintenant la création de clé et l'entrée des demandes.
 ## À poser de ton côté
 
 1. **Domaines automatiques** : créer un jeton Vercel (vercel.com → Account Settings → Tokens, portée
-   `tiray972s-projects`) et l'ajouter aux variables du projet `e-com-maker` sous `PIKLO_VERCEL_TOKEN`. Facultatif :
-   `PIKLO_VERCEL_PROJECT` (défaut `e-com-maker`) et `PIKLO_VERCEL_TEAM_ID`. Sans jeton, tout fonctionne, mais
+   `tiray972s-projects`) et l'ajouter aux variables du projet Vercel de Piklo sous `PIKLO_VERCEL_TOKEN`. Facultatif :
+   `PIKLO_VERCEL_PROJECT` (défaut : `VERCEL_PROJECT_ID`, fourni par Vercel) et `PIKLO_VERCEL_TEAM_ID`. Sans jeton, tout fonctionne, mais
    l'ajout dans Vercel reste manuel.
 2. **CRM en un clic** : il faut être admin ou owner du workspace dans Nexus.
 

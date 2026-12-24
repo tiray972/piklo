@@ -159,7 +159,7 @@ back-office : **Réglages Piklo** (`/admin/plateforme`), réservé aux admins et
    « Ouvrir l'inscription aux clients » quand Stripe est prêt.
 2. **Stripe (mode test)** :
    - `PIKLO_STRIPE_SECRET_KEY=sk_test_…` ;
-   - webhook Stripe → `https://e-com-maker.vercel.app/api/platform/billing/webhook`, avec les événements
+   - webhook Stripe → `https://piklo-nexus.vercel.app/api/platform/billing/webhook`, avec les événements
      `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`
      et `checkout.session.expired` ;
    - son secret dans `PIKLO_STRIPE_WEBHOOK_SECRET`.
@@ -169,7 +169,7 @@ back-office : **Réglages Piklo** (`/admin/plateforme`), réservé aux admins et
 4. **Domaines connectés automatiquement** : `PIKLO_VERCEL_TOKEN` (PIK-08). Sans lui, le client voit « l'équipe Piklo
    active le domaine » et UGM doit l'ajouter à la main dans Vercel.
 5. **Sous-domaines** : domaine joker (PIK-03), puis `PIKLO_SUBDOMAINS=1`. En attendant, le lien public est
-   `https://e-com-maker.vercel.app/s/<slug>`.
+   `https://piklo-nexus.vercel.app/s/<slug>`.
 6. **Achat de domaines (fermé)**. Pour l'ouvrir :
    1. un moyen de paiement sur l'équipe Vercel ;
    2. `PIKLO_VERCEL_TOKEN` avec droit d'achat ;

@@ -13,7 +13,7 @@
 
 ## Utilisation depuis Claude ou ChatGPT
 
-Connecteur MCP : `https://e-com-maker.vercel.app/api/mcp` (autorisation OAuth sur `/admin/oauth/authorize`, révocable
+Connecteur MCP : `https://piklo-nexus.vercel.app/api/mcp` (autorisation OAuth sur `/admin/oauth/authorize`, révocable
 dans `/admin`). Exemple de demande : « Crée des landings pour ces 10 prospects (liste), accroche adaptée à chacun,
 puis donne-moi le tableau entreprise / lien / phrase d'e-mail. »
 

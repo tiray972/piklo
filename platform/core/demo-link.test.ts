@@ -55,8 +55,8 @@ describe('lien de démo', () => {
   });
 
   it('lien direct et message prêt à envoyer', () => {
-    expect(demoShareUrl('https://e-com-maker.vercel.app/s/agence-durand', 'A b&c')).toBe('https://e-com-maker.vercel.app/s/agence-durand?code=A+b%26c');
-    expect(demoShareUrl('https://e-com-maker.vercel.app/s/agence-durand', null)).toBe('https://e-com-maker.vercel.app/s/agence-durand');
+    expect(demoShareUrl('https://piklo-nexus.vercel.app/s/agence-durand', 'A b&c')).toBe('https://piklo-nexus.vercel.app/s/agence-durand?code=A+b%26c');
+    expect(demoShareUrl('https://piklo-nexus.vercel.app/s/agence-durand', null)).toBe('https://piklo-nexus.vercel.app/s/agence-durand');
     const msg = demoShareMessage({ name: 'Agence Durand', url: 'https://x.test/s/a', code: 'K9', expiresAt: '2026-12-31T10:00:00Z' });
     expect(msg).toContain('https://x.test/s/a?code=K9');
     expect(msg).toContain("code d'accès : K9");

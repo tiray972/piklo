@@ -23,7 +23,13 @@ export function middleware(request: NextRequest) {
     // Le rendu public n'est pas accessible directement depuis l'application.
     if (pathname === '/sites' || pathname.startsWith('/sites/')) return new NextResponse('Not found', { status: 404 });
     // Adresse d'UGM : son accueil, pas celui de Piklo.
-    if (pathname === '/' && isUgmHost(host)) { const url = request.nextUrl.clone(); url.pathname = '/ugm'; return NextResponse.rewrite(url); }
+    if (isUgmHost(host) && (pathname === '/' || pathname === '/ugm')) {
+      const url = request.nextUrl.clone();
+      if (pathname === '/') { url.pathname = '/ugm'; return NextResponse.rewrite(url); }
+      // Une seule adresse, sans /ugm ; hôte demandé, pas celui du serveur derrière le proxy.
+      const proto = (request.headers.get('x-forwarded-proto') || url.protocol).split(',')[0].replace(':', '');
+      return NextResponse.redirect(`${proto}://${host}/${url.search}`);
+    }
     const demo = /^\/s\/([^/]+)/.exec(pathname);
     if (demo) return keepDemoCode(request, NextResponse.next(), decodeURIComponent(demo[1]));
     return NextResponse.next();

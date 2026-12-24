@@ -1,7 +1,7 @@
 # Déploiement Vercel et domaine des sites
 
-Le projet Vercel `e-com-maker` est relié au dépôt `tiray972/piklo`. Le back-office est servi sur
-`https://e-com-maker.vercel.app/admin/connexion` lorsque Vercel déploie le lot 2 depuis `main`.
+Le projet Vercel de Piklo est relié au dépôt `tiray972/piklo`. Le back-office est servi sur
+`https://piklo-nexus.vercel.app/admin/connexion` lorsque Vercel déploie le lot 2 depuis `main`.
 Les variables `PLATFORM_STORE=firestore` et `NEXUS_API_URL` sont configurées pour la production.
 
 ## Un seul dépôt, un seul projet Vercel

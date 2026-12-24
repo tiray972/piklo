@@ -3,7 +3,7 @@
 État au 5 décembre 2026. L'existant est décrit dans le [README](README.md) et les comptes rendus `docs/LOT*.md`.
 Statuts : proposé → accepté → en cours → à vérifier → terminé, ou différé avec motif.
 
-## Fait (en production sur https://e-com-maker.vercel.app)
+## Fait (en production sur https://piklo-nexus.vercel.app)
 
 | Lot | Contenu | Preuve |
 |---|---|---|
@@ -26,7 +26,7 @@ Inventaire complet des fonctions manquantes, offre UGM et ordre des lots 7 à 9 
 |---|---|---|---|
 | PIK-01 | Connexion de l'utilisateur UGM sur `/admin` en production (workspace autorisé) | à vérifier | Test réservé à l'utilisateur (mot de passe Nexus) |
 | PIK-02 | Première landing de démarchage réelle en production (agence immobilière) puis envoi | proposé | Recette dans `docs/LOT6-BLOG-RDV-AGENCE.md` |
-| PIK-03 | Domaine de la plateforme (au lieu de `e-com-maker.vercel.app` et `/s/<slug>`) | en cours | 24/12/2026 : sous-domaine d'UGM prêt dans le code (`PIKLO_UGM_HOST`), à créer dans Vercel et chez OVH ; domaine propre à Piklo plus tard. Les domaines des clients sont faits (lot 7) |
+| PIK-03 | Adresses de la plateforme | à vérifier | 24/12/2026 : `piklo-nexus.vercel.app` (Piklo) et `sites.ugm-communication.com` (UGM), connues du code (`platform/core/hosts.ts`) ; l'ancienne adresse Vercel est abandonnée. Domaine propre à Piklo plus tard : l'ajouter dans Vercel et dans `PLATFORM_APP_HOSTS`. Le domaine d'un client sert son site à la racine, sans `/s/` |
 | PIK-04 | Rendez-vous fermes : créneaux réels via SimplyMeet au lieu d'une demande à confirmer | terminé (lot 8) | 04/12/2026 ; `lot8.test.ts` |
 | PIK-05 | Images téléversées | terminé (lot 7) | 04/12/2026 ; base64 dans Firestore (650 Ko max) ; Firebase Storage si besoin plus tard |
 | PIK-07 | Archiver, restaurer et supprimer définitivement un site depuis le tableau de bord | terminé | 04/12/2026 ; tests `site-lifecycle.test.ts` ; en prod (`1c28083`) |

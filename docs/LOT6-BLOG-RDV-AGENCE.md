@@ -17,7 +17,7 @@ avoir avec nous », déjà en ligne, avec blog, page agence et prise de rendez-v
 
 ## Recette
 
-**Depuis Claude** (connecteur `https://e-com-maker.vercel.app/api/mcp`) :
+**Depuis Claude** (connecteur `https://piklo-nexus.vercel.app/api/mcp`) :
 « Prépare une landing pour l'agence X à Antibes (téléphone, adresse, photo de leur vitrine : <lien https>), avec la page
 agence et la prise de rendez-vous, puis écris un article “Vendre à Antibes : les étapes” sur son blog et publie-le. »
 → `create_prospect_landings` (preset « agence immobilière », heroImage, about) → `save_article` → `publish_article`

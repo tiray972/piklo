@@ -109,7 +109,7 @@ export function PlatformSettingsPanel({ initial, secrets: initialSecrets, myWork
 
     <section className="space-y-3 rounded-xl border border-neutral-200 bg-white p-5">
       <h2 className="text-lg font-semibold text-ugm-nuit">Secrets (restent dans Vercel)</h2>
-      <p className="text-sm text-neutral-600">Les clés ne vont jamais en base : elles se posent dans Vercel → e-com-maker → Settings → Environment Variables, puis un redéploiement. Leur valeur n&apos;est jamais affichée ici.</p>
+      <p className="text-sm text-neutral-600">Les clés ne vont jamais en base : elles se posent dans Vercel → projet de Piklo → Settings → Environment Variables, puis un redéploiement. Leur valeur n&apos;est jamais affichée ici.</p>
       <ul className="divide-y divide-neutral-100 rounded-lg border border-neutral-200">{secrets.map((s) => <li key={s.key} className="flex flex-wrap items-center gap-2 p-3 text-sm">
         <span aria-hidden>{s.ok ? '✅' : '⚪'}</span><strong>{s.label}</strong><code className="text-xs text-neutral-500">{s.key}</code><span className="ml-auto text-neutral-600">{s.detail}</span>
       </li>)}</ul>

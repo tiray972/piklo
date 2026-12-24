@@ -21,13 +21,19 @@ Un client venu par un lien d'UGM voit « UGM avec Piklo » et paie une offre UGM
 - **Écrans** : fiche d'une démo et page « Publier » d'un client → « Formule que le client paiera ».
 - **MCP** : `create_site`, `create_prospect_landings` (`offer`, `onlinePayment`), `set_client_offer`, `list_sites` (pages des clients).
 
-## Adresse d'UGM
+## Adresses
 
-`PIKLO_UGM_HOST` (ex. `sites.ugm-communication.com`) : même application, accueil d'UGM, et tous les liens envoyés par UGM (démos, invitations,
-« Payer et publier »). Vide : rien ne change, les liens gardent l'adresse en cours. Ajouter le domaine dans Vercel **avant** de poser la variable,
-sinon les liens envoyés ne s'ouvrent pas. Les anciens liens `e-com-maker.vercel.app` restent valables.
+| Adresse | Ce qu'elle ouvre |
+|---|---|
+| `piklo-nexus.vercel.app` | Piklo |
+| `sites.ugm-communication.com` | la même application aux couleurs d'UGM ; `/ugm` y renvoie à la racine |
+| domaine d'un client (`www.nails-lea.fr`) | son site, directement, sans `/s/…` ; ni back-office, ni mention de Piklo ou d'UGM |
 
-Le jour où Piklo a son domaine : l'ajouter dans Vercel et dans `PLATFORM_APP_HOSTS`. L'adresse d'UGM ne bouge pas.
+- Les deux premières sont dans le code (`platform/core/hosts.ts`) : aucune variable n'est nécessaire en production.
+- Tous les liens envoyés par UGM (démos, invitations, « Payer et publier ») partent sur son adresse. Sans domaine propre, un site reste sur `/s/<nom>`.
+- `PIKLO_UGM_HOST` remplace l'adresse d'UGM ; `PLATFORM_APP_HOSTS` ajoute une adresse (futur domaine de Piklo). L'ajouter dans Vercel **avant**.
+- L'ancienne adresse `*.vercel.app` du projet est abandonnée. Son nom peut être repris par n'importe qui : Nexus l'ignore même si une variable la
+  contient encore (`src/lib/piklo-origin.ts`). Un assistant IA relié à l'ancienne adresse doit être relié à la nouvelle.
 
 ## À savoir
 
@@ -37,6 +43,8 @@ Le jour où Piklo a son domaine : l'ajouter dans Vercel et dans `PLATFORM_APP_HO
 - Formule fixée par l'agence et paiement Nexus fermé : le prix s'affiche, rien ne peut être débité. L'ancien paiement unique n'est jamais proposé.
 - Bouton de paiement de la démo : ouvert d'office pour UGM seulement si les vrais paiements sont branchés (`PIKLO_NEXUS_PAYMENTS=1` et `PIKLO_LIVE=1`).
 - Retour de Stripe : sur l'adresse d'où le client est parti, gardée avec la commande. Reprendre la commande ailleurs rouvre le même paiement.
+- MCP : chaque connexion est liée à un seul espace, choisi à l'autorisation. Aucun outil n'atteint la page d'un autre espace (test qui passe tous
+  les outils en revue).
 - MCP de l'agence : pages des clients selon les droits qu'ils ont donnés ; jamais leurs paiements, domaines, clés ni la copie d'une page.
 - Une deuxième page créée par le client lui-même suit les formules Piklo, même s'il est client d'UGM.
 - Inscription refermée : un client qui a déjà une page garde son accès.

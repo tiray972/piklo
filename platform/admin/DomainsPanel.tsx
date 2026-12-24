@@ -49,7 +49,7 @@ export function DomainsPanel({ siteId, initial, canPublish, auto, selfServe = fa
     <h2 className="text-lg font-semibold text-ugm-nuit">Nom de domaine</h2>
     <p className="text-sm text-neutral-600">{selfServe ? 'Votre domaine' : 'Le domaine du client'} (acheté chez OVH, Gandi, IONOS…) affiche ce site, en HTTPS. Saisir <code>salon-iris.fr</code> ajoute <code>www.salon-iris.fr</code> (adresse principale) et le domaine nu, qui y redirige.</p>
     {!auto && selfServe && <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">La connexion automatique n&apos;est pas encore active : après votre ajout, l&apos;équipe Piklo active le domaine de son côté (délai possible). Votre adresse Piklo reste en ligne en attendant.</p>}
-    {!auto && !selfServe && <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">Ajout automatique sur Vercel non configuré (<code>PIKLO_VERCEL_TOKEN</code>) : ajoutez aussi le domaine dans Vercel → projet e-com-maker → Domains, puis « Vérifier ».</p>}
+    {!auto && !selfServe && <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">Ajout automatique sur Vercel non configuré (<code>PIKLO_VERCEL_TOKEN</code>) : ajoutez aussi le domaine dans Vercel → projet de Piklo → Domains, puis « Vérifier ».</p>}
     {msg && (msg.ok ? <p className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-800" role="status">{msg.text}</p> : <Erreur>{msg.text}</Erreur>)}
     <ul className="divide-y divide-neutral-100 rounded-lg border border-neutral-200">
       {domains.map((d) => <li key={d.hostname} className="space-y-2 p-3 text-sm">
