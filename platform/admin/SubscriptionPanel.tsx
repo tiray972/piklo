@@ -9,8 +9,8 @@ import React, { useEffect, useRef, useState } from 'react';
 
 export type PanelApi = <T>(path: string, init?: { method?: string; body?: unknown }) => Promise<T>;
 type Key = 'crm' | 'booking' | 'newsletter' | 'site_builder';
-interface ModuleRight { key: Key; name: string; label: string; reason: string; state: string; enabled: boolean; covered: boolean; until: string | null; monthly: number | null; actions: string[] }
-interface Subscription { id: string; status: string; monthly: number; currency: string; interval: string; until: string | null; cancelAtPeriodEnd: boolean; workspace: boolean; modules: { key: Key; name: string; endsAt: string | null }[] }
+interface ModuleRight { key: Key; name: string; label: string; reason: string; state: string; enabled: boolean; covered: boolean; until: string | null; monthly: number | null; trialDays?: number | null; trialEnd?: string | null; actions: string[] }
+interface Subscription { id: string; status: string; monthly: number; currency: string; interval: string; until: string | null; cancelAtPeriodEnd: boolean; workspace: boolean; trialEnd?: string | null; alsoInSite?: string[]; modules: { key: Key; name: string; endsAt: string | null }[] }
 interface Pack { id: string; name: string; monthly: number; setup: number | null; modules: Key[]; choice: { count: number; from: Key[] } | null }
 interface Overview {
   workspace: { id: string; name: string }; payer: boolean; protected: boolean; salesOpen: boolean; sites: number; hasPayments: boolean; currency: string; interval: string;
@@ -18,7 +18,7 @@ interface Overview {
 }
 interface Quote {
   id: string; fingerprint: string; name: string | null; lines: { kind: string; ref: string; name: string; amount: number; recurring: boolean; covered?: boolean }[];
-  dueNow: number; recurring: number; currentRecurring: number; newRecurring: number; currency: string; interval: string; terms: string; state?: string; workspaceId?: string | null;
+  dueNow: number; trial?: { days: number; endsAt: string } | null; recurring: number; currentRecurring: number; newRecurring: number; currency: string; interval: string; terms: string; state?: string; workspaceId?: string | null;
 }
 interface Invoice { id: string; number: string | null; date: string; total: number; currency: string; status: string; url: string | null }
 
@@ -124,7 +124,7 @@ function Panel({ api, workspaceId, links = {}, accent, onChanged, hideTitle }: S
         if (!on) return;
         if (q?.state === 'paid') {
           kept.back = null;
-          say({ ok: true, text: q.name ? `L'espace « ${q.name} » est créé. Vous pouvez le choisir dans la liste de vos espaces.` : 'Paiement confirmé. Vos applications sont ouvertes.' });
+          say({ ok: true, text: q.name ? `L'espace « ${q.name} » est créé. Vous pouvez le choisir dans la liste de vos espaces.` : q.trial ? `Votre essai a commencé. Rien n'est prélevé avant le ${day(q.trial.endsAt)}.` : 'Paiement confirmé. Vos applications sont ouvertes.' });
           const next = await fetchRights(api, workspaceId).catch(() => null);
           if (on && next) setData(next);
           onChanged?.();
@@ -165,7 +165,7 @@ function Panel({ api, workspaceId, links = {}, accent, onChanged, hideTitle }: S
   const manage = (s: Subscription, action: 'end' | 'resume', module?: Key) => run(`${s.id}:${module ?? ''}`, async (id, still) => {
     const next = await api<Overview>('/api/billing/subscription', { method: 'POST', body: { workspaceId: id, subscriptionId: s.id, action, ...(module && { module }) } });
     if (still()) { setData(next); setAsking(null); }
-    return action === 'end' ? 'C\'est noté. L\'accès reste ouvert jusqu\'à la fin de la période payée.' : 'L\'abonnement continue.';
+    return action === 'end' && s.trialEnd ? 'C\'est noté. Rien ne sera prélevé, et l\'accès reste ouvert jusqu\'à la fin de l\'essai.' : action === 'end' ? 'C\'est noté. L\'accès reste ouvert jusqu\'à la fin de la période payée.' : 'L\'abonnement continue.';
   });
 
   const quoteBox = (at: string) => quote?.at === at && (
@@ -173,14 +173,14 @@ function Panel({ api, workspaceId, links = {}, accent, onChanged, hideTitle }: S
       <dl className="nx-sum">
         {quote.value.lines.map((l) => <div key={`${l.kind}${l.ref}`}><dt>{l.name}{l.recurring ? '' : ' (une seule fois)'}</dt><dd>{l.covered || !l.amount ? 'Compris' : money(l.amount, quote.value.currency)}</dd></div>)}
         <div className="nx-total"><dt>À payer maintenant</dt><dd>{money(quote.value.dueNow, quote.value.currency)}</dd></div>
-        <div><dt>Ensuite</dt><dd>{money(quote.value.recurring, quote.value.currency)} {per(quote.value.interval)}</dd></div>
+        <div><dt>{quote.value.trial ? `À partir du ${day(quote.value.trial.endsAt)}` : 'Ensuite'}</dt><dd>{money(quote.value.recurring, quote.value.currency)} {per(quote.value.interval)}</dd></div>
         {quote.value.currentRecurring > 0 && <div><dt>Nouveau total pour cet espace</dt><dd>{money(quote.value.newRecurring, quote.value.currency)} {per(quote.value.interval)}</dd></div>}
       </dl>
       <p className="nx-soft">{quote.value.terms}</p>
-      <div className="nx-acts"><button type="button" className="nx-btn" data-main="true" disabled={busy !== null} onClick={() => confirm(quote.value)}>{busy === 'confirm' ? 'Ouverture du paiement…' : 'Confirmer et payer'}</button><button type="button" className="nx-btn" disabled={busy !== null} onClick={() => setQuote(null)}>Annuler</button></div>
+      <div className="nx-acts"><button type="button" className="nx-btn" data-main="true" disabled={busy !== null} onClick={() => confirm(quote.value)}>{busy === 'confirm' ? 'Ouverture du paiement…' : quote.value.trial ? `Commencer l'essai de ${quote.value.trial.days} jours` : 'Confirmer et payer'}</button><button type="button" className="nx-btn" disabled={busy !== null} onClick={() => setQuote(null)}>Annuler</button></div>
     </div>
   );
-  const totals = ['month', 'year'].map((i) => { const due = data?.subscriptions.filter((s) => !s.cancelAtPeriodEnd && (s.interval === 'year' ? 'year' : 'month') === i) ?? []; return { i, sum: due.reduce((t, s) => t + s.monthly, 0), currency: due[0]?.currency ?? 'eur' }; }).filter((t) => t.sum > 0);
+  const totals = ['month', 'year'].map((i) => { const due = data?.subscriptions.filter((s) => !s.cancelAtPeriodEnd && !s.trialEnd && (s.interval === 'year' ? 'year' : 'month') === i) ?? []; return { i, sum: due.reduce((t, s) => t + s.monthly, 0), currency: due[0]?.currency ?? 'eur' }; }).filter((t) => t.sum > 0);
 
   return (
     <section className="nx-sub" style={accent ? ({ '--nx-accent': accent } as React.CSSProperties) : undefined} aria-busy={!data && !message}>
@@ -189,7 +189,7 @@ function Panel({ api, workspaceId, links = {}, accent, onChanged, hideTitle }: S
         {!hideTitle && <h2>Abonnement et modules</h2>}
         {data && <p className="nx-soft">Espace « {data.workspace.name || 'sans nom'} ». {data.protected && !data.subscriptions.length
           ? 'Cet espace garde ses accès actuels, sans paiement.'
-          : data.payer ? (totals.length ? `Vous payez ${totals.map((t) => `${money(t.sum, t.currency)} ${per(t.i)}`).join(' et ')} pour cet espace.` : data.sites ? 'L\'abonnement de votre site se gère dans Piklo.' : 'Vous ne payez rien pour cet espace.')
+          : data.payer ? (totals.length ? `Vous payez ${totals.map((t) => `${money(t.sum, t.currency)} ${per(t.i)}`).join(' et ')} pour cet espace.` : data.subscriptions.some((s) => s.trialEnd) ? 'Essai en cours : rien n\'est prélevé pour le moment.' : data.sites ? 'L\'abonnement de votre site se gère dans Piklo.' : 'Vous ne payez rien pour cet espace.')
             : 'L\'abonnement est géré par une autre personne de l\'équipe.'}</p>}
       </header>
       {message && <p className="nx-msg" data-ok={message.ok} role={message.ok ? 'status' : 'alert'}>{message.text}</p>}
@@ -202,11 +202,11 @@ function Panel({ api, workspaceId, links = {}, accent, onChanged, hideTitle }: S
           <li key={m.key} className="nx-row">
             <div className="nx-head">
               <div className="nx-main"><p><span className="nx-name">{m.name}</span><span className="nx-tag" data-on={m.enabled}>{m.label}</span></p>
-                <p className="nx-soft">{m.reason}{m.monthly !== null && ` ${money(m.monthly, data.currency)} ${per(data.interval)}.`}{m.until && ` Accès ouvert jusqu'au ${day(m.until)}, sauf si vous reprenez l'abonnement.`}</p></div>
+                <p className="nx-soft">{m.reason}{m.trialEnd && !m.until && ` Premier paiement le ${day(m.trialEnd)}.`}{m.monthly !== null && ` ${money(m.monthly, data.currency)} ${per(data.interval)}.`}{m.until && ` Accès ouvert jusqu'au ${day(m.until)}, sauf si vous reprenez l'abonnement.`}</p></div>
               <div className="nx-acts">
                 {can('open') && links[m.key] && <a className="nx-btn" href={links[m.key]} target="_blank" rel="noreferrer">Ouvrir</a>}
                 {can('enable') && <button type="button" className="nx-btn" disabled={busy !== null} onClick={() => toggle(m, true)}>{wait ? 'Activation…' : 'Activer'}</button>}
-                {can('buy') && quote?.at !== m.key && <button type="button" className="nx-btn" data-main="true" disabled={busy !== null} onClick={() => ask(m.key, { modules: [m.key] })}>{wait ? 'Calcul…' : 'Voir le nouveau total'}</button>}
+                {can('buy') && quote?.at !== m.key && <button type="button" className="nx-btn" data-main="true" disabled={busy !== null} onClick={() => ask(m.key, { modules: [m.key] })}>{wait ? 'Calcul…' : m.trialDays ? `Essayer ${m.trialDays} jours` : 'Voir le nouveau total'}</button>}
                 {can('request') && <button type="button" className="nx-btn" disabled={busy !== null} onClick={() => run(m.key, async (id) => { const r = await api<{ already: boolean }>('/api/billing/requests', { method: 'POST', body: { workspaceId: id, module: m.key } }); return r.already ? 'Votre demande a déjà été envoyée aujourd\'hui.' : 'Votre demande est envoyée à la personne responsable.'; })}>{wait ? 'Envoi…' : 'Demander l\'accès'}</button>}
                 {can('see_formulas') && links.site_builder && <a className="nx-btn" href={links.site_builder} target="_blank" rel="noreferrer">Voir les formules</a>}
                 {can('disable') && asking !== m.key && <button type="button" className="nx-link" disabled={busy !== null} onClick={() => setAsking(m.key)}>Désactiver</button>}
@@ -229,9 +229,10 @@ function Panel({ api, workspaceId, links = {}, accent, onChanged, hideTitle }: S
       {data && data.subscriptions.length > 0 && <div><h3>Ce que vous payez</h3><ul className="nx-list" style={{ marginTop: 8 }}>{data.subscriptions.map((s) => (
         <li key={s.id} className="nx-row">
           <div className="nx-head"><div className="nx-main"><p className="nx-name">{[...(s.workspace ? ['Espace supplémentaire'] : []), ...s.modules.map((m) => m.name)].join(', ')} : {money(s.monthly, s.currency)} {per(s.interval)}</p>
-            <p className="nx-soft">{s.cancelAtPeriodEnd ? `S'arrête le ${day(s.until)}. Les données sont conservées.` : s.status === 'past_due' ? 'Le dernier paiement a été refusé. Mettez votre carte à jour pour garder l\'accès.' : `Prochain paiement le ${day(s.until)}.`}</p></div>
+            <p className="nx-soft">{s.cancelAtPeriodEnd ? `S'arrête le ${day(s.until)}. Les données sont conservées.` : s.status === 'past_due' ? 'Le dernier paiement a été refusé. Mettez votre carte à jour pour garder l\'accès.' : s.trialEnd ? `Essai gratuit. Premier paiement le ${day(s.trialEnd)}.` : `Prochain paiement le ${day(s.until)}.`}</p></div>
             {s.cancelAtPeriodEnd ? <button type="button" className="nx-btn" disabled={busy !== null} onClick={() => manage(s, 'resume')}>Reprendre</button> : <button type="button" className="nx-link" disabled={busy !== null} onClick={() => setAsking(s.id)}>Arrêter</button>}</div>
-          {asking === s.id && <div className="nx-box"><p>L&apos;accès reste ouvert jusqu&apos;au {day(s.until)}, puis {s.workspace ? 'les applications de cet espace se ferment' : 'se ferme'}. Aucune donnée n&apos;est supprimée.</p><div className="nx-acts"><button type="button" className="nx-btn" disabled={busy !== null} onClick={() => manage(s, 'end')}>Arrêter l&apos;abonnement</button><button type="button" className="nx-btn" onClick={() => setAsking(null)}>Garder</button></div></div>}
+          {!!s.alsoInSite?.length && <p className="nx-soft" style={{ marginTop: 8 }}><strong>Déjà compris dans la formule de votre site : {s.alsoInSite.join(', ')}.</strong> Vous pouvez arrêter ce paiement sans perdre l&apos;accès.</p>}
+          {asking === s.id && <div className="nx-box"><p>L&apos;accès reste ouvert jusqu&apos;au {day(s.until)}, puis {s.workspace ? 'les applications de cet espace se ferment' : 'se ferme'}. {s.trialEnd ? 'Rien ne sera prélevé. ' : ''}Aucune donnée n&apos;est supprimée.</p><div className="nx-acts"><button type="button" className="nx-btn" disabled={busy !== null} onClick={() => manage(s, 'end')}>Arrêter l&apos;abonnement</button><button type="button" className="nx-btn" onClick={() => setAsking(null)}>Garder</button></div></div>}
           {!s.cancelAtPeriodEnd && (s.modules.length > 1 || s.modules.some((m) => m.endsAt)) && <ul style={{ marginTop: 8 }}>{s.modules.map((m) => <li key={m.key} className="nx-head"><span>{m.name}{m.endsAt && `, jusqu'au ${day(m.endsAt)}`}</span>{m.endsAt ? <button type="button" className="nx-link" disabled={busy !== null} onClick={() => manage(s, 'resume', m.key)}>Garder {m.name}</button> : !(s.workspace && m.key === 'crm') && <button type="button" className="nx-link" disabled={busy !== null} onClick={() => manage(s, 'end', m.key)}>Retirer à la fin de la période</button>}</li>)}</ul>}
         </li>))}</ul></div>}
 
