@@ -19,9 +19,10 @@ avec `PIKLO_LIVE=1` : `docs/PIKLO-NEXUS-STUDIO.md`). Payables en ligne aujourd'h
 landing UGM et le site vitrine UGM (catalogue `platform/core/offers.ts`, identique à nexus-core). Le reste : sur devis. Vérifier que la formule est ouverte et ses fonctions actives avant
 de proposer un paiement. Pas de visuels IA, de relecture humaine ni de résultat commercial promis.
 
-### Applications comprises (proposition du 24/12/2026, à valider)
+### Applications comprises (24/12/2026)
 
-Agenda en ligne dans toutes les offres payables en ligne ; CRM à partir de Piklo Site + IA ; newsletters avec Piklo Studio.
+Agenda en ligne dans toutes les offres payables en ligne ; CRM à partir de Piklo Site + IA ; newsletters avec Piklo Studio
+(confirmé le 24/12/2026).
 À trancher : l'agenda est aussi vendu plus bas en option « réservation intégrée » (99 € + 9 €/mois).
 
 ## UGM Communication (prestations gérées)
