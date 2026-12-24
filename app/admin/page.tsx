@@ -11,6 +11,7 @@ import { listGrants } from '@/platform/auth/oauth';
 import { sharedWith, SHARE_PERMISSIONS } from '@/platform/core/access';
 import { AdminBar } from '@/platform/brand/Ugm';
 import { canEditSettings } from '@/platform/core/settings';
+import { AgendaPanel } from '@/platform/admin/AgendaPanel';
 import { AiConnect, AssistantsList, CopyButton, LogoutButton, SiteActions, WorkspacePicker, btnGhost, btnPrimary } from '@/platform/admin/client';
 
 export const dynamic = 'force-dynamic';
@@ -39,6 +40,8 @@ export default async function Admin() {
   ]);
   const statusOf = (s: (typeof sites)[number]) => s.selfServe ? (s.selfServe.unlocked ? 'En ligne (payée)' : 'Brouillon privé') : STATUS[s.status];
   const locked = (s: (typeof sites)[number]) => Boolean(s.selfServe && !s.selfServe.unlocked);
+  // Client : ses rendez-vous dès l'accueil, à partir de sa première page en ligne (l'agenda est commun à son espace).
+  const agendaSite = selfServe ? sites.find((s) => s.selfServe?.unlocked && s.status === 'active') : undefined;
   return <><AdminBar><span className="hidden text-white/70 sm:inline">{op.workspaceName || op.workspaceId} · {op.name}</span>{canEditSettings(op) && <a className="rounded-md px-2 py-1 text-white/80 hover:bg-white/10 hover:text-white" href="/admin/plateforme">Réglages Piklo</a>}<a className="rounded-md px-2 py-1 text-white/80 hover:bg-white/10 hover:text-white" href="/admin/connexion?suite=/admin">Changer de workspace</a><LogoutButton /></AdminBar>
   <main className="mx-auto max-w-6xl space-y-8 px-4 py-8">
     <h1 className="text-2xl font-bold text-ugm-nuit">Tableau de bord</h1>
@@ -56,6 +59,8 @@ export default async function Admin() {
         </div>}
       </div>
     </section>
+
+    {agendaSite && <AgendaPanel siteId={agendaSite.siteId} title="Mes rendez-vous" />}
 
     <section className="space-y-3">
       <h2 className="text-lg font-semibold">{selfServe ? 'Mes pages' : 'Sites'} ({sites.length})</h2>

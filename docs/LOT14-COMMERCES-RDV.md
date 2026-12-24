@@ -29,6 +29,21 @@ le site qui vérifie le paiement avant de confirmer. Règles et limites : fiche 
 Il faut la même clé `PIKLO_BRIDGE_SECRET` (32 caractères au moins) dans Piklo et dans Nexus. Sans elle, une prestation payante
 renvoie vers la page SimplyMeet : la réservation reste possible.
 
+## « Mon agenda » : l'espace du client après paiement
+
+Le client paie, sa page est en ligne, et « Mes rendez-vous » apparaît sur son tableau de bord :
+
+- **Ouvrir mon agenda** : SimplyMeet s'ouvre déjà connecté. Au premier clic, les prestations de la démo sont recréées dans son
+  espace et le site en ligne pointe vers elles, sans publier le reste du brouillon. Il lui reste à indiquer ses horaires.
+- **Relier Google Agenda** : écran de Google, puis retour dans Piklo.
+- Ses cinq prochains rendez-vous confirmés.
+
+L'agence invitée n'y a pas accès, même avec le droit de publier. L'agenda s'ouvre si la formule le comprend : `modules` dans
+`platform/core/offers.ts`, identique à Nexus (`docs/features/modules-abonnement.md`). Les prestations recréées partagent un seul
+agenda : deux rendez-vous ne se chevauchent pas ; à séparer dans SimplyMeet s'il y a plusieurs personnes.
+
+Code : `platform/core/agenda.ts`, `platform/admin/AgendaPanel.tsx`, `GET/POST /api/platform/sites/<id>/agenda`.
+
 ## Annuaire des commerces (`/annuaire`)
 
 - Recherche par nom ou prestation, métier et ville ; la réservation se fait sur le site du commerce.

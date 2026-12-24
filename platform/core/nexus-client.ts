@@ -43,6 +43,7 @@ export interface AutomationDef { name: string; isActive: boolean; trigger: { typ
 export async function ensureAutomations(deps: NexusDeps, workspaceId: string, defs: AutomationDef[]) {
   const list = await nexusRequest<{ data?: { id: string; name: string }[] }>(deps, workspaceId, '/api/automations');
   if (list.status === 403) throw new PlatformError('FORBIDDEN', 'Il faut être administrateur de ce workspace dans le CRM pour créer les automatisations');
+  if (list.status === 423) throw new PlatformError('FORBIDDEN', 'Le CRM n\'est pas compris dans votre formule : les demandes restent dans « Demandes reçues ».');
   if (!list.ok) throw new PlatformError('CONFLICT', `Lecture des automatisations impossible (${list.status}${reason(list.data)})`);
   const existing = new Map(((list.data?.data as { id: string; name: string }[]) || []).map((a) => [a.name, a.id]));
   const out: { name: string; id: string; created: boolean; isActive: boolean }[] = [];

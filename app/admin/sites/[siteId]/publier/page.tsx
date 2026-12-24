@@ -10,6 +10,7 @@ import { billingStatus } from '@/platform/core/billing';
 import { getSiteDetail } from '@/platform/core/sites';
 import { PlatformError } from '@/platform/core/store';
 import { AdminBar } from '@/platform/brand/Ugm';
+import { AgendaPanel } from '@/platform/admin/AgendaPanel';
 import { UnlockPanel } from '@/platform/admin/UnlockPanel';
 import { CopyButton, btnGhost } from '@/platform/admin/client';
 
@@ -43,6 +44,7 @@ export default async function Publier(props: { params: Promise<{ siteId: string 
       <div className="flex flex-wrap gap-2"><CopyButton text={`${origin}/admin/payer/${siteId}`}>Copier le lien « Payer et publier »</CopyButton>
         <a className={btnGhost} href={`mailto:?subject=${encodeURIComponent(`Votre page « ${detail.name} » est prête`)}&body=${encodeURIComponent(`Bonjour, votre page « ${detail.name} » est prête. Ce lien affiche le prix et vous permet de la publier :\n\n${origin}/admin/payer/${siteId}`)}`}>Envoyer par e-mail</a></div>
     </section>}
+    {status.unlocked && status.owner && <AgendaPanel siteId={siteId} title="Votre agenda est prêt" />}
     {enabled()&&status.owner&&(!status.lastPageOrder||['canceled','failed','expired'].includes(status.lastPageOrder.status))&&<StudioPanel billing id={siteId}/>}
     {(!enabled()||status.lastPageOrder?.status==='open'||status.unlocked)&&<UnlockPanel siteId={siteId} initial={JSON.parse(JSON.stringify(status))} back={back} orderId={q.commande && /^ord_[a-f0-9]{16}$/.test(q.commande) ? q.commande : null} />}
   </main></>;

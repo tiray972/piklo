@@ -4,6 +4,8 @@
 // POST /api/auth/register (libre-service : nouvel utilisateur fictif + son workspace),
 // POST /api/workspace/api-keys (« Relier au CRM »), POST /api/inbound/leads (demandes des sites), automatisations
 // (GET/POST /api/automations), réservations SimplyMeet (services, créneaux fictifs des 5 prochains jours, réservation).
+// « Mon agenda » : module Réservations fermé pour un nouveau compte, GET /__payer-abonnement?ws=<id> l'ouvre (comme le
+// paiement) ; entrée directe dans SimplyMeet (/api/auth/handoff, FAUX_SIMPLYMEET_URL) et état Google Agenda fictif.
 // GET /__recus : ce que le faux CRM a reçu (demandes, automatisations, réservations) pour les vérifications.
 // Comptes fictifs : admin@exemple.invalid / lecteur@exemple.invalid, mot de passe « motdepasse-local ».
 // Usage : node scripts/dev/faux-nexus.mjs [port=4555] puis NEXUS_API_URL=http://127.0.0.1:4555
@@ -19,6 +21,7 @@ const USERS = {
 };
 const WS = { ws_ugm_demo: 'UGM (démo)', ws_gustave_pilote: 'Gustave pilote' };
 const KEYS = new Set();
+const FERMES = new Set(), CODES = new Map(), CRENEAUX = [];
 const RECUS = { leads: [], automations: [], reservations: [] };
 // Paiements fictifs : session → { reservationId, slotId, back, paid }. La « page de paiement » est servie ici, sans Stripe.
 const SESSIONS = {};
@@ -43,7 +46,9 @@ function slotsOf(serviceId) {
 const byToken = (req) => Object.entries(USERS).find(([, u]) => req.headers.authorization === `Bearer ${jwt(u.id)}`);
 
 http.createServer((req, res) => {
-  const send = (status, body) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
+  const cors = { 'Access-Control-Allow-Origin': req.headers.origin || '*', 'Access-Control-Allow-Headers': 'content-type, authorization, x-workspace-id, x-app-id', 'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS' };
+  if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
+  const send = (status, body) => { res.writeHead(status, { 'Content-Type': 'application/json', ...cors }); res.end(JSON.stringify(body)); };
   let body = '';
   req.on('data', (c) => { body += c; });
   req.on('end', () => {
@@ -52,7 +57,7 @@ http.createServer((req, res) => {
       const u = USERS[String(email).toLowerCase()];
       return u && password === (u.password ?? 'motdepasse-local') ? send(200, { success: true, data: { accessToken: jwt(u.id), user: { id: u.id, email, name: u.name } } }) : send(401, { success: false, message: 'Invalid credentials' });
     }
-    // Création de compte (libre-service) : utilisateur fictif + workspace propre, comme Nexus (module CRM par défaut).
+    // Création de compte (libre-service) : utilisateur fictif + workspace propre, comme Nexus (aucun module avant l'abonnement).
     if (req.method === 'POST' && req.url === '/api/auth/register') {
       const { email, password, name } = JSON.parse(body || '{}');
       const key = String(email || '').toLowerCase();
@@ -62,6 +67,7 @@ http.createServer((req, res) => {
       const wsId = `ws_client_${n}`;
       USERS[key] = { id: `u_client_${n}`, name, roles: { [wsId]: 'owner' }, password };
       WS[wsId] = `Espace de ${name}`;
+      FERMES.add(wsId);
       return send(201, { success: true, status: 'NEW_USER', data: { accessToken: jwt(USERS[key].id), user: { id: USERS[key].id, email: key, name } } });
     }
     // Réception d'une demande d'un site (clé d'entrée créée par « Relier au CRM ») : contact fictif.
@@ -110,6 +116,12 @@ http.createServer((req, res) => {
       const x = SESSIONS[q.get('sessionId')];
       return x ? send(200, { success: true, data: { confirmed: x.paid, paymentStatus: x.paid ? 'paid' : 'unpaid', reservationStatus: x.paid ? 'confirmed' : 'pending_payment', reservationId: x.reservationId } }) : send(404, { success: false });
     }
+    if (req.method === 'GET' && path === '/__payer-abonnement') { FERMES.delete(q.get('ws')); return send(200, { ouvert: q.get('ws') }); }
+    if (req.method === 'POST' && path === '/api/auth/handoff/exchange') {
+      const { code } = JSON.parse(body || '{}'), h = CODES.get(code);
+      CODES.delete(code);
+      return h ? send(200, { success: true, data: { accessToken: jwt(h.uid), workspaceId: h.ws } }) : send(401, { success: false, message: 'Ce lien a expiré ou a déjà servi. Rouvrez votre agenda depuis votre site.' });
+    }
     const found = byToken(req);
     if (!found) return send(401, { success: false, message: 'Unauthorized' });
     const [email, u] = found;
@@ -127,6 +139,21 @@ http.createServer((req, res) => {
       RECUS.automations.push(a);
       return send(201, { success: true, data: { id: a.id } });
     }
+    const ws = req.headers['x-workspace-id'];
+    if (path.startsWith('/api/booking/') && FERMES.has(ws)) return send(423, { success: false, message: 'Module "booking" is disabled for this workspace' });
+    if (req.method === 'GET' && path === '/api/booking/services') return send(200, { success: true, data: SERVICES.filter((x) => x.workspaceId === ws) });
+    if (req.method === 'POST' && path === '/api/booking/slots/batch') { CRENEAUX.push(JSON.parse(body)); return send(201, { success: true, data: { slotsCreated: 1 } }); }
+    if (req.method === 'GET' && path === '/api/booking/reservations') return send(200, { success: true, data: RECUS.reservations.flatMap((r) => { const v = SERVICES.find((x) => x.id === r.serviceId && x.workspaceId === ws); const at = /_(\d{4}-\d\d-\d\d)_(\d+)$/.exec(r.slotId || ''); return v && at ? [{ id: r.reservationId, serviceId: v.id, status: 'confirmed', startTime: `${at[1]}T${at[2].padStart(2, '0')}:00:00.000Z`, customer: { name: r.clientName || 'Client fictif' } }] : []; }) });
+    if (path === '/api/integrations/google/status') return send(200, { connected: false });
+    if (req.method === 'POST' && path === '/api/integrations/google/auth') return send(200, { success: true, data: { url: `https://accounts.google.com/o/oauth2/v2/auth?fictif=${encodeURIComponent(JSON.parse(body).returnTo)}` } });
+    if (req.method === 'POST' && path === '/api/auth/handoff') {
+      if (FERMES.has(JSON.parse(body).workspaceId)) return send(402, { success: false, code: 'MODULE_NOT_INCLUDED' });
+      const code = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url');
+      CODES.set(code, { uid: u.id, ws: JSON.parse(body).workspaceId });
+      return send(200, { success: true, data: { url: `${process.env.FAUX_SIMPLYMEET_URL || 'https://simplymeet.exemple.test'}/#entree=${code}` } });
+    }
+    if (path === '/api/workspaces/active') return send(200, { success: true });
+    if (path.startsWith('/api/connect/')) return send(200, { success: true, data: { configured: false } });
     if (req.method === 'POST' && path === '/api/booking/services') {
       if (!admin) return send(403, { success: false, error: 'Booking module access denied' });
       const r = JSON.parse(body || '{}');
@@ -139,7 +166,7 @@ http.createServer((req, res) => {
       // Comme Nexus : un workspace refusé → repli sur le premier workspace de l'utilisateur
       const asked = req.headers['x-workspace-id'];
       const wsId = u.roles[asked] ? asked : Object.keys(u.roles)[0];
-      return send(200, { success: true, data: { user: { id: u.id, email, name: u.name }, workspace: { id: wsId, name: WS[wsId] }, currentUser: { role: u.roles[wsId], appAccess: {} } } });
+      return send(200, { success: true, data: { user: { id: u.id, email, name: u.name }, workspace: { id: wsId, name: WS[wsId], modules: { booking: { enabled: !FERMES.has(wsId) } } }, currentUser: { role: u.roles[wsId], appAccess: { booking: !FERMES.has(wsId) } } } });
     }
     send(404, { success: false });
   });

@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { api, btnPrimary, btnGhost, input } from './client';
 import type { Membership, Sale, Product } from '../core/studio';
-import { OFFERS, offerPrice, type Offer } from '../core/offers';
+import { OFFERS, offerModules, offerPrice, type Offer } from '../core/offers';
 import type { Editorial } from '../core/editorial';
 type State = {
   payments: boolean;
@@ -132,7 +132,7 @@ export function StudioPanel({ id, billing = false }: { id: string; billing?: boo
                   <b>{OFFERS[key].label}</b>
                   <span className="my-2 block text-xl">{offerPrice(key)}</span>
                   {OFFERS[key].detail}
-                  <br />
+                  <span className="mt-2 block text-neutral-600">Applications comprises : {offerModules(key)}</span>
                   {state.live ? 'Payer et publier →' : 'Tester le paiement →'}
                 </button>
               ))}

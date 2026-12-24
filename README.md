@@ -153,6 +153,7 @@ Pour ajouter une variante, mettre à jour le registre et les libellés, raccorde
 | `GET/POST …/leads` (`{leadId}` ou `{all:true}`) | Demandes du site, renvoi au CRM |
 | `GET/POST/DELETE …/media` (`{data, name, width, height}`, `?id=`) | Images du site |
 | `GET/POST …/properties`, `GET/PUT/POST …/properties/<id>` (`{status}`) | Biens du site (POST statut : capacité « publish ») |
+| `GET/POST …/agenda` (`{action: ouvrir\|google}`) | « Mon agenda » du client : état, entrée directe dans SimplyMeet, liaison Google Agenda (propriétaire du site seulement) |
 | `GET …/booking-services` | Services SimplyMeet actifs du workspace (choix de l'agenda d'une section rendez-vous) |
 | `GET/POST …/pack` (`{welcomeEmail, booking}`) | Pack métier : connexion CRM, automatisations du site, agenda SimplyMeet (admin Nexus) |
 | `GET/POST/DELETE /api/platform/prospects/suivi` | Suivi des landings : état, démos suivies ; relier au CRM et installer les automatisations de relance |
