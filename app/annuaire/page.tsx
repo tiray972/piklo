@@ -1,11 +1,10 @@
 // Annuaire public des commerces : recherche par métier, ville ou prestation, puis réservation sur le site du commerce.
 // Sites réels inscrits par leur propriétaire seulement (platform/core/directory.ts).
 import type { Metadata } from 'next';
-import { Fraunces } from 'next/font/google';
+import { serif } from '@/platform/brand/serif';
 import { getStore, sitesBaseHost } from '@/platform/server';
 import { cityKey, directoryCards, DIRECTORY_CATEGORIES, filterCards, type DirectoryCard } from '@/platform/core/directory';
 
-const serif = Fraunces({ subsets: ['latin'], weight: ['600', '700'], display: 'swap' });
 export const dynamic = 'force-dynamic';
 
 type Query = { metier?: string; ville?: string; q?: string };

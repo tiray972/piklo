@@ -2,10 +2,8 @@
 // Seule l'adresse de l'application affiche cette page (le middleware sert les sites des clients à part).
 // Le partenariat UGM Communication a sa propre page : /ugm.
 import type { Metadata } from 'next';
-import { Fraunces } from 'next/font/google';
+import { serif } from '@/platform/brand/serif';
 import { EditeurDemo } from '@/platform/brand/EditeurDemo';
-
-const serif = Fraunces({ subsets: ['latin'], weight: ['600', '700'], display: 'swap' });
 
 export const metadata: Metadata = {
   title: 'Piklo — des sites qui travaillent pour vous',
