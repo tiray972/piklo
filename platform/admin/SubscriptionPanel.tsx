@@ -15,6 +15,8 @@ interface Pack { id: string; name: string; monthly: number; setup: number | null
 interface Offer { names: string[]; until: string | null; already: boolean }
 interface Overview {
   workspace: { id: string; name: string }; payer: boolean; protected: boolean; salesOpen: boolean; sites: number; hasPayments: boolean; currency: string; interval: string;
+  /** Un code gratuit peut servir dans cet espace. */
+  codes?: boolean;
   modules: ModuleRight[]; subscriptions: Subscription[]; packs: Pack[]; newWorkspace: { needsQuote: boolean; available: boolean; monthly: number | null };
 }
 interface Quote {
@@ -208,7 +210,7 @@ function Panel({ api, workspaceId, links = {}, accent, onChanged, hideTitle }: S
   });
   const drop = () => { store()?.removeItem(OFFER); setOffer(null); setLinked(false); };
   const offerBox = data?.payer && (offer === null
-    ? <div><button type="button" className="nx-link" onClick={() => setOffer('')}>J&apos;ai un code</button></div>
+    ? data.codes && <div><button type="button" className="nx-link" onClick={() => setOffer('')}>J&apos;ai un code</button></div>
     : <form className="nx-box" style={{ marginTop: 0 }} onSubmit={(e) => { e.preventDefault(); redeem(); }}><label>Code gratuit<input className="nx-in" required maxLength={40} autoCapitalize="characters" autoComplete="off" value={offer} onChange={(e) => setOffer(e.target.value)} /></label>
       <p className="nx-soft">Le code ouvre des applications dans l&apos;espace « {data.workspace.name || 'sans nom'} ». Aucune carte n&apos;est demandée.</p>
       <div className="nx-acts"><button className="nx-btn" data-main="true" disabled={busy !== null || !offer.trim()}>{busy === 'offer' ? 'Vérification…' : 'Utiliser ce code'}</button><button type="button" className="nx-btn" disabled={busy !== null} onClick={drop}>Annuler</button></div></form>);
