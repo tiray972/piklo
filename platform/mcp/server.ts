@@ -161,7 +161,7 @@ export function buildMcpServer(operator: Operator, deps: McpDeps, delegated?: Ma
   const offerParam = z.enum(['choix_client', ...OFFER_IDS] as [string, ...string[]]);
   const offerOf = (v?: string) => (v === undefined ? undefined : v === 'choix_client' ? null : v);
   const saleInput = {
-    offer: offerParam.optional().describe(`Agence, démo seulement. ${offerDoc}. Absent : pour UGM, landing (une page) ou vitrine (plusieurs pages)`),
+    offer: offerParam.optional().describe(`Agence, démo seulement. ${offerDoc}. Absent : pour UGM, landing (une page, avec ou sans page de contact ou rendez-vous) ou vitrine (plusieurs pages)`),
     onlinePayment: z.boolean().optional().describe('Agence, démo seulement : bouton « Mettre ce site en ligne » sur la démo. Absent : ouvert pour UGM si les vrais paiements sont branchés'),
   };
 

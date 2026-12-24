@@ -5,6 +5,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { NextRequest } from 'next/server';
 import { middleware } from '../../middleware';
+import { PRESETS } from '../presets';
 import { buildMcpServer } from '../mcp/server';
 import { memoryStore, type PlatformStore } from './store';
 import { createSite, getSiteDetail, setSiteOffer } from './sites';
@@ -94,6 +95,9 @@ describe('offre UGM dès la création', () => {
     const site = (await store.get<Site>('sites', id))!;
     expect(demoOffer({ draft: { pages: [1] } }, 'ws_ugm')).toBe('ugm_landing');
     expect(demoOffer({ draft: { pages: [1, 2] } }, 'ws_ugm')).toBe('ugm_vitrine');
+    // Accueil + page de rendez-vous : une landing à 279 €, pas un site vitrine à 590 €.
+    for (const id of ['salon', 'barbier', 'ongles', 'institut']) expect(demoOffer({ draft: PRESETS[id].build('Test') }, 'ws_ugm'), id).toBe('ugm_landing');
+    expect(demoOffer({ draft: PRESETS.vitrine.build('Test') }, 'ws_ugm')).toBe('ugm_vitrine');
     expect(demoOffer({ offer: null, draft: { pages: [1] } }, 'ws_ugm')).toBeNull();
     expect(demoOffer({ draft: { pages: [1] } }, 'ws_autre')).toBeNull();
     expect((await getSiteDetail(store, 'ws_ugm', id)).offer).toBe(demoOffer(site, 'ws_ugm'));

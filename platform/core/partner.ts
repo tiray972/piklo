@@ -27,8 +27,10 @@ export const visibleAgencies = (agencies: AgencyEntry[], linked: string[] = [], 
 /** Offres qu'une agence peut fixer : les offres UGM sont réservées à UGM. */
 export const offersOfAgency = (workspaceId: string, env: Env = process.env): Offer[] => (isUgm(workspaceId, env) ? OFFER_IDS : PIKLO_PLANS);
 
-/** Offre UGM d'après la taille du site : une page = landing, plusieurs = vitrine. */
-export const suggestedOffer = (content: { pages: unknown[] }): Offer => (content.pages.length > 1 ? 'ugm_vitrine' : 'ugm_landing');
+/** Offre UGM d'après la taille du site. La page du formulaire (contact, rendez-vous) ne compte pas : accueil + réservation = landing. */
+const FORM_PAGES = new Set(['contact', 'rendez-vous']);
+export const suggestedOffer = (content: { pages: unknown[] }): Offer =>
+  (content.pages.filter((p) => !FORM_PAGES.has(String((p as { path?: string } | null)?.path ?? ''))).length > 1 ? 'ugm_vitrine' : 'ugm_landing');
 
 /**
  * Offre d'une démo. `undefined` = jamais réglée : UGM vend ses offres, jamais la grille Piklo par oubli. `null` = laissé
