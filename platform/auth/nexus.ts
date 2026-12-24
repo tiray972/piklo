@@ -145,7 +145,7 @@ export function clearNexusCache() { cache.clear(); }
 /** Connexion par e-mail et mot de passe Nexus (appel serveur à serveur) → jeton d'accès Nexus. */
 export async function nexusLogin(email: string, password: string, config: NexusConfig): Promise<{ ok: true; accessToken: string } | { ok: false; status: number; error: string }> {
   const { status, body } = await call(config, '/api/auth/login', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }),
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-app-id': 'piklo' }, body: JSON.stringify({ email, password }),
   });
   const token = body?.data?.accessToken;
   if (status === 200 && body?.success && typeof token === 'string' && isNexusToken(token)) return { ok: true, accessToken: token };
@@ -159,7 +159,7 @@ export async function nexusLogin(email: string, password: string, config: NexusC
  */
 export async function nexusRegister(input: { email: string; password: string; name: string }, config: NexusConfig): Promise<{ ok: true; accessToken: string } | { ok: false; status: number; error: string }> {
   const { status, body } = await call(config, '/api/auth/register', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-app-id': 'piklo' },
     body: JSON.stringify({ email: input.email, password: input.password, name: input.name, appId: 'piklo' }),
   });
   const token = body?.data?.accessToken;

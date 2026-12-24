@@ -12,13 +12,14 @@ type Key = 'crm' | 'booking' | 'newsletter' | 'site_builder';
 interface ModuleRight { key: Key; name: string; label: string; reason: string; state: string; enabled: boolean; covered: boolean; until: string | null; monthly: number | null; trialDays?: number | null; trialEnd?: string | null; actions: string[] }
 interface Subscription { id: string; status: string; monthly: number; currency: string; interval: string; until: string | null; cancelAtPeriodEnd: boolean; workspace: boolean; trialEnd?: string | null; alsoInSite?: string[]; modules: { key: Key; name: string; endsAt: string | null }[] }
 interface Pack { id: string; name: string; monthly: number; setup: number | null; modules: Key[]; choice: { count: number; from: Key[] } | null }
+interface Offer { names: string[]; until: string | null; already: boolean }
 interface Overview {
   workspace: { id: string; name: string }; payer: boolean; protected: boolean; salesOpen: boolean; sites: number; hasPayments: boolean; currency: string; interval: string;
   modules: ModuleRight[]; subscriptions: Subscription[]; packs: Pack[]; newWorkspace: { needsQuote: boolean; available: boolean; monthly: number | null };
 }
 interface Quote {
   id: string; fingerprint: string; name: string | null; lines: { kind: string; ref: string; name: string; amount: number; recurring: boolean; covered?: boolean }[];
-  dueNow: number; trial?: { days: number; endsAt: string } | null; recurring: number; currentRecurring: number; newRecurring: number; currency: string; interval: string; terms: string; state?: string; workspaceId?: string | null;
+  dueNow: number; trial?: { days: number; endsAt: string } | null; recurring: number; currentRecurring: number; newRecurring: number; currency: string; interval: string; terms: string; conditionsUrl?: string | null; state?: string; workspaceId?: string | null;
 }
 interface Invoice { id: string; number: string | null; date: string; total: number; currency: string; status: string; url: string | null }
 
@@ -60,6 +61,23 @@ const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('fr-
 const text = (e: unknown) => (e instanceof Error && e.message ? e.message : 'La demande n\'a pas abouti. Réessayez.');
 const INVOICE: Record<string, string> = { paid: 'Payée', open: 'À payer', void: 'Annulée', uncollectible: 'Impayée' };
 
+/** Lien d'un code gratuit (`?offre=CODE`) : gardé dans l'onglet le temps de se connecter ou de créer un compte, puis effacé de l'adresse. */
+const OFFER = 'nx_offre';
+const store = () => { try { return window.sessionStorage; } catch { return null; } };
+if (typeof window !== 'undefined') {
+  const url = new URL(window.location.href), code = url.searchParams.get('offre');
+  if (code !== null) {
+    if (/^[A-Za-z0-9-]{4,40}$/.test(code)) store()?.setItem(OFFER, code.toUpperCase());
+    url.searchParams.delete('offre'); window.history.replaceState(window.history.state, '', url.toString());
+  }
+}
+export const pendingOffer = (): string | null => (typeof window === 'undefined' ? null : store()?.getItem(OFFER) ?? null);
+/** Rappel affiché sur l'écran de connexion quand on arrive par un lien de code gratuit. */
+export function OfferNotice() {
+  const [code] = useState(pendingOffer);
+  return code ? <p role="status" style={{ margin: '0 0 16px', padding: '10px 14px', borderRadius: 8, border: '1px solid #bfe0c9', background: '#effaf2', color: '#14532d', fontSize: 14, lineHeight: 1.5, textAlign: 'left' }}>Votre code <strong>{code}</strong> est prêt. Connectez-vous ou créez un compte pour l&apos;utiliser. Aucune carte n&apos;est demandée.</p> : null;
+}
+
 export function SubscriptionPanel({ workspaceId, ...props }: SubscriptionPanelProps) {
   if (!workspaceId) return <p>Choisissez un espace pour voir son abonnement.</p>;
   return <Panel key={workspaceId} workspaceId={workspaceId} {...props} />;
@@ -92,6 +110,7 @@ function Panel({ api, workspaceId, links = {}, accent, onChanged, hideTitle }: S
   const [message, setMessage] = useState<Message | null>(() => (back?.result === 'success' ? { ok: true, text: 'Vérification du paiement…' } : recall(workspaceId)));
   const [busy, setBusy] = useState<string | null>(null);
   const [name, setName] = useState('');
+  const [offer, setOffer] = useState<string | null>(pendingOffer), [linked, setLinked] = useState(() => !!pendingOffer());
   const [picks, setPicks] = useState<Record<string, Key[]>>({});
   const mounted = useRef(false);
   const say = (m: Message | null) => { kept.message = m && { ...m, workspaceId, at: Date.now() }; if (mounted.current) setMessage(m); };
@@ -176,10 +195,23 @@ function Panel({ api, workspaceId, links = {}, accent, onChanged, hideTitle }: S
         <div><dt>{quote.value.trial ? `À partir du ${day(quote.value.trial.endsAt)}` : 'Ensuite'}</dt><dd>{money(quote.value.recurring, quote.value.currency)} {per(quote.value.interval)}</dd></div>
         {quote.value.currentRecurring > 0 && <div><dt>Nouveau total pour cet espace</dt><dd>{money(quote.value.newRecurring, quote.value.currency)} {per(quote.value.interval)}</dd></div>}
       </dl>
-      <p className="nx-soft">{quote.value.terms}</p>
+      <p className="nx-soft">{quote.value.terms}{quote.value.conditionsUrl && <> En confirmant, vous acceptez les <a className="nx-link" href={quote.value.conditionsUrl} target="_blank" rel="noreferrer">conditions tarifaires</a>.</>}</p>
       <div className="nx-acts"><button type="button" className="nx-btn" data-main="true" disabled={busy !== null} onClick={() => confirm(quote.value)}>{busy === 'confirm' ? 'Ouverture du paiement…' : quote.value.trial ? `Commencer l'essai de ${quote.value.trial.days} jours` : 'Confirmer et payer'}</button><button type="button" className="nx-btn" disabled={busy !== null} onClick={() => setQuote(null)}>Annuler</button></div>
     </div>
   );
+  const redeem = () => run('offer', async (id) => {
+    const forget = () => { store()?.removeItem(OFFER); if (mounted.current) { setOffer(null); setLinked(false); } };
+    const r = await api<Offer>('/api/billing/codes', { method: 'POST', body: { workspaceId: id, code: offer } });
+    forget(); await load(id);
+    say({ ok: true, text: `${r.names.join(' et ')} : accès offert${r.until ? ` jusqu'au ${day(r.until)}` : ''}. Aucune carte n'est demandée et rien ne sera prélevé.` });
+    onChanged?.();
+  });
+  const drop = () => { store()?.removeItem(OFFER); setOffer(null); setLinked(false); };
+  const offerBox = data?.payer && (offer === null
+    ? <div><button type="button" className="nx-link" onClick={() => setOffer('')}>J&apos;ai un code</button></div>
+    : <form className="nx-box" style={{ marginTop: 0 }} onSubmit={(e) => { e.preventDefault(); redeem(); }}><label>Code gratuit<input className="nx-in" required maxLength={40} autoCapitalize="characters" autoComplete="off" value={offer} onChange={(e) => setOffer(e.target.value)} /></label>
+      <p className="nx-soft">Le code ouvre des applications dans l&apos;espace « {data.workspace.name || 'sans nom'} ». Aucune carte n&apos;est demandée.</p>
+      <div className="nx-acts"><button className="nx-btn" data-main="true" disabled={busy !== null || !offer.trim()}>{busy === 'offer' ? 'Vérification…' : 'Utiliser ce code'}</button><button type="button" className="nx-btn" disabled={busy !== null} onClick={drop}>Annuler</button></div></form>);
   const totals = ['month', 'year'].map((i) => { const due = data?.subscriptions.filter((s) => !s.cancelAtPeriodEnd && !s.trialEnd && (s.interval === 'year' ? 'year' : 'month') === i) ?? []; return { i, sum: due.reduce((t, s) => t + s.monthly, 0), currency: due[0]?.currency ?? 'eur' }; }).filter((t) => t.sum > 0);
 
   return (
@@ -196,13 +228,15 @@ function Panel({ api, workspaceId, links = {}, accent, onChanged, hideTitle }: S
       {!data && !message && <p className="nx-soft">Chargement de l&apos;abonnement…</p>}
       {!data && message && !message.ok && <div><button type="button" className="nx-btn" onClick={() => run('load', (id) => load(id))}>Réessayer</button></div>}
 
+      {linked && offerBox}
+      {linked && data && !data.payer && <p className="nx-soft">Votre code {offer} ne peut être utilisé que par la personne qui gère l&apos;abonnement de cet espace. Choisissez un espace que vous gérez, ou transmettez-lui le code. <button type="button" className="nx-link" onClick={drop}>Masquer</button></p>}
       {data && <ul className="nx-list">{data.modules.map((m) => {
         const can = (a: string) => m.actions.includes(a), wait = busy === m.key;
         return (
           <li key={m.key} className="nx-row">
             <div className="nx-head">
               <div className="nx-main"><p><span className="nx-name">{m.name}</span><span className="nx-tag" data-on={m.enabled}>{m.label}</span></p>
-                <p className="nx-soft">{m.reason}{m.trialEnd && !m.until && ` Premier paiement le ${day(m.trialEnd)}.`}{m.monthly !== null && ` ${money(m.monthly, data.currency)} ${per(data.interval)}.`}{m.until && ` Accès ouvert jusqu'au ${day(m.until)}, sauf si vous reprenez l'abonnement.`}</p></div>
+                <p className="nx-soft">{m.reason}{m.trialEnd && !m.until && ` Premier paiement le ${day(m.trialEnd)}.`}{m.monthly !== null && ` ${money(m.monthly, data.currency)} ${per(data.interval)}.`}{m.until && (m.state === 'demo' ? ` Jusqu'au ${day(m.until)}. Rien ne sera prélevé à la fin.` : ` Accès ouvert jusqu'au ${day(m.until)}, sauf si vous reprenez l'abonnement.`)}</p></div>
               <div className="nx-acts">
                 {can('open') && links[m.key] && <a className="nx-btn" href={links[m.key]} target="_blank" rel="noreferrer">Ouvrir</a>}
                 {can('enable') && <button type="button" className="nx-btn" disabled={busy !== null} onClick={() => toggle(m, true)}>{wait ? 'Activation…' : 'Activer'}</button>}
@@ -218,6 +252,7 @@ function Panel({ api, workspaceId, links = {}, accent, onChanged, hideTitle }: S
         );
       })}</ul>}
 
+      {!linked && offerBox}
       {data && data.packs.length > 0 && <div><h3>Packs</h3><ul className="nx-list" style={{ marginTop: 8 }}>{data.packs.map((p) => {
         const nameOf = (k: Key) => data.modules.find((m) => m.key === k)?.name ?? k, chosen = picks[p.id] ?? [], at = `pack:${p.id}`;
         return <li key={p.id} className="nx-row"><div className="nx-head"><div className="nx-main"><p className="nx-name">{p.name}, {money(p.monthly, data.currency)} {per(data.interval)}</p>

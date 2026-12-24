@@ -23,6 +23,7 @@ Voir les applications de l'espace actif, ce qu'elles coûtent, en ajouter, en d�
 - Déconnecter un site du CRM révoque la clé que Piklo avait créée pour lui, et elle seule. Les connexions faites avant le 24/12/2026 ne portent pas
   cette marque : leur clé reste à révoquer dans le CRM.
 - Essai avec carte (SimplyMeet, 14 jours) : l'écran annonce la date et le montant du premier prélèvement avant la carte. Arrêté avant, il ne coûte rien.
+- « J'ai un code » : code gratuit, sans carte. Un lien `?offre=CODE` le remplit après connexion ou inscription ; règles dans Nexus Core, `docs/features/tableau-de-bord.md`.
 
 ## Tests
 

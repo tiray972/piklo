@@ -6,7 +6,7 @@ import { PlatformError } from './store';
 
 const ROUTES: Record<string, string[]> = {
   '/api/billing/rights': ['GET'], '/api/billing/quotes': ['GET', 'POST', 'DELETE'], '/api/billing/quotes/confirm': ['POST'], '/api/billing/subscription': ['POST'],
-  '/api/billing/invoices': ['GET'], '/api/billing/portal': ['POST'], '/api/billing/requests': ['POST'], '/api/workspace/modules': ['PATCH'],
+  '/api/billing/invoices': ['GET'], '/api/billing/portal': ['POST'], '/api/billing/requests': ['POST'], '/api/billing/codes': ['POST'], '/api/workspace/modules': ['PATCH'],
 };
 export function billingCall(workspaceId: string, method: string, target: string | null, body: unknown): { path: string; method: string; body?: unknown } {
   let url: URL;
