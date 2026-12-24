@@ -20,13 +20,14 @@ const UGM = op({ userId: 'u_ugm', workspaceId: 'ws_ugm', workspaceName: 'UGM', t
 describe('offres payables', () => {
   it('montants de la grille, identiques à nexus-core', () => {
     expect(Object.fromEntries(Object.entries(OFFERS).map(([k, o]) => [k, [o.setup, o.monthly]]))).toEqual({
-      site: [0, 1900], ia: [0, 3900], studio: [0, 6900], ugm_landing: [27900, 2900], ugm_vitrine: [59000, 2900],
+      site: [0, 1900], ia: [0, 3900], studio: [0, 6900], ugm_landing: [0, 2900], ugm_vitrine: [59000, 2900],
     });
     // Modules ouverts par formule, identiques à PIKLO_OFFERS de nexus-core (src/lib/piklo-offers.ts).
     expect(Object.fromEntries(Object.entries(OFFERS).map(([k, o]) => [k, [...o.modules]]))).toEqual({
       site: ['booking'], ia: ['booking', 'crm'], studio: ['booking', 'crm', 'newsletter'], ugm_landing: ['booking'], ugm_vitrine: ['booking'],
     });
-    expect(offerPrice('ugm_landing')).toBe('279 € de mise en place puis 29 €/mois');
+    expect(offerPrice('ugm_landing')).toBe('29 €/mois');
+    expect(offerPrice('ugm_vitrine')).toBe('590 € de mise en place puis 29 €/mois');
     expect(offerPrice('ia')).toBe('39 €/mois');
     expect(plans).toMatchObject({ site: 0, ia: 2, studio: 6, ugm_landing: 0 });
     expect(() => plan.parse('ugm_seo')).toThrow();

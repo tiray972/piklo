@@ -95,7 +95,7 @@ describe('offre UGM dès la création', () => {
     const site = (await store.get<Site>('sites', id))!;
     expect(demoOffer({ draft: { pages: [1] } }, 'ws_ugm')).toBe('ugm_landing');
     expect(demoOffer({ draft: { pages: [1, 2] } }, 'ws_ugm')).toBe('ugm_vitrine');
-    // Accueil + page de rendez-vous : une landing à 279 €, pas un site vitrine à 590 €.
+    // Accueil + page de rendez-vous : une landing à 29 €/mois, pas un site vitrine à 590 €.
     for (const id of ['salon', 'barbier', 'ongles', 'institut']) expect(demoOffer({ draft: PRESETS[id].build('Test') }, 'ws_ugm'), id).toBe('ugm_landing');
     expect(demoOffer({ draft: PRESETS.vitrine.build('Test') }, 'ws_ugm')).toBe('ugm_vitrine');
     expect(demoOffer({ offer: null, draft: { pages: [1] } }, 'ws_ugm')).toBeNull();

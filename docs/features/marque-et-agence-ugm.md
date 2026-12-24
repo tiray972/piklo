@@ -37,7 +37,7 @@ Un client venu par un lien d'UGM voit « UGM avec Piklo » et paie une offre UGM
 
 ## À savoir
 
-- Démo d'UGM sans formule choisie : une page = « Landing page » (279 € puis 29 €/mois), page de contact ou de
+- Démo d'UGM sans formule choisie : une page = « Landing page » (29 €/mois, sans frais de départ), page de contact ou de
   rendez-vous comprise (salon, barbier, ongles, institut) ; plusieurs pages = « Site vitrine » (590 € puis 29 €/mois).
   Vaut aussi pour les démos déjà créées. « Au choix du client » reste possible, sur choix explicite.
 - La formule suit la page chez le client. UGM peut la changer tant que rien n'est payé, avec le droit « Modifier et publier ».
