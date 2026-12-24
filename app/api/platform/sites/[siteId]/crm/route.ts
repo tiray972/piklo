@@ -1,5 +1,5 @@
 // Connexion du site au CRM Nexus : GET état (clé masquée) ; POST { auto: true } crée la clé dans Nexus au nom de
-// l'opérateur, ou POST { apiKey } enregistre une clé collée ; DELETE déconnecte. Les demandes en attente partent ensuite.
+// l'opérateur, ou POST { apiKey } enregistre une clé collée ; DELETE déconnecte (et révoque la clé créée par Piklo, elle seule). Les demandes en attente partent ensuite.
 import { after } from 'next/server';
 import { getStore, operatorFor } from '@/platform/server';
 import { autoConnectCrm, connectCrm, crmStatus, deliverLead, disconnectCrm, pendingLeadIds } from '@/platform/core/leads';
@@ -38,5 +38,5 @@ export async function POST(request: Request, ctx: Ctx) {
 export async function DELETE(request: Request, ctx: Ctx) {
   const auth = await operatorFor(request, 'publish');
   if (!auth.ok) return denied(auth);
-  try { return json(await disconnectCrm(getStore(), auth.operator.workspaceId, (await ctx.params).siteId)); } catch (error) { return fail(error); }
+  try { return json(await disconnectCrm(getStore(), auth.operator.workspaceId, (await ctx.params).siteId, process.env.NEXUS_API_URL ? { nexusBaseUrl: process.env.NEXUS_API_URL } : undefined)); } catch (error) { return fail(error); }
 }

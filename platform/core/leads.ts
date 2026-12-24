@@ -14,7 +14,7 @@ import { randomUUID } from 'node:crypto';
 import { siteOf } from './sites';
 import { publishedPropertyOf } from './properties';
 import { normalizeHost } from './hosts';
-import { createInboundKey } from './nexus-client';
+import { createInboundKey, revokeInboundKey } from './nexus-client';
 import { PlatformError, siteCol, type PlatformStore, type StoreReader, type StoreTx } from './store';
 import type { Domain, PlatformEvent, Site } from './types';
 
@@ -67,6 +67,8 @@ export interface CrmConnection {
   keyMasked: string;
   connectedAt: string;
   connectedBy: string;
+  /** Clé créée par Piklo pour ce site (et non collée) : elle peut être révoquée avec lui. */
+  auto?: true;
 }
 
 const LEADS = (siteId: string) => siteCol(siteId, 'leads');
@@ -94,7 +96,7 @@ async function canonicalHost(reader: StoreReader, siteId: string) {
  * Enregistre la clé d'entrée Nexus du site (créée dans le CRM : Réglages → API, portée « inbound.leads », de
  * préférence limitée à la source du site). La clé n'est jamais renvoyée : seulement son masque.
  */
-export async function connectCrm(store: PlatformStore, workspaceId: string, siteId: string, input: { apiKey: string; source?: string }, by: string, now = new Date()) {
+export async function connectCrm(store: PlatformStore, workspaceId: string, siteId: string, input: { apiKey: string; source?: string; auto?: true }, by: string, now = new Date()) {
   const apiKey = String(input.apiKey || '').trim();
   if (!KEY_RE.test(apiKey)) throw new PlatformError('INVALID', 'Clé d\'entrée Nexus invalide (attendu : nxk_…)');
   return store.transaction(async (tx) => {
@@ -102,7 +104,7 @@ export async function connectCrm(store: PlatformStore, workspaceId: string, site
     const host = await canonicalHost(tx, siteId);
     const source = (normalizeHost(String(input.source || '')) || host || '').replace(/:\d+$/, '');
     if (!source) throw new PlatformError('INVALID', 'Source introuvable : le site n\'a pas d\'adresse vérifiée');
-    const connection: CrmConnection = { workspaceId: site.workspaceId, source, apiKey, keyMasked: mask(apiKey), connectedAt: nowIso(now), connectedBy: by };
+    const connection: CrmConnection = { workspaceId: site.workspaceId, source, apiKey, keyMasked: mask(apiKey), connectedAt: nowIso(now), connectedBy: by, ...(input.auto && { auto: true as const }) };
     tx.set(PRIVATE(siteId), CRM_DOC, connection as unknown as Record<string, unknown>);
     emit(tx, { type: 'crm.connected', workspaceId, siteId, data: { source } }, now);
     return crmView(connection);
@@ -116,8 +118,12 @@ export async function connectCrm(store: PlatformStore, workspaceId: string, site
  */
 export async function autoConnectCrm(store: PlatformStore, workspaceId: string, siteId: string, deps: { nexusBaseUrl: string; token: string; by: string; fetcher?: typeof fetch }) {
   const site = await siteOf(store, workspaceId, siteId);
+  const previous = await store.get<CrmConnection>(PRIVATE(siteId), CRM_DOC);
   const apiKey = await createInboundKey(deps, workspaceId, `Piklo — ${site.draft.name}`);
-  return connectCrm(store, workspaceId, siteId, { apiKey }, deps.by);
+  const view = await connectCrm(store, workspaceId, siteId, { apiKey, auto: true }, deps.by);
+  // La nouvelle clé est en place : l'ancienne ne sert plus à rien.
+  if (previous?.auto) await revokeInboundKey(deps, previous);
+  return view;
 }
 
 /** Demandes encore en attente d'envoi (à renvoyer après une connexion ou une panne). */
@@ -125,12 +131,16 @@ export async function pendingLeadIds(reader: StoreReader, siteId: string) {
   return (await reader.find<Lead>(LEADS(siteId), 'status', 'pending', 200)).filter((l) => l.siteId === siteId).map((l) => l.id);
 }
 
-export async function disconnectCrm(store: PlatformStore, workspaceId: string, siteId: string) {
-  return store.transaction(async (tx) => {
+export async function disconnectCrm(store: PlatformStore, workspaceId: string, siteId: string, deps?: { nexusBaseUrl: string; fetcher?: typeof fetch }) {
+  const previous = await store.transaction(async (tx) => {
     await siteOf(tx, workspaceId, siteId);
+    const c = await tx.get<CrmConnection>(PRIVATE(siteId), CRM_DOC);
     tx.delete(PRIVATE(siteId), CRM_DOC);
-    return { connected: false };
+    return c;
   });
+  // Une clé collée à la main peut servir ailleurs : seule celle que Piklo a créée est révoquée.
+  const revoked = previous?.auto && deps ? await revokeInboundKey(deps, previous) : null;
+  return { connected: false, ...(revoked !== null && { keyRevoked: revoked }) };
 }
 
 const crmView = (c: CrmConnection | null) => (c

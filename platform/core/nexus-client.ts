@@ -34,6 +34,14 @@ export async function createInboundKey(deps: NexusDeps, workspaceId: string, nam
   return apiKey;
 }
 
+/** Révoque dans le CRM la clé d'un site qui se déconnecte, et elle seule. Sans réponse, la déconnexion a quand même lieu : la clé reste à révoquer dans le CRM. */
+export async function revokeInboundKey(deps: { nexusBaseUrl: string; fetcher?: typeof fetch }, c: { workspaceId: string; apiKey: string; source: string }) {
+  try {
+    const res = await (deps.fetcher ?? fetch)(`${deps.nexusBaseUrl.replace(/\/$/, '')}/api/integrations/sites/status?source=${encodeURIComponent(c.source)}`, { method: 'DELETE', headers: { 'x-nexus-workspace-id': c.workspaceId, 'x-nexus-api-key': c.apiKey }, signal: AbortSignal.timeout(8_000) });
+    return res.ok || res.status === 401; // 401 : déjà révoquée
+  } catch { return false; }
+}
+
 export interface AutomationDef { name: string; isActive: boolean; trigger: { type: string; conditions?: { field: string; operator: string; value: unknown }[] }; actions: { type: string; params: Record<string, unknown> }[] }
 
 /**

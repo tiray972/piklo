@@ -6,6 +6,8 @@ d'identifiant ni d'adresse. Historique : prototype boutique « E-comMaker » (pl
 
 Feuilles de route : [lot 0](docs/LOT0-INVENTAIRE.md), [lot 2](docs/LOT2-EN-LIGNE.md), [lot 3](docs/LOT3-STUDIO.md), [lot 4 — prospection](docs/LOT4-PROSPECTION.md), [lot 5 — constructeur](docs/LOT5-BUILDER.md), [lot 6 — blog, rendez-vous, agence](docs/LOT6-BLOG-RDV-AGENCE.md), [lot 7 — site builder](docs/LOT7-SITE-BUILDER.md), [lot 8 — suite branchée](docs/LOT8-SUITE-BRANCHEE.md), [lot 12 — libre-service, espace client et agence](docs/LOT12-LIBRE-SERVICE.md), [lot 13 — espaces client, agence, plateforme](docs/LOT13-ESPACES.md), [offre et fonctions manquantes](docs/OFFRE-ET-FONCTIONS.md), [déploiement](docs/DEPLOIEMENT.md).
 
+Abonnement et modules de l'espace : [fiche](docs/features/abonnement-et-modules.md).
+
 ## Mouvement et 3D en local
 
 Dans **Ajouter une section → Mouvement et 3D**, chaque composant se choisit séparément. Les réglages de couleur peuvent être réinitialisés pour reprendre ceux du thème. Les collections se réordonnent avec Monter et Descendre.
