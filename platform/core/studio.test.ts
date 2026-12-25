@@ -48,6 +48,8 @@ describe('Piklo abonnement et boutique', () => {
     expect((await resolveHost(store, host, { now })).kind).toBe('not_found');
     await applyPayment(store, msg, now);
     await applyPayment(store, msg, now);
+    // Message en retard : ne referme pas un site déjà payé.
+    await applyPayment(store, { ...msg, paid: false, status: 'incomplete' }, now);
     expect((await siteOf(store, ws, id)).published?.version).toBe(1);
     expect((await resolveHost(store, host, { now })).kind).toBe('site');
     expect((await resolveHost(store, host, { now: new Date('2027-02-20') })).kind).toBe('not_found');

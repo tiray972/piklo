@@ -156,6 +156,8 @@ export async function applyPayment(store: PlatformStore, input: unknown, now = n
       ((current.until || 0) > m.until && m.status !== 'canceled')
     )
       return;
+    // Un abonnement déjà payé ne redevient jamais « incomplete » : message de Stripe arrivé en retard, à ignorer.
+    if (m.status === 'incomplete' && current.subscription && current.status !== 'incomplete') return;
     const active = m.paid && m.status === 'active' && m.until * 1000 > now.getTime();
     const first = !site.published;
     site.membership = {
