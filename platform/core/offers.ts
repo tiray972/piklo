@@ -29,3 +29,5 @@ export const offerPrice = (id: Offer) => {
   const o = OFFERS[id];
   return (o.setup ? `${euros(o.setup)} de mise en place puis ` : '') + `${euros(o.monthly)}/mois`;
 };
+/** Total du premier paiement (mise en place et premier mois), le montant que Stripe affiche : « 88 € ». */
+export const offerToday = (id: Offer) => euros(OFFERS[id].setup + OFFERS[id].monthly);

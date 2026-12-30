@@ -12,6 +12,15 @@ export function demoShareUrl(publicUrl: string, code?: string | null): string {
   return url.toString();
 }
 
+/** Adresse enregistrée quand aucun domaine de sites n'est branché : elle ne s'ouvre que sur l'ordinateur qui développe Piklo. */
+export const isLocalUrl = (url: string) => /^https?:\/\/(?:[^/]*\.)?localhost(?::\d+)?(?:\/|$)/i.test(url);
+
+/** Lien d'un site à copier ou à ouvrir : son domaine s'il est joignable, sinon `/s/<slug>` ; code d'accès compris. */
+export function shareUrl(site: { url: string | null; slug: string; demo?: { code?: string | null } | null }, origin: string): string {
+  const base = site.url && !site.demo && !isLocalUrl(site.url) ? site.url : `${origin}/s/${site.slug}`;
+  return demoShareUrl(base, site.demo?.code);
+}
+
 /** Message prêt à envoyer (e-mail, WhatsApp) : lien direct, code rappelé, échéance. */
 export function demoShareMessage(input: { name: string; url: string; code?: string | null; expiresAt?: string | null }): string {
   const lines = [

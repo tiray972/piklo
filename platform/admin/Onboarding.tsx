@@ -54,8 +54,8 @@ export function Onboarding({ presets, canCreate, domainReady, linkOrigin = '', s
       <p className="text-xl font-bold text-green-900">🎉 {form.name} est en ligne</p>
       <div className="space-y-1"><span className={label}>Adresse disponible tout de suite</span>
         <a className="block break-all text-lg font-semibold text-green-900 underline" href={live} target="_blank" rel="noreferrer">{live}</a></div>
-      <div className="space-y-1"><span className={label}>Sous-domaine du site</span>
-        <p className="break-all text-sm text-green-900">{state.created.url}{domainReady ? '' : ' (actif dès que le domaine des sites est branché)'}</p></div>
+      {domainReady && <div className="space-y-1"><span className={label}>Sous-domaine du site</span>
+        <p className="break-all text-sm text-green-900">{state.created.url}</p></div>}
       {state.created.expiresAt && <p className="text-sm text-green-900">Démo valable jusqu&apos;au {new Date(state.created.expiresAt).toLocaleDateString('fr-FR')}.</p>}
       <div className="flex flex-wrap gap-2">
         <a className={btnPrimary} href={`/admin/sites/${state.created.siteId}`}>Personnaliser le site</a>

@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest';
 import { memoryStore } from './store';
 import { createSite, getSiteDetail, setSiteOffer, updateDemoLink } from './sites';
 import { acceptInvite, startDemoActivation } from './spaces';
-import { OFFERS, offerPrice, offersFor } from './offers';
+import { OFFERS, offerPrice, offersFor, offerToday } from './offers';
 import { plans, plan } from './studio';
 import { createInputFrom } from '../input';
 import type { Operator } from '../auth/nexus';
@@ -29,6 +29,7 @@ describe('offres payables', () => {
     expect(offerPrice('ugm_landing')).toBe('59 € de mise en place puis 29 €/mois');
     expect(offerPrice('ugm_vitrine')).toBe('590 € de mise en place puis 29 €/mois');
     expect(offerPrice('ia')).toBe('39 €/mois');
+    expect([offerToday('ugm_landing'), offerToday('ugm_vitrine'), offerToday('ia')]).toEqual(['88 €', '619 €', '39 €']);
     expect(plans).toMatchObject({ site: 0, ia: 2, studio: 6, ugm_landing: 0 });
     expect(() => plan.parse('ugm_seo')).toThrow();
   });

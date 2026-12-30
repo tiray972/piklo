@@ -3,7 +3,7 @@
  * thème, pages) et publie — dans le workspace de l'opérateur, avec ses droits (lecture / édition / publication).
  * Un serveur est construit par requête (sans état). Annotations `readOnlyHint` sur CHAQUE outil (exigé par ChatGPT).
  */
-import { demoShareUrl } from '../core/demo-link';
+import { demoShareUrl, isLocalUrl } from '../core/demo-link';
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { can, type Capability, type Operator } from '../auth/nexus';
@@ -138,12 +138,14 @@ export function buildMcpServer(operator: Operator, deps: McpDeps, delegated?: Ma
   const origin = (deps.appOrigin || `https://${deps.baseHost}`).replace(/\/$/, '');
   // Liens envoyés aux prospects et aux clients : adresse de l'agence (UGM) ; l'aperçu reste sur l'adresse connectée.
   const publicOrigin = linkOrigin(ws, origin);
+  // Sans domaine de sites branché, l'adresse enregistrée ne s'ouvre qu'en local : donner le lien /s/ à la place.
+  const reachable = (d: { url: string | null; slug: string }) => (d.url && isLocalUrl(d.url) ? `${publicOrigin}/s/${d.slug}` : d.url);
   const previewUrl = (siteId: string, path: string, sectionId?: string) => `${origin}/admin/sites/${siteId}/apercu/${path}${sectionId ? `#s=${sectionId}` : ''}`;
   const sectionOf = (content: { pages: Array<{ path: string; sections: Array<{ id: string; type: string; settings: Record<string, unknown>; style?: unknown }> }> }, path: string, id: string) =>
     content.pages.find((x) => x.path === path)?.sections.find((x) => x.id === id);
   const draftResult = async (siteId: string) => {
     const d = await getSiteDetail(deps.store, ws, siteId);
-    return { siteId, url: d.url, unpublishedChanges: d.unpublishedChanges, draft: d.draft };
+    return { siteId, url: reachable(d), unpublishedChanges: d.unpublishedChanges, draft: d.draft };
   };
 
   const siteId = z.string().min(3).max(64).describe('Identifiant du site (site_…), voir list_sites');
@@ -540,7 +542,7 @@ export function buildMcpServer(operator: Operator, deps: McpDeps, delegated?: Ma
     annotations: READ,
   }, ({ siteId: id, page: p, sectionId }) => run('read', async () => {
     const d = await getSiteDetail(deps.store, ws, id);
-    return { previewUrl: previewUrl(id, p, sectionId), liveUrl: `${publicOrigin}/s/${d.slug}${p ? `/${p}` : ''}`, url: d.url, unpublishedChanges: d.unpublishedChanges, publishedVersion: d.publishedVersion };
+    return { previewUrl: previewUrl(id, p, sectionId), liveUrl: `${publicOrigin}/s/${d.slug}${p ? `/${p}` : ''}`, url: reachable(d), unpublishedChanges: d.unpublishedChanges, publishedVersion: d.publishedVersion };
   }));
 
   // ─── Prospection ──────────────────────────────────────────────────────────
@@ -659,7 +661,7 @@ export function buildMcpServer(operator: Operator, deps: McpDeps, delegated?: Ma
   }, ({ siteId: id }) => run('publish', async () => {
     const out = await publish(deps.store, ws, id);
     const d = await getSiteDetail(deps.store, ws, id);
-    return { ...out, url: d.url };
+    return { ...out, url: reachable(d) };
   }));
 
   return server;

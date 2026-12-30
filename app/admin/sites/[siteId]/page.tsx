@@ -9,6 +9,7 @@ import type { Site } from '@/platform/core/types';
 import { SHARE_PERMISSIONS } from '@/platform/core/access';
 import { getSiteDetail, listInterests } from '@/platform/core/sites';
 import { PlatformError } from '@/platform/core/store';
+import { shareUrl } from '@/platform/core/demo-link';
 import { linkOrigin, offersOfAgency } from '@/platform/core/partner';
 import { AdminBar } from '@/platform/brand/Ugm';
 import { SiteEditor } from '@/platform/admin/SiteEditor';
@@ -33,7 +34,7 @@ export default async function SitePage(props: { params: Promise<{ siteId: string
   try { detail = await getSiteDetail(getStore(), op.workspaceId, siteId); } catch (e) { if (e instanceof PlatformError) notFound(); throw e; }
   const interests = detail.status === 'demo' ? await listInterests(getStore(), op.workspaceId, siteId) : [];
   // Landing en libre-service : adresse publique seulement une fois débloquée (lien /s/ ou sous-domaine, ou domaine propre).
-  let url = detail.url;
+  let url: string | null = detail.status === 'archived' ? null : shareUrl(detail, linkOrigin(op.workspaceId, await appOrigin()));
   if (detail.selfServe) {
     const h = await headers();
     const origin = `${h.get('x-forwarded-proto') || 'https'}://${h.get('x-forwarded-host') || h.get('host')}`;

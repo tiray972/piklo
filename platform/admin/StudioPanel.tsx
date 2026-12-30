@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { api, btnPrimary, btnGhost, input } from './client';
 import type { Membership, Sale, Product } from '../core/studio';
-import { OFFERS, offerModules, offerPrice, type Offer } from '../core/offers';
+import { OFFERS, offerModules, offerPrice, offerToday, type Offer } from '../core/offers';
 import type { Editorial } from '../core/editorial';
 type State = {
   payments: boolean;
@@ -97,12 +97,17 @@ export function StudioPanel({ id, billing = false }: { id: string; billing?: boo
               Mode test : aucun vrai paiement (carte de test Stripe 4242 4242 4242 4242).
             </p>
           )}
-          {m?.status === 'pending' && (
-            <p role="status">
-              Paiement en attente. Reprenez la même formule ou attendez l’expiration de la session pour
-              changer de tarif.
-            </p>
-          )}
+          {m?.status === 'pending' &&
+            (location.search.includes('paiement=annule') ? (
+              <p role="status" className="rounded-md bg-neutral-100 px-3 py-2">
+                Vous avez quitté la page de paiement avant de payer. Votre page est gardée : reprenez quand vous voulez.
+              </p>
+            ) : (
+              <p role="status">
+                Paiement en attente. Reprenez la même formule ou attendez l’expiration de la session pour
+                changer de tarif.
+              </p>
+            ))}
           <p>Toutes les pages et le blog manuel sont inclus. Nom de domaine et budget publicitaire en supplément.</p>
           {m?.subscription && !['canceled', 'incomplete_expired'].includes(m.status) ? (
             <>
@@ -131,6 +136,10 @@ export function StudioPanel({ id, billing = false }: { id: string; billing?: boo
                 >
                   <b>{OFFERS[key].label}</b>
                   <span className="my-2 block text-xl">{offerPrice(key)}</span>
+                  <span className="mb-2 block font-semibold">
+                    À payer aujourd’hui : {offerToday(key)}
+                    {OFFERS[key].setup > 0 && ' (mise en place et premier mois)'}
+                  </span>
                   {OFFERS[key].detail}
                   <span className="mt-2 block text-neutral-600">Applications comprises : {offerModules(key)}</span>
                   {state.live ? 'Payer et publier →' : 'Tester le paiement →'}

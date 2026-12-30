@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import { memoryStore } from './store';
 import { createSite, getSiteDetail, listSites, resolveHost, updateDemoLink } from './sites';
-import { demoShareMessage, demoShareUrl } from './demo-link';
+import { demoShareMessage, demoShareUrl, isLocalUrl, shareUrl } from './demo-link';
 import { PRESETS } from '../presets';
 
 const NOW = new Date('2026-12-17T10:00:00Z');
@@ -14,6 +14,21 @@ async function demo(accessCode: string | null = 'Plombier26') {
   const out = await createSite(store, { workspaceId: 'ws_ugm', createdBy: 'u1', preset: PRESETS.immobilier, name: 'Agence Durand', kind: 'demo', baseHost: 'piklo.test', accessCode, expiresInDays: 14 }, NOW);
   return { store, out, host: `${out.slug}.piklo.test` };
 }
+
+describe('lien à copier', () => {
+  const origin = 'https://sites.exemple.test';
+  it("jamais une adresse localhost : /s/<slug> tant qu'aucun domaine n'est branché", () => {
+    expect(isLocalUrl('http://salon.localhost:3000')).toBe(true);
+    expect(isLocalUrl('http://localhost:3000/s/salon')).toBe(true);
+    expect(isLocalUrl('https://localhost-coiffure.fr')).toBe(false);
+    expect(shareUrl({ url: 'http://salon.localhost:3000', slug: 'salon' }, origin)).toBe(`${origin}/s/salon`);
+    expect(shareUrl({ url: null, slug: 'salon' }, origin)).toBe(`${origin}/s/salon`);
+  });
+  it('domaine du client une fois actif ; code inclus pour une démo', () => {
+    expect(shareUrl({ url: 'https://salon.fr', slug: 'salon' }, origin)).toBe('https://salon.fr');
+    expect(shareUrl({ url: 'http://salon.localhost:3000', slug: 'salon', demo: { code: 'Rose-26' } }, origin)).toBe(`${origin}/s/salon?code=Rose-26`);
+  });
+});
 
 describe('lien de démo', () => {
   it("l'agence relit le code ; le public ne l'a jamais", async () => {

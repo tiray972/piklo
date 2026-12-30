@@ -11,6 +11,7 @@ import { listGrants } from '@/platform/auth/oauth';
 import { sharedWith, SHARE_PERMISSIONS } from '@/platform/core/access';
 import { linkOrigin, visibleAgencies } from '@/platform/core/partner';
 import { AdminBar } from '@/platform/brand/Ugm';
+import { shareUrl } from '@/platform/core/demo-link';
 import { canEditSettings } from '@/platform/core/settings';
 import { AgendaPanel } from '@/platform/admin/AgendaPanel';
 import { AiConnect, AssistantsList, CopyButton, LogoutButton, SiteActions, WorkspacePicker, btnGhost, btnPrimary } from '@/platform/admin/client';
@@ -43,7 +44,7 @@ export default async function Admin() {
   const locked = (s: (typeof sites)[number]) => Boolean(s.selfServe && !s.selfServe.unlocked);
   // Client : ses rendez-vous dès l'accueil, à partir de sa première page en ligne (l'agenda est commun à son espace).
   const agendaSite = selfServe ? sites.find((s) => s.selfServe?.unlocked && s.status === 'active') : undefined;
-  return <><AdminBar><span className="hidden text-white/70 sm:inline">{op.workspaceName || op.workspaceId} · {op.name}</span>{canEditSettings(op) && <a className="rounded-md px-2 py-1 text-white/80 hover:bg-white/10 hover:text-white" href="/admin/plateforme">Réglages Piklo</a>}<a className="rounded-md px-2 py-1 text-white/80 hover:bg-white/10 hover:text-white" href="/admin/abonnement">Abonnement et modules</a><a className="rounded-md px-2 py-1 text-white/80 hover:bg-white/10 hover:text-white" href="/admin/connexion?suite=/admin">Changer d&apos;espace</a><LogoutButton /></AdminBar>
+  return <><AdminBar><span className="hidden text-white/70 sm:inline">{op.workspaceName || op.workspaceId} · {op.name}</span>{canEditSettings(op) && <a className="rounded-md px-2 py-1 text-white/80 hover:bg-white/10 hover:text-white" href="/admin/plateforme">Réglages Piklo</a>}<a className="rounded-md px-2 py-1 text-white/80 hover:bg-white/10 hover:text-white" href="/admin/abonnement">Abonnement et modules</a><a className="rounded-md px-2 py-1 text-white/80 hover:bg-white/10 hover:text-white" href="/admin/connexion?changer=1&suite=/admin">Changer d&apos;espace</a><LogoutButton /></AdminBar>
   <main className="mx-auto max-w-6xl space-y-8 px-4 py-8">
     <h1 className="text-2xl font-bold text-ugm-nuit">Tableau de bord</h1>
 
@@ -72,9 +73,8 @@ export default async function Admin() {
               <a className="font-semibold hover:underline" href={`/admin/sites/${s.siteId}`}>{s.name}</a>
               <p className="text-xs text-neutral-500">{statusOf(s)}{s.demo ? ` · ${s.demo.expired ? 'expirée' : `jusqu'au ${new Date(s.demo.expiresAt).toLocaleDateString('fr-FR')}`}` : ''} · {s.preset} · version {s.publishedVersion ?? '—'}{s.unpublishedChanges ? ' · brouillon non publié' : ''}</p>
               {s.status !== 'archived' && !locked(s) && <a className="block break-all text-sm text-ugm-violet hover:underline" href={`/s/${s.slug}${s.demo?.code ? `?code=${encodeURIComponent(s.demo.code)}` : ''}`} target="_blank" rel="noreferrer">/s/{s.slug}</a>}
-              {s.url && !s.selfServe && <span className="block break-all text-xs text-neutral-500">{s.url}</span>}
             </div>
-            <div className="flex flex-wrap gap-2">{s.url && !s.selfServe && <CopyButton text={s.url}>Copier le sous-domaine</CopyButton>}
+            <div className="flex flex-wrap gap-2">{!s.selfServe && <CopyButton text={shareUrl(s, origin)}>Copier le lien</CopyButton>}
               {locked(s) ? <a className={btnGhost} href={`/admin/sites/${s.siteId}/publier`}>🔓 Débloquer et publier</a>
                 : s.selfServe ? <a className={btnGhost} href={`/admin/sites/${s.siteId}/publier`}>Lien public</a>
                 : <a className={btnGhost} href={`/s/${s.slug}${s.demo?.code ? `?code=${encodeURIComponent(s.demo.code)}` : ''}`} target="_blank" rel="noreferrer">Voir</a>}<a className={btnGhost} href={`/admin/sites/${s.siteId}`}>Modifier</a>{op.capabilities.includes('edit') && <SiteActions siteId={s.siteId} name={s.name} archived={false} canPublish={canPublish} />}</div>

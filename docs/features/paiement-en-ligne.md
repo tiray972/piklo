@@ -40,6 +40,11 @@ Offres UGM : aucun prix à créer dans Stripe. Formules Piklo 19/39/69 € : tro
   refus, le droit manquant est nommé dans les journaux de Nexus (`[piklo] paiement refusé par Stripe`).
 - La page de paiement et le relevé bancaire du client portent le nom public du compte Stripe : à vérifier dans Stripe avant de vendre.
 - Passer Nexus de `sk_test_` à `sk_live_` concerne aussi SimplyMeet : les comptes Stripe reliés en test sont à relier de nouveau.
+- Avant Stripe, la page « Débloquer et publier » affiche le total du premier paiement (« À payer aujourd'hui : 88 € »). Un client qui quitte
+  Stripe sans payer revient sur cette page : elle le dit, la page reste privée et la même formule peut être reprise.
+- Le bouton de paiement s'active démo par démo : fiche du site → « Paiement en ligne ».
+- Essai réel annulé, le 30/12/2026 : démo fictive → compte client → page Stripe (88 € puis 29 €/mois) → retour sans payer ; page restée
+  fermée au public. Pas encore prouvé : l'ouverture du site après un vrai paiement.
 - L'écran ne peut pas savoir si un webhook porte sur « votre compte » ou sur les comptes connectés : Stripe ne le dit pas.
 - À décider avant le réel : TVA, remboursements, relance des impayés.
 
