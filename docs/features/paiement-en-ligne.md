@@ -21,12 +21,14 @@ afficher de clé. Dans Vercel, puis redéployer les deux projets :
 |---|---|---|---|
 | `PIKLO_BRIDGE_SECRET` | oui | oui, même valeur | clé commune, 32 caractères au moins |
 | `PIKLO_NEXUS_PAYMENTS=1` | oui | | allume les paiements |
-| `STRIPE_ACCOUNT_WEBHOOK_SECRET` | | oui | clé du webhook « votre compte » (voir plus bas) |
-| `PIKLO_LIVE=1` | oui | oui | vrais paiements, avec une clé `sk_live_` seulement |
+| `PIKLO_LIVE=1` | oui | | ouvre les vrais paiements ; Nexus les refuse sans lui |
+| `STRIPE_SECRET_KEY` | | oui | clé secrète (`sk_`) ou limitée (`rk_`) : son préfixe décide du mode |
+| `STRIPE_WEBHOOK_SECRET` | | oui | clé du webhook « votre compte » |
+| `STRIPE_CONNECT_WEBHOOK_SECRET` | | facultatif | clé d'un deuxième webhook « comptes connectés » (réservations SimplyMeet) |
 
 Webhook Stripe vers `https://<nexus>/api/stripe/webhook`, événements de **votre compte** : `customer.subscription.created`, `.updated`,
-`.deleted`, `invoice.paid`, `invoice.payment_failed`. Stripe donne une clé par webhook : celle des comptes connectés (réservations
-SimplyMeet) reste dans `STRIPE_WEBHOOK_SECRET`, celle-ci va dans `STRIPE_ACCOUNT_WEBHOOK_SECRET`.
+`.deleted`. `checkout.session.completed`, `invoice.paid` et `invoice.payment_failed` sont lus aussi s'ils sont envoyés. Au 30/12/2026, la
+destination « Nexus Core production » du compte Stripe envoie déjà tout le nécessaire : rien à y ajouter.
 
 Offres UGM : aucun prix à créer dans Stripe. Formules Piklo 19/39/69 € : trois prix, `PIKLO_PRICE_SITE`, `_IA`, `_STUDIO` dans Nexus.
 
@@ -34,6 +36,9 @@ Offres UGM : aucun prix à créer dans Stripe. Formules Piklo 19/39/69 € : tro
 
 - Commencer avec la clé de test : une page confiée à un compte client d'essai se paie avec la carte `4242 4242 4242 4242`. Les démos publiques
   n'affichent le bouton de paiement qu'en réel.
+- Clé limitée : l'écran vérifie ses droits de lecture. Le droit de créer un paiement ne se voit qu'en ouvrant une page de paiement ; en cas de
+  refus, le droit manquant est nommé dans les journaux de Nexus (`[piklo] paiement refusé par Stripe`).
+- La page de paiement et le relevé bancaire du client portent le nom public du compte Stripe : à vérifier dans Stripe avant de vendre.
 - Passer Nexus de `sk_test_` à `sk_live_` concerne aussi SimplyMeet : les comptes Stripe reliés en test sont à relier de nouveau.
 - L'écran ne peut pas savoir si un webhook porte sur « votre compte » ou sur les comptes connectés : Stripe ne le dit pas.
 - À décider avant le réel : TVA, remboursements, relance des impayés.

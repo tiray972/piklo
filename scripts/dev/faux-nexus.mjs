@@ -81,7 +81,7 @@ http.createServer((req, res) => {
     const q = new URL(req.url, 'http://x').searchParams;
     // Contrôle des paiements (réglages de la plateforme) : Stripe de test, deux événements oubliés.
     if (req.method === 'POST' && path === '/api/piklo/checkout' && JSON.parse(body || '{}').action === 'status') {
-      return send(200, { mode: 'test', live: false, open: true, webhook: { found: true, missing: ['invoice.paid', 'invoice.payment_failed'] }, prices: ['Piklo Site'] });
+      return send(200, { mode: 'test', webhook: { found: true, missing: ['customer.subscription.deleted'] }, rights: [], portal: true, prices: ['Piklo Site'] });
     }
     if (req.method === 'GET' && path === '/api/booking/public/services') return send(200, { success: true, data: SERVICES.filter((x) => !q.get('workspaceId') || x.workspaceId === q.get('workspaceId')) });
     const svcMatch = path.match(/^\/api\/booking\/public\/services\/([^/]+)(\/availability)?$/);

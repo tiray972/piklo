@@ -162,6 +162,7 @@ async function handle(req: Request, ctx: Ctx) {
           ...(m.origin ? { origin: m.origin } : {}),
           expires: m.expires,
           plan: m.plan,
+          live: live(),
         }),
       );
     }

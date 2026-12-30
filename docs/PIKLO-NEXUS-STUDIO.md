@@ -32,8 +32,8 @@ Le catalogue des offres payables est commun aux deux applications : `platform/co
 ## Passage aux vrais paiements
 
 Nexus Core encaisse tout (Piklo n’a pas besoin de ses propres clés Stripe pour ce circuit). Côté nexus-core : clé
-`sk_live_`, prix `PIKLO_PRICE_*` créés en mode réel, webhook réel, puis `PIKLO_LIVE=1` ; sans cette variable, clés,
-prix et abonnements réels sont refusés. Côté Piklo : `PIKLO_LIVE=1` retire la mention « Mode test » de l’écran. La
+Stripe réelle (`sk_live_` ou `rk_live_`), webhook réel, et prix `PIKLO_PRICE_*` en mode réel pour les formules Piklo. Côté Piklo :
+`PIKLO_LIVE=1` ouvre les ventes réelles (Nexus les refuse sans lui) et retire la mention « Mode test » de l’écran. La
 boutique (Connect) reste limitée aux comptes de test. Fiscalité (TVA), impayés et remboursements : à décider avant.
 
 ## Avant toute ouverture réelle

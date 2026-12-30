@@ -41,7 +41,7 @@ export type Sale = {
 };
 /**
  * Paiements des pages encaissés par Nexus Core. PIKLO_NEXUS_PAYMENTS=1 (ancien nom : PIKLO_NEXUS_TEST=1) et le secret
- * partagé ; le mode réel se décide côté Nexus (PIKLO_LIVE=1 + clé sk_live_) et s'affiche ici avec PIKLO_LIVE=1.
+ * partagé. Le mode est celui de la clé Stripe de Nexus ; les vrais paiements ne s'ouvrent qu'ici, avec PIKLO_LIVE=1.
  */
 export const enabled = () =>
   (process.env.PIKLO_NEXUS_PAYMENTS === '1' || process.env.PIKLO_NEXUS_TEST === '1') &&
